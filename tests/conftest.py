@@ -115,6 +115,9 @@ if MUTANT:
     elif MUTANT == "rate_limit_trusts_any_header":  # CF-Connecting-IP believed from anyone
         from yfinder import app as app_module
         app_module._from_cloudflare = lambda addr: True
+    elif MUTANT == "gl_style_any_color":  # any text the browser sends goes into GeoLibre's style file as a colour
+        from yfinder import gl_style
+        gl_style.HEX = re.compile(r".+")
     elif MUTANT == "tables_without_years":
         from yfinder import sources
         sources.socrata_span = lambda soda, field: None

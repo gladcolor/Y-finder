@@ -19,7 +19,7 @@ from xml.sax.saxutils import escape
 
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory, stream_with_context
 
-from . import agent, catalog, downloads, explore, fit, handbooks, janitor, previews, session, watch
+from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, previews, session, watch
 from .config import (ACCESS_CODE, DAILY_CAP, DEFAULT_MODEL, MODEL_IDS, MODELS, PRICES, RATE_PER_HOUR, RUNTIME_DIR,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 
@@ -466,6 +466,18 @@ def create_app() -> Flask:
             abort(404)
         resp = send_file(p, mimetype="application/geo+json")
         resp.headers["Access-Control-Allow-Origin"] = "*"  # GeoLibre and other viewers load these by URL
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.get("/api/gl_style.json")
+    def gl_style_doc():
+        """A layer's Map view style for GeoLibre (Full GIS), built from the spec in `s`; nothing is stored."""
+        try:
+            doc = gl_style.build(gl_style.decode(request.args.get("s", "")))
+        except ValueError:
+            return jsonify(error="Not a Y-finder style"), 400
+        resp = jsonify(doc)
+        resp.headers["Access-Control-Allow-Origin"] = "*"  # GeoLibre fetches it from its own site
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
 

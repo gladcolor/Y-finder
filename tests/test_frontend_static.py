@@ -77,3 +77,15 @@ def test_phone_layout_rules():
     assert 'rows="1"' in HTML and "interactive-widget=resizes-content" in HTML
     for name in ("function setSheet(", "function foldFor(", "function fitTopBar(", "'--sheet-h'", "foldFor('Gis', gis)"):
         assert name in JS, name
+
+
+def test_layer_styles_are_edited_in_map_view_and_reach_full_gis():
+    """One style per layer: Map view draws it, the editor in Layers changes it, and every layer GeoLibre opens gets its
+    style file at the same position (GeoLibre pairs ?data= and ?style= by position)."""
+    for name in ("function paintOf(", "function applyStyle(", "function styleEditor(", "function wireStyleEditor(",
+                 "function gisStyleUrl(", "api/gl_style.json?s=", "keepStyle(e.d.id", 'data-act="sty"'):
+        assert name in JS, name
+    gl = JS[JS.index("function geolibreURL("):JS.index("function loadGeoLibre(")]
+    assert "p.append('data', x.data); p.append('style', x.style)" in gl
+    assert "['step', ['to-number', ['get', s.property]" in JS and "['match', ['to-string', ['get', s.property]]" in JS
+    assert ".lsty-ed" in CSS and ".lrow .lsty" in CSS

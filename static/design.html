@@ -55,7 +55,7 @@
     <li><b>Data.</b> Catalog search over 3,126 cards (116 curated by hand with Yale access routes; Planetary Computer, Earth Engine and its community catalog, GeoLibre's collections, World Bank indicators) and live searches of Yale and Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals including Connecticut Open Data, Planetary Computer imagery and the web. Tables as well as maps, because many factors are measured by records and surveys.</li>
     <li><b>Fit.</b> Rules, not the model, label each dataset for area, time, detail and access, with the reason in plain words. The overall label is the worst known one.</li>
     <li><b>Preview and insights.</b> Online services are drawn on the map directly; otherwise a small slice (up to 100 MB) is downloaded for the session. While the user looks, Y-finder explores the previews along the graph (distributions, highest and lowest places, clustering, rank correlations after map joins) and reports findings with their caveats. Sources that need a person to download are tried by Y-finder's own browser, which reports what it found on the card.</li>
-    <li><b>Hand-off.</b> A printable data guide, the same layers in the GeoLibre web GIS, access handbooks in the Agent-Skill style, a consultation summary for YCGS staff, and opt-in follow-up searches.</li>
+    <li><b>Hand-off.</b> A printable data guide, the same layers, in the style set on Y-finder's map, in the GeoLibre web GIS, access handbooks in the Agent-Skill style, a consultation summary for YCGS staff, and opt-in follow-up searches.</li>
   </ol>
 
   <h2>What keeps it honest</h2>
@@ -71,8 +71,8 @@
   <h2>How it was tested</h2>
   <table>
     <tr><th>What</th><th>Result</th></tr>
-    <tr><td>Unit and API tests, no model calls</td><td>298 pass</td></tr>
-    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>29 of 29 caught by the tests</td></tr>
+    <tr><td>Unit and API tests, no model calls</td><td>311 pass</td></tr>
+    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>30 of 30 caught by the tests</td></tr>
     <tr><td>Demo cases from real Yale programs and YCGS projects</td><td>38 cases; each recording read in full, its previews and insights inspected; every check passes</td></tr>
     <tr><td>Fictional YCGS users (10 personas, automatic checks)</td><td>190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes</td></tr>
     <tr><td>Independent code review (Codex CLI)</td><td>15 findings, all fixed with regression tests</td></tr>

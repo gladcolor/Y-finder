@@ -135,23 +135,65 @@
   const IS_LINE = ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]];
   const IS_POINT = ['in', ['geometry-type'], ['literal', ['Point', 'MultiPoint']]];
 
-  // GeoLibre's own colors for a gallery layer (server-validated, checked again here): graduated stops are class
-  // lower bounds (a step), categorized stops exact values (a match), as in GeoLibre's vectorColorExpression.
+  // ------------------------------------------------------------------ layer styles
+  // Each layer has one style (entry.sty). Map view draws it (paintOf), the legend and the layer glyph show it, the
+  // style editor in Layers changes it, and Full GIS gets it as a style file GeoLibre reads (gisStyleUrl,
+  // yfinder/gl_style.py), so both views look the same. Classes are GeoLibre's: graduated stops are class lower
+  // bounds (a `step`), categorized stops exact values (a `match`), as in GeoLibre's vectorColorExpression.
+  //   sty = { color, mode, property, stops, other, label, opacity, edge, width, radius, edgeWidth, lineOpacity, dash,
+  //           ramp, classes, method }
+  //   opacity: the main mark (area fill, line, point); width: area outline, or line width for line layers;
+  //   edge: outline colour, '' for automatic (areas: the fill colour, or white when classed; points: white)
   const HEXC = /^#[0-9a-f]{3,8}$/i;
-  function glColor(P, fallback) {
-    if (!P) return fallback;
-    const base = HEXC.test(P.fill || '') ? P.fill : fallback;
-    const stops = (Array.isArray(P.stops) ? P.stops : []).filter((s) => Array.isArray(s) && HEXC.test(s[1] || ''));
-    if (typeof P.property !== 'string' || !P.property) return base;
+  const RAMPS = { // ColorBrewer 9-class sequential ramps and viridis; n classes are sampled from the second colour on
+    Blues: ['#f7fbff', '#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'],
+    Greens: ['#f7fcf5', '#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#41ab5d', '#238b45', '#006d2c', '#00441b'],
+    Reds: ['#fff5f0', '#fee0d2', '#fcbba1', '#fc9272', '#fb6a4a', '#ef3b2c', '#cb181d', '#a50f15', '#67000d'],
+    Purples: ['#fcfbfd', '#efedf5', '#dadaeb', '#bcbddc', '#9e9ac8', '#807dba', '#6a51a3', '#54278f', '#3f007d'],
+    'Yellow-red': ['#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026'],
+    Viridis: ['#440154', '#472d7b', '#3b528b', '#2c728e', '#21918c', '#28ae80', '#5ec962', '#addc30', '#fde725'],
+  };
+  const CATS = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f'];
+  const OTHER = '#a3abb8'; // categories past the nine most common
+  const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  function rampColors(name, n) {
+    const r = RAMPS[name] || RAMPS.Blues; const lo = name === 'Viridis' ? 0 : 1; // the lightest colours vanish on a light map
+    return Array.from({ length: n }, (_, i) => {
+      const t = lo + ((r.length - 1 - lo) * i) / Math.max(1, n - 1); const a = Math.floor(t), f = t - a;
+      const A = hexRGB(r[a]), B = hexRGB(r[Math.min(r.length - 1, a + 1)]);
+      return '#' + A.map((x, j) => Math.round(x + (B[j] - x) * f).toString(16).padStart(2, '0')).join('');
+    });
+  }
+  function nearestRamp(stops) { // the ramp a server-made class set looks like, so new classes keep its colours
+    const last = hexRGB(String((stops[stops.length - 1] || [])[1] || '#08519c').padEnd(7, '0'));
+    let best = 'Blues', d0 = Infinity;
+    for (const [k, r] of Object.entries(RAMPS)) {
+      const d = hexRGB(r[r.length - 1]).reduce((t, x, j) => t + (x - last[j]) ** 2, 0) + hexRGB(r[r.length - 2]).reduce((t, x, j) => t + (x - last[j]) ** 2, 0);
+      if (d < d0) { d0 = d; best = k; }
+    }
+    return best;
+  }
+  // the classes of a graduated or categorized style, checked again here (they come from the server or from storage)
+  function cleanRenderer(P) {
+    if (!P || typeof P.property !== 'string' || !P.property || P.property.length > 80) return null;
+    const stops = (Array.isArray(P.stops) ? P.stops : []).slice(0, 40).filter((s) => Array.isArray(s) && HEXC.test(s[1] || ''));
     if (P.mode === 'graduated') {
       const st = stops.filter((s) => Number.isFinite(s[0])).sort((a, b) => a[0] - b[0]).filter((s, i, a) => !i || s[0] > a[i - 1][0]);
-      if (st.length >= 2) return ['step', ['to-number', ['get', P.property], st[0][0]], st[0][1], ...st.slice(1).flatMap((s) => [s[0], s[1]])];
-    } else if (P.mode === 'categorized') {
-      const seen = new Set(); const st = stops.filter((s) => { const k = String(s[0]); if (seen.has(k)) return false; seen.add(k); return true; });
-      if (st.length) return ['match', ['to-string', ['get', P.property]], ...st.flatMap((s) => [String(s[0]), s[1]]), base];
+      return st.length >= 2 ? { mode: 'graduated', property: P.property, stops: st.map((s) => [s[0], s[1]]) } : null;
     }
-    return base;
+    if (P.mode === 'categorized') {
+      const seen = new Set(); const st = stops.filter((s) => { const k = String(s[0]); if (seen.has(k)) return false; seen.add(k); return true; });
+      return st.length ? { mode: 'categorized', property: P.property, stops: st.map((s) => [String(s[0]).slice(0, 80), s[1]]) } : null;
+    }
+    return null;
   }
+  function colorExpr(s) {
+    if (s.mode === 'graduated') return ['step', ['to-number', ['get', s.property], s.stops[0][0]], s.stops[0][1], ...s.stops.slice(1).flatMap((x) => [x[0], x[1]])];
+    if (s.mode === 'categorized') return ['match', ['to-string', ['get', s.property]], ...s.stops.flatMap((x) => [String(x[0]), x[1]]), s.other || s.color];
+    return s.color;
+  }
+  const edgeOf = (s, k) => s.edge || (k === 'point' || s.mode ? '#ffffff' : s.color);
+  const swatchColor = (s) => (s.mode && s.stops.length ? s.stops[Math.floor(s.stops.length * 0.7)][1] : s.color);
   // ------------------------------------------------------------------ what a layer is: image tiles, areas, lines, points
   const GEOM_TIP = { image: 'Image tiles (raster)', polygon: 'Areas (polygons)', line: 'Lines', point: 'Points', footprint: 'Scene footprints: outlines of the images found',
     scope: 'Your study area', boundary: 'A boundary (outline only)', mixed: 'Points, lines and areas' };
@@ -172,8 +214,7 @@
   // a small picture of the layer: a landscape for image tiles, a filled shape for areas (with the colour ramp when the
   // layer is graduated or categorized), a stroke for lines, dots for points, dashed outlines for footprints and the study box
   function layerGlyph(e) {
-    const k = geomKind(e); const c = HEXC.test(e.color || '') ? e.color : '#2563eb';
-    const P = e.d.paint || {};
+    const k = geomKind(e); const P = e.sty || {}; const c = HEXC.test(P.color || '') ? P.color : HEXC.test(e.color || '') ? e.color : '#2563eb';
     let ramp = P.mode === 'graduated' || P.mode === 'categorized' ? (P.stops || []).map((s) => (s || [])[1]).filter((x) => HEXC.test(x || '')) : [];
     if (ramp.length > 4) ramp = [0, 1, 2, 3].map((i) => ramp[Math.round((i * (ramp.length - 1)) / 3)]);
     const gid = 'lg-' + String(e.d.id).replace(/[^\w-]/g, '') + '-' + (state.glyphN = (state.glyphN || 0) + 1);
@@ -215,6 +256,61 @@
     const st = (P.stops || []).filter((s) => HEXC.test((s || [])[1] || ''));
     return st.length ? st[Math.floor(st.length * 0.7)][1] : HEXC.test(P.fill || '') ? P.fill : fallback;
   }
+  // the style a layer starts with: Y-finder's defaults per geometry, or the colours a layer brings (a GeoLibre gallery
+  // map, a preview the server coloured by its variable)
+  function startStyle(e) {
+    const d = e.d, k = geomKind(e), P = d.paint;
+    if (k === 'image') return { color: e.color, opacity: 0.92 };
+    if (k === 'scope') return { color: e.color, opacity: 0.04, width: 2, lineOpacity: 0.9, dash: [2, 1.5] };
+    if (k === 'footprint') return { color: e.color, opacity: 0, width: 0.9, lineOpacity: 0.6, dash: [3, 2] }; // in the background
+    const s = { color: e.color, edge: '', radius: 4.5, edgeWidth: 1.3, lineOpacity: 0.9,
+      opacity: k === 'line' ? 0.9 : k === 'point' ? 1 : k === 'boundary' ? 0.02 : 0.33, width: k === 'line' ? 2.2 : k === 'boundary' ? 1.2 : 1.1 };
+    if (!P) return s;
+    Object.assign(s, { color: HEXC.test(P.fill || '') ? P.fill : e.color, edge: HEXC.test(P.stroke || '') ? P.stroke : '#ffffff', edgeWidth: 0.6,
+      opacity: k === 'line' || k === 'point' ? 0.9 : Math.min(0.8, Number.isFinite(P.opacity) ? P.opacity : 0.7),
+      width: k === 'line' ? 1.8 : Math.max(0.3, Math.min(2, P.width || 0.5)), radius: Math.max(2.5, Math.min(7, (P.radius || 6) * 0.7)),
+      label: typeof P.label === 'string' ? P.label : '' });
+    return Object.assign(s, cleanRenderer(P) || {});
+  }
+  // MapLibre paint for each part of a layer: F areas, S outlines and lines, P points, L image tiles
+  function paintOf(e) {
+    const s = e.sty, k = geomKind(e);
+    if (k === 'image') return { L: { 'raster-opacity': s.opacity } };
+    const c = colorExpr(s);
+    return {
+      F: { 'fill-color': c, 'fill-opacity': s.opacity },
+      S: { 'line-color': k === 'line' ? c : ['case', IS_LINE, c, edgeOf(s, 'polygon')], 'line-width': k === 'line' ? s.width : ['case', IS_LINE, 2, s.width],
+        'line-opacity': k === 'line' ? s.opacity : s.lineOpacity },
+      P: { 'circle-color': c, 'circle-radius': s.radius, 'circle-opacity': k === 'point' ? s.opacity : 0.9, 'circle-stroke-color': edgeOf(s, 'point'), 'circle-stroke-width': s.edgeWidth },
+    };
+  }
+  function applyStyle(e) {
+    const p = paintOf(e);
+    e.ids.forEach((id) => { const part = p[id.split('-')[0]]; if (part && map.getLayer(id)) for (const [k, v] of Object.entries(part)) map.setPaintProperty(id, k, v); });
+    e.color = swatchColor(e.sty);
+  }
+  // styles changed in the editor are kept in this browser, by layer id (a reload or a reopened conversation keeps them)
+  const STYLE_KEY = 'yf_styles';
+  function savedStyles() { try { const o = JSON.parse(local.get(STYLE_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+  function keepStyle(id, sty) {
+    const all = savedStyles(); delete all[id]; if (sty) all[id] = sty;
+    const ks = Object.keys(all); ks.slice(0, Math.max(0, ks.length - 200)).forEach((x) => delete all[x]);
+    local.set(STYLE_KEY, JSON.stringify(all));
+  }
+  function restoreStyle(base, s) { // a saved style, value by value, over the layer's own (storage can hold anything)
+    const out = JSON.parse(JSON.stringify(base)); // a copy: the editor changes sty, and Reset goes back to the start
+    if (!s || typeof s !== 'object') return out;
+    ['mode', 'property', 'stops', 'other'].forEach((x) => delete out[x]);
+    if (HEXC.test(s.color || '')) out.color = s.color;
+    if ('edge' in base && (s.edge === '' || HEXC.test(s.edge || ''))) out.edge = s.edge;
+    for (const [x, lo, hi] of [['opacity', 0, 1], ['width', 0, 8], ['radius', 1, 20], ['edgeWidth', 0, 6]]) if (x in base && Number.isFinite(s[x])) out[x] = Math.max(lo, Math.min(hi, s[x]));
+    const r = cleanRenderer(s);
+    if (r) Object.assign(out, r, HEXC.test(s.other || '') ? { other: s.other } : {}, typeof s.label === 'string' ? { label: s.label.slice(0, 120) } : {});
+    if (RAMPS[s.ramp]) out.ramp = s.ramp;
+    if ([3, 4, 5, 6, 7].includes(s.classes)) out.classes = s.classes;
+    if (['quantile', 'equal'].includes(s.method)) out.method = s.method;
+    return out;
+  }
 
   async function addLayer(d) {
     if (!state.mapReady) { state.pending.push(d); return null; }
@@ -231,6 +327,7 @@
     state.layers.set(d.id, entry);
     try {
       if (d.kind === 'raster') { // same-date scenes arrive as parts of one entry
+        entry.start = startStyle(entry); entry.sty = restoreStyle(entry.start, savedStyles()[d.id]);
         const parts = [{ tiles: d.tiles, bbox: d.bbox }].concat(Array.isArray(d.parts) ? d.parts : []);
         parts.forEach((p, k) => {
           if (!Array.isArray(p.tiles) || !p.tiles.length || !p.tiles.every((t) => /^https:\/\//.test(t))) return;
@@ -238,7 +335,7 @@
           const opts = { type: 'raster', tiles: p.tiles, tileSize: 256, minzoom: d.minzoom || 0, maxzoom: Math.min(d.maxzoom || 18, 20), attribution: d.source || '' };
           if (p.bbox && p.bbox.length === 4) opts.bounds = p.bbox;
           map.addSource(sid, opts); entry.srcs.push(sid);
-          map.addLayer({ id: lid, type: 'raster', source: sid, paint: { 'raster-opacity': 0.92 } }, firstVectorId());
+          map.addLayer({ id: lid, type: 'raster', source: sid, paint: paintOf(entry).L }, firstVectorId());
           entry.ids.push(lid);
         });
       } else {
@@ -248,33 +345,18 @@
         });
         if (state.layers.get(d.id) !== entry) return null; // removed (or new conversation) while loading
         entry.fc = fc;
+        entry.start = startStyle(entry); entry.sty = restoreStyle(entry.start, savedStyles()[d.id]); entry.color = swatchColor(entry.sty);
         map.addSource(src, { type: 'geojson', data: fc }); entry.srcs.push(src);
-        const before = state.firstSymbol;
-        if (d.style === 'scope') {
-          map.addLayer({ id: 'F-' + d.id, type: 'fill', source: src, paint: { 'fill-color': color, 'fill-opacity': 0.04 } }, before);
-          map.addLayer({ id: 'S-' + d.id, type: 'line', source: src, paint: { 'line-color': color, 'line-width': 2, 'line-dasharray': [2, 1.5] } }, before);
-          entry.ids.push('F-' + d.id, 'S-' + d.id);
-        } else if (d.paint) { // a GeoLibre gallery layer, in GeoLibre's colors
-          const P = d.paint; const c = glColor(P, color); const edge = HEXC.test(P.stroke || '') ? P.stroke : '#ffffff';
-          const op = Math.min(0.8, Number.isFinite(P.opacity) ? P.opacity : 0.7);
-          map.addLayer({ id: 'F-' + d.id, type: 'fill', source: src, filter: IS_POLY, paint: { 'fill-color': c, 'fill-opacity': op } }, before);
-          map.addLayer({ id: 'S-' + d.id, type: 'line', source: src, filter: ['any', IS_POLY, IS_LINE],
-            paint: { 'line-color': ['case', IS_LINE, c, edge], 'line-width': ['case', IS_LINE, 1.8, Math.max(0.3, Math.min(2, P.width || 0.5))], 'line-opacity': 0.9 } }, before);
-          map.addLayer({ id: 'P-' + d.id, type: 'circle', source: src, filter: IS_POINT,
-            paint: { 'circle-radius': Math.max(2.5, Math.min(7, (P.radius || 6) * 0.7)), 'circle-color': c, 'circle-opacity': 0.9, 'circle-stroke-color': edge, 'circle-stroke-width': 0.6 } });
-          entry.ids.push('F-' + d.id, 'S-' + d.id, 'P-' + d.id);
-          ['F-', 'P-'].forEach((p) => { map.on('mouseenter', p + d.id, () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', p + d.id, () => { map.getCanvas().style.cursor = ''; }); });
-        } else {
-          const fillOp = d.style === 'boundary' ? 0.02 : d.style === 'footprint' ? 0 : 0.33;  // footprints: outline only
-          const fp = d.style === 'footprint'; // scene outlines stay in the background: thin, dashed, half transparent
-          map.addLayer({ id: 'F-' + d.id, type: 'fill', source: src, filter: IS_POLY, paint: { 'fill-color': color, 'fill-opacity': fillOp } }, before);
-          map.addLayer({ id: 'S-' + d.id, type: 'line', source: src, filter: ['any', IS_POLY, IS_LINE],
-            paint: { 'line-color': color, 'line-width': ['case', IS_LINE, 2.2, d.style === 'boundary' ? 1.2 : fp ? 0.9 : 1.1], 'line-opacity': fp ? 0.6 : 0.9,
-              ...(fp ? { 'line-dasharray': [3, 2] } : {}) } }, before);
-          map.addLayer({ id: 'P-' + d.id, type: 'circle', source: src, filter: IS_POINT,
-            paint: { 'circle-radius': 4.5, 'circle-color': color, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.3 } });
-          entry.ids.push('F-' + d.id, 'S-' + d.id, 'P-' + d.id);
-          ['F-', 'P-'].forEach((p) => { map.on('mouseenter', p + d.id, () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', p + d.id, () => { map.getCanvas().style.cursor = ''; }); });
+        const before = state.firstSymbol; const p = paintOf(entry); const scope = d.style === 'scope';
+        const dash = entry.sty.dash ? { 'line-dasharray': entry.sty.dash } : {};
+        // the study box has no filters (its one feature is an area); other layers split areas, lines and points
+        map.addLayer({ id: 'F-' + d.id, type: 'fill', source: src, ...(scope ? {} : { filter: IS_POLY }), paint: p.F }, before);
+        map.addLayer({ id: 'S-' + d.id, type: 'line', source: src, ...(scope ? {} : { filter: ['any', IS_POLY, IS_LINE] }), paint: { ...p.S, ...dash } }, before);
+        entry.ids.push('F-' + d.id, 'S-' + d.id);
+        if (!scope) {
+          map.addLayer({ id: 'P-' + d.id, type: 'circle', source: src, filter: IS_POINT, paint: p.P });
+          entry.ids.push('P-' + d.id);
+          ['F-', 'P-'].forEach((x) => { map.on('mouseenter', x + d.id, () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', x + d.id, () => { map.getCanvas().style.cursor = ''; }); });
         }
       }
     } catch (err) {
@@ -326,7 +408,7 @@
     const e = state.layers.get(id); if (!e) return;
     e.ids.forEach((l) => { if (map.getLayer(l)) map.removeLayer(l); });
     (e.srcs.length ? e.srcs : ['src-' + id]).forEach((sid) => { if (map.getSource(sid)) map.removeSource(sid); });
-    state.layers.delete(id); renderLayerList();
+    state.layers.delete(id); if (state.styleOpen === id) state.styleOpen = null; renderLayerList();
   }
   function toggleLayer(id) {
     const e = state.layers.get(id); if (!e) return; e.visible = !e.visible;
@@ -343,7 +425,7 @@
   // ------------------------------------------------------------------ map legend: visible data layers, top-most first
   const fmtNum = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+Number(v).toFixed(1)));
   function legendItem(e) {
-    const d = e.d, P = d.paint;
+    const d = e.d, P = e.sty && (e.sty.mode || e.sty.label) ? e.sty : null;
     const sub = P && P.label && !String(d.title).toLowerCase().includes(String(P.label).toLowerCase()) ? P.label : ''; // no repeats
     const head = `<div class="ml-t"><span>${esc(layerName(d))}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
     if (P && P.mode === 'graduated' && Array.isArray(P.stops) && P.stops.length >= 2) {
@@ -356,7 +438,8 @@
     }
     if (P && P.mode === 'categorized' && Array.isArray(P.stops) && P.stops.length) {
       const rows = P.stops.slice(0, 12).filter((s) => HEXC.test((s || [])[1] || '')).map((s) => `<div class="ml-r"><i style="background:${s[1]}"></i>${esc(String(s[0]))}</div>`).join('');
-      return `<div class="ml-i">${head}${rows}${P.stops.length > 12 ? `<div class="ml-r muted">+ ${P.stops.length - 12} more</div>` : ''}</div>`;
+      const other = P.other ? `<div class="ml-r"><i style="background:${P.other}"></i>Other values</div>` : '';
+      return `<div class="ml-i">${head}${rows}${P.stops.length > 12 ? `<div class="ml-r muted">+ ${P.stops.length - 12} more</div>` : ''}${other}</div>`;
     }
     if (d.kind === 'raster') {
       const img = d.legend && safeUrl(d.legend) ? `<img src="${esc(safeUrl(d.legend))}" alt="Legend for ${esc(d.title)}" loading="lazy" onerror="this.remove()">` : '';
@@ -377,6 +460,106 @@
   // phones (upright or sideways) start with the legend folded (the map is small there); a choice the user made is kept
   if (local.get('yf_legend') === '0' || (local.get('yf_legend') == null && (innerWidth <= 720 || innerHeight <= 500))) { $('#mapLegend').classList.add('closed'); $('#mlToggle').setAttribute('aria-expanded', 'false'); }
 
+  // ------------------------------------------------------------------ the style editor (the glyph button in Layers)
+  const asNumber = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v.trim()) ? Number(v) : NaN); // "06001": a code, not a number
+  // fields that can colour the map: numbers (classes) or a few repeated values (categories); ids, codes and links cannot
+  function fieldsOf(e) {
+    const fs = (e.fc && e.fc.features) || []; const keys = new Set(); const out = [];
+    fs.slice(0, 300).forEach((f) => Object.keys((f && f.properties) || {}).forEach((x) => keys.add(x)));
+    for (const x of keys) {
+      if (HIDE_FIELD.test(x) || /(^|[_ ])(o?id|fid|gid)$|^geo_?id|fips/i.test(x) || x.length > 80) continue;
+      const vals = fs.map((f) => ((f && f.properties) || {})[x]).filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'object');
+      const distinct = new Set(vals.map(String)).size;
+      if (vals.length < 2 || distinct < 2 || vals.some((v) => typeof v === 'string' && /^https?:/i.test(v))) continue;
+      if (vals.filter((v) => Number.isFinite(asNumber(v))).length >= vals.length * 0.9) out.push({ name: x, type: 'number' });
+      else if (distinct <= 40) out.push({ name: x, type: 'text' });
+    }
+    return out.slice(0, 40);
+  }
+  // classes over every feature: quantiles or equal intervals (lower bounds, as GeoLibre stores them), or the nine most
+  // common values with the rest (and empty values) in grey
+  function classify(e, field, s) {
+    const fs = (e.fc && e.fc.features) || []; const get = (f) => ((f && f.properties) || {})[field.name];
+    if (field.type === 'number') {
+      const vals = fs.map((f) => asNumber(get(f))).filter(Number.isFinite).sort((a, b) => a - b);
+      if (vals.length < 2) return null;
+      const n = s.classes || 5, cs = rampColors(s.ramp || 'Blues', n), lo = vals[0], hi = vals[vals.length - 1]; const stops = [];
+      for (let i = 0; i < n; i++) {
+        const b = s.method === 'equal' ? lo + ((hi - lo) * i) / n : vals[Math.min(vals.length - 1, Math.floor((i * vals.length) / n))];
+        const v = i ? +b.toPrecision(4) : b; // the first lower bound stays the minimum itself
+        if (!stops.length || v > stops[stops.length - 1][0]) stops.push([v, cs[i]]);
+      }
+      return stops.length >= 2 ? { mode: 'graduated', property: field.name, stops } : null;
+    }
+    const count = new Map(); let empty = 0;
+    fs.forEach((f) => { const v = get(f); if (v === null || v === undefined || v === '' || typeof v === 'object') { empty++; return; } const x = String(v).slice(0, 80); count.set(x, (count.get(x) || 0) + 1); });
+    const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, CATS.length);
+    if (!top.length) return null;
+    return { mode: 'categorized', property: field.name, stops: top.map(([x], i) => [x, CATS[i]]), ...(count.size > top.length || empty ? { other: OTHER } : {}) };
+  }
+  const to6 = (h) => { h = String(h || ''); if (/^#[0-9a-f]{3,4}$/i.test(h)) return '#' + [1, 2, 3].map((i) => h[i] + h[i]).join(''); return /^#[0-9a-f]{6}/i.test(h) ? h.slice(0, 7).toLowerCase() : '#2563eb'; };
+  const fmtStyle = (k, v) => (k === 'opacity' ? `${Math.round(v * 100)}%` : `${+Number(v).toFixed(1)} px`);
+  function styleEditor(e) {
+    const s = e.sty, k = geomKind(e); const fields = ['image', 'scope', 'footprint'].includes(k) ? [] : fieldsOf(e);
+    if (s.mode && !fields.some((f) => f.name === s.property)) fields.unshift({ name: s.property, type: s.mode === 'graduated' ? 'number' : 'text' });
+    const row = (label, html) => `<div class="sr"><span class="k">${label}</span>${html}</div>`;
+    const range = (key, label, min, max, step) => row(`<label for="st-${key}">${label}</label>`,
+      `<span class="rng"><input id="st-${key}" type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"><output>${fmtStyle(key, s[key])}</output></span>`);
+    const opt = (f) => `<option value="${esc(f.name)}"${s.mode && f.name === s.property ? ' selected' : ''}>${esc(f.name.replace(/_/g, ' '))}</option>`;
+    const nums = fields.filter((f) => f.type === 'number'), texts = fields.filter((f) => f.type === 'text');
+    let html = '';
+    if (fields.length) html += row('<label for="st-by">Colour by</label>', `<select id="st-by" data-k="by"><option value="">One colour</option>${nums.length ? `<optgroup label="Numbers, in classes">${nums.map(opt).join('')}</optgroup>` : ''}${texts.length ? `<optgroup label="Categories">${texts.map(opt).join('')}</optgroup>` : ''}</select>`);
+    if (k !== 'image' && !s.mode) {
+      html += row('Colour', `<span class="sw">${PALETTE.map((c) => `<button type="button" data-color="${c}" style="background:${c}" class="${to6(s.color) === c ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}<span class="any"><input type="color" data-k="color" value="${to6(s.color)}" title="Any colour" aria-label="Any colour"></span></span>`);
+    } else if (s.mode === 'graduated') {
+      const cur = s.ramp || nearestRamp(s.stops), n = s.classes || s.stops.length;
+      html += row('Colours', `<span class="ramps">${Object.keys(RAMPS).map((r) => `<button type="button" data-ramp="${r}" class="${r === cur ? 'on' : ''}" title="${r}" aria-label="${r} colours" style="background:linear-gradient(90deg,${rampColors(r, 5).join(',')})"></button>`).join('')}</span>`);
+      html += row('<label for="st-classes">Classes</label>', `<span class="cls"><select id="st-classes" data-k="classes">${[3, 4, 5, 6, 7].map((x) => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select><select data-k="method" aria-label="How to split the values"><option value="quantile"${s.method !== 'equal' ? ' selected' : ''}>Equal counts</option><option value="equal"${s.method === 'equal' ? ' selected' : ''}>Equal ranges</option></select></span>`);
+    } else if (s.mode === 'categorized') {
+      html += `<div class="note">The ${s.stops.length} most common values have their own colour${s.other ? '; the rest are grey' : ''}.</div>`;
+    }
+    if (!['scope', 'footprint'].includes(k)) html += range('opacity', ['polygon', 'boundary', 'mixed'].includes(k) ? 'Fill opacity' : 'Opacity', 0, 1, 0.05);
+    if (k === 'line') html += range('width', 'Line width', 0.5, 8, 0.1);
+    else if (k !== 'image' && k !== 'point') html += range('width', 'Outline', 0, 4, 0.1);
+    if (k === 'point' || k === 'mixed') html += range('radius', 'Point size', 1.5, 12, 0.5);
+    const changed = JSON.stringify(s) !== JSON.stringify(e.start);
+    html += `<div class="foot"><span class="note">${k === 'image' ? 'Image layers stay in Map view.' : 'Full GIS draws the layer in this style too.'}</span><button type="button" class="btn small" data-act="reset"${changed ? '' : ' disabled'}>Reset</button></div>`;
+    return html;
+  }
+  function wireStyleEditor(box, e) {
+    const s = e.sty; const row = box.previousElementSibling;
+    const redraw = () => {
+      applyStyle(e); const b = row && row.querySelector('.lsty'); if (b) b.innerHTML = layerGlyph(e); renderLegend();
+      box.querySelector('[data-act=reset]').disabled = JSON.stringify(e.sty) === JSON.stringify(e.start);
+    };
+    const commit = () => { keepStyle(e.d.id, e.sty); renderLayerList(); };
+    const reclass = (field) => {
+      ['mode', 'property', 'stops', 'other'].forEach((x) => delete s[x]);
+      const r = classify(e, field, s);
+      if (r) Object.assign(s, r, { label: e.start.property === field.name && e.start.label ? e.start.label : field.name.replace(/_/g, ' ') });
+      else { s.label = ''; toast('That field has too few values to colour the map.'); }
+      redraw(); commit();
+    };
+    $$('input[type=range]', box).forEach((r) => {
+      r.oninput = () => { s[r.dataset.k] = Number(r.value); r.nextElementSibling.textContent = fmtStyle(r.dataset.k, s[r.dataset.k]); redraw(); };
+      r.onchange = () => keepStyle(e.d.id, e.sty);
+    });
+    $$('[data-color]', box).forEach((b) => { b.onclick = () => { s.color = b.dataset.color; redraw(); commit(); }; });
+    const pick = box.querySelector('input[type=color]');
+    if (pick) { pick.oninput = () => { s.color = pick.value; redraw(); }; pick.onchange = () => { s.color = pick.value; redraw(); commit(); }; }
+    const by = box.querySelector('[data-k=by]');
+    if (by) by.onchange = () => {
+      if (!by.value) { ['mode', 'property', 'stops', 'other'].forEach((x) => delete s[x]); s.label = ''; redraw(); commit(); return; }
+      if (s.property !== by.value) delete s.ramp;
+      reclass(fieldsOf(e).find((f) => f.name === by.value) || { name: by.value, type: by.selectedOptions[0]?.parentElement?.label === 'Categories' ? 'text' : 'number' });
+    };
+    const again = () => { s.ramp = s.ramp || nearestRamp(s.stops); reclass({ name: s.property, type: 'number' }); };
+    $$('[data-ramp]', box).forEach((b) => { b.onclick = () => { s.ramp = b.dataset.ramp; again(); }; });
+    const cl = box.querySelector('[data-k=classes]'); if (cl) cl.onchange = () => { s.classes = Number(cl.value); again(); };
+    const me = box.querySelector('[data-k=method]'); if (me) me.onchange = () => { s.method = me.value; again(); };
+    box.querySelector('[data-act=reset]').onclick = () => { e.sty = JSON.parse(JSON.stringify(e.start)); keepStyle(e.d.id, null); applyStyle(e); renderLayerList(); };
+  }
+
   function renderLayerList() {
     renderLegend();
     const list = $('#layerList'); const n = state.layers.size;
@@ -391,17 +574,20 @@
       const k = geomKind(e); const noun = GEOM_NOUN[k];
       const what = k === 'image' ? 'Image tiles' : k === 'scope' ? '' : k === 'boundary' && d.n === 1 ? 'Boundary' : d.n && noun ? `${Number(d.n).toLocaleString()} ${noun[d.n === 1 ? 0 : 1]}` : '';
       const sub = [d.date && !String(d.title).includes(d.date) ? d.date : '', what, src].filter(Boolean).join(' · ');
-      const name = layerName(d);
-      return `<div class="lrow${e.visible ? '' : ' off'}" data-id="${esc(d.id)}">${layerGlyph(e)}
+      const name = layerName(d); const open = state.styleOpen === d.id && !!e.sty;
+      // the glyph is the style button: it opens the style editor under the row
+      return `<div class="lrow${e.visible ? '' : ' off'}" data-id="${esc(d.id)}"><button class="lsty" type="button" data-act="sty" title="Change style" aria-label="Change style of ${esc(name)}" aria-expanded="${open}"${e.sty ? '' : ' disabled'}>${layerGlyph(e)}</button>
         <div class="lmain" title="${esc(name)}${d.source ? '\n' + esc(d.source) : ''}"><div class="nm">${esc(name)}${d.session_only ? '<span class="tag" title="Downloaded to the server for this session; deleted when it ends">session</span>' : ''}</div>${sub ? `<div class="ls">${esc(sub)}</div>` : ''}</div>
-        <div class="lact"><button data-act="vis" title="${e.visible ? 'Hide' : 'Show'}" aria-label="${e.visible ? 'Hide' : 'Show'} layer">${e.visible ? ICON.eye : ICON.eyeOff}</button><button data-act="zoom" title="Zoom to layer" aria-label="Zoom to layer">${ICON.zoom}</button>${dl}<button data-act="rm" title="Remove" aria-label="Remove layer">${ICON.x}</button></div></div>`;
+        <div class="lact"><button data-act="vis" title="${e.visible ? 'Hide' : 'Show'}" aria-label="${e.visible ? 'Hide' : 'Show'} layer">${e.visible ? ICON.eye : ICON.eyeOff}</button><button data-act="zoom" title="Zoom to layer" aria-label="Zoom to layer">${ICON.zoom}</button>${dl}<button data-act="rm" title="Remove" aria-label="Remove layer">${ICON.x}</button></div></div>${open ? `<div class="lsty-ed" data-for="${esc(d.id)}" role="group" aria-label="Style of ${esc(name)}">${styleEditor(e)}</div>` : ''}`;
     }).join('');
     $$('.lrow', list).forEach((row) => {
       const id = row.dataset.id;
       row.querySelector('[data-act=zoom]').onclick = () => fit(state.layers.get(id)?.d.bbox);
       row.querySelector('[data-act=vis]').onclick = () => toggleLayer(id);
       row.querySelector('[data-act=rm]').onclick = () => removeLayer(id);
+      row.querySelector('[data-act=sty]').onclick = () => { state.styleOpen = state.styleOpen === id ? null : id; renderLayerList(); };
     });
+    $$('.lsty-ed', list).forEach((box) => { const e = state.layers.get(box.dataset.for); if (e && e.sty) wireStyleEditor(box, e); });
     if (state.gisMode) loadGeoLibre();
   }
   function thumbSVG(fc, color) {
@@ -1477,16 +1663,37 @@
   $$('#catChips button').forEach((b) => { b.onclick = () => { $$('#catChips button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); state.catKind = b.dataset.kind; state.catAccess = b.dataset.access; state.catSource = b.dataset.source || 'any'; catSearch(); }; });
 
   // ------------------------------------------------------------------ GeoLibre (full GIS)
+  function b64url(text) {
+    const b = new TextEncoder().encode(text); let bin = '';
+    for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // the Map view style as GeoLibre reads it: yfinder/gl_style.py turns this spec into the style file
+  function gisStyleUrl(e) {
+    const s = e.sty, k = geomKind(e), r3 = (x) => Math.round(Number(x) * 1000) / 1000;
+    const spec = { k: ['boundary', 'scope', 'line', 'point', 'mixed'].includes(k) ? k : 'polygon', c: to6(s.color), o: r3(s.opacity), w: r3(s.width),
+      lo: r3(s.lineOpacity ?? 0.9), e: to6(edgeOf(s, k === 'point' ? 'point' : 'polygon')) };
+    if (k === 'point' || k === 'mixed') Object.assign(spec, { r: r3(s.radius), ew: r3(s.edgeWidth) });
+    if (s.dash) spec.d = s.dash;
+    if (s.mode) Object.assign(spec, { m: s.mode, p: s.property, s: s.stops.map(([v, c]) => [s.mode === 'categorized' ? String(v).slice(0, 60) : v, to6(c)]) },
+      s.other ? { x: to6(s.other) } : {});
+    return new URL('api/gl_style.json?s=' + b64url(JSON.stringify(spec)), location.href).href;
+  }
   function geolibreURL() {
-    const p = new URLSearchParams(); let skipped = 0;
+    const p = new URLSearchParams(); let skipped = 0; const items = [];
     for (const e of state.layers.values()) {
-      if (!e.visible) continue;
+      if (!e.visible || !e.sty) continue;
       if (e.d.kind !== 'geojson') { skipped++; continue; }
       if (e.d.style === 'footprint') continue; // scene outlines belong with the imagery, which stays in Map view
       // a readable file name, since GeoLibre names each layer after its file
       const nice = String(e.d.title || 'layer').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'layer';
-      p.append('data', new URL(String(e.d.url).replace(/\.geojson$/, '') + '/' + nice + '.geojson', location.href).href);
+      items.push({ data: new URL(String(e.d.url).replace(/\.geojson$/, '') + '/' + nice + '.geojson', location.href).href, style: gisStyleUrl(e) });
     }
+    // GeoLibre pairs each style with the data at the same position. Its host refuses very long addresses, so past about
+    // 7,000 characters the longest styles are left out and those layers open in GeoLibre's own colours.
+    const size = () => items.reduce((t, x) => t + encodeURIComponent(x.data).length + encodeURIComponent(x.style).length + 13, 0);
+    while (size() > 7000) { const big = items.reduce((a, b) => (b.style.length > a.style.length ? b : a)); if (!big.style) break; big.style = ''; }
+    items.forEach((x) => { p.append('data', x.data); p.append('style', x.style); });
     if (state.mapReady) { // open GeoLibre where Y-finder is looking
       const c = map.getCenter(); p.set('lat', c.lat.toFixed(4)); p.set('lon', c.lng.toFixed(4)); p.set('zoom', map.getZoom().toFixed(2));
     }

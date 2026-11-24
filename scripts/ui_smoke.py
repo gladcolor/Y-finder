@@ -2,7 +2,7 @@
 
 Starts the app on a free local port (unless --url is given), opens it in headless Chromium (Playwright) and does what
 a visitor does: the welcome screen, a recorded demo, the cost line, a Yes and a No with a comment, the data guide, a
-reload, the design notes and a phone-sized screen. Exits 1 when a check fails or the page throws a script error.
+reload, a layer's style (and the style Full GIS gets), the design notes and a phone-sized screen. Exits 1 when a check fails or the page throws a script error.
 
 With --url the votes are skipped (they would land in the live feedback file). --shots DIR saves two pictures of the
 finished demo (chat with the map, and the Data tab) for the README.
@@ -47,6 +47,71 @@ def serve():
 def rows(tmp):
     p = tmp / "feedback" / "feedback.jsonl"
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+VECTOR_ROW = """() => [...document.querySelectorAll('#layerList .lrow')].findIndex((r) =>
+    /Areas|Lines|Points/.test((r.querySelector('svg.gl') || {}).getAttribute?.('aria-label') || ''))"""
+
+
+def style_checks(page):
+    """The style editor: a colour, a field to colour by, Full GIS gets the same style, a reload keeps it, Reset."""
+    i = page.evaluate(VECTOR_ROW)
+    if i < 0:
+        check(False, "a layer with areas, lines or points to style")
+        return
+    row = page.locator("#layerList .lrow").nth(i)
+    lid = row.get_attribute("data-id")
+    glyph = lambda: page.locator(f"#layerList .lrow[data-id='{lid}'] svg.gl").inner_html()
+    colours = lambda: set(re.findall(r"#[0-9a-f]{6}", glyph(), re.I))
+    own = colours()
+    row.locator(".lsty").click()
+    ed = page.locator(f".lsty-ed[data-for='{lid}']")
+    check(ed.count() == 1 and row.locator(".lsty").get_attribute("aria-expanded") == "true", "the layer glyph opens its style editor")
+    by = ed.locator("select[data-k=by]")
+    if by.count() and by.input_value():   # a layer that came coloured by a field: back to one colour first
+        by.select_option("")
+        ed = page.locator(f".lsty-ed[data-for='{lid}']")
+    ed.locator("button[data-color='#be123c']").click()
+    check("#be123c" in glyph(), "a colour picked in the editor shows in the layer glyph")
+    ed.locator("input[type=color]").evaluate("(el) => { el.value = '#123456'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); }")
+    check("#123456" in glyph(), "any colour from the colour picker works too")
+    rng = ed.locator("input[data-k=opacity]")
+    if rng.count():
+        rng.evaluate("(el) => { el.value = '0.6'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); }")
+        check(ed.locator("input[data-k=opacity] + output").inner_text() == "60%", "the opacity slider says what it set")
+    page.click("#modeGIS")
+    page.wait_for_timeout(500)
+    src = page.locator("#geolibre").get_attribute("src") or ""
+    from urllib.parse import parse_qs, urlparse
+    q = parse_qs(urlparse(src).query, keep_blank_values=True)
+    check(len(q.get("data", [])) >= 1 and len(q["data"]) == len(q.get("style", [])), f"every layer GeoLibre opens has a style ({len(q.get('data', []))} layers)")
+    mine = [s for d, s in zip(q.get("data", []), q.get("style", [])) if f"/api/layers/{lid}/" in d]
+    doc = page.evaluate("(u) => fetch(u).then((r) => r.json())", mine[0]) if mine and mine[0] else {}
+    paints = [v for l in doc.get("layers", []) for k, v in l.get("paint", {}).items() if k in ("fill-color", "line-color", "circle-color")]
+    check("#123456" in paints, f"Full GIS gets the colour picked in Map view ({paints[:2]})")
+    page.click("#modeMap")
+    page.wait_for_timeout(300)
+    page.reload()
+    page.wait_for_selector(".msg.bot .fb")
+    page.wait_for_function("(id) => !!document.querySelector(`#layerList .lrow[data-id='${id}'] svg.gl`)", arg=lid, timeout=60_000)
+    check("#123456" in glyph(), "a reload keeps the style")
+    page.click("#btnLayers")
+    page.wait_for_timeout(300)
+    page.locator(f"#layerList .lrow[data-id='{lid}'] .lsty").click()
+    ed = page.locator(f".lsty-ed[data-for='{lid}']")
+    nums = ed.locator("select[data-k=by] optgroup[label^='Numbers'] option")
+    if nums.count():
+        by = ed.locator("select[data-k=by]")
+        by.select_option(nums.first.get_attribute("value"))
+        ed = page.locator(f".lsty-ed[data-for='{lid}']")
+        ranges = page.locator("#mlBody .ml-r").all_inner_texts()
+        check(ed.locator("[data-ramp]").count() == 6 and sum("–" in r or "≥" in r for r in ranges) >= 2,
+              f"colouring by a number gives classes, ramps and a legend ({len(ranges)} legend rows)")
+        ed.locator("[data-ramp='Viridis']").click()
+        ed = page.locator(f".lsty-ed[data-for='{lid}']")
+        check("#440154" in glyph(), "a ramp picked in the editor recolours the layer")
+    ed.locator("[data-act=reset]").click()
+    check(colours() == own, f"Reset brings back the layer's own style ({sorted(own)})")
 
 
 def main():
@@ -131,6 +196,7 @@ def main():
         check(bool(lrows) and all(r["glyph"] for r in lrows), f"every layer shows what it is: {sorted({r['glyph'] for r in lrows})}")
         check(len({r["eye"] for r in lrows}) == 1, "the layer buttons line up in columns")
         check(not any(r["name"].endswith(" footprints") and r["name"].split(" ")[0].islower() for r in lrows), "footprint layers have readable names")
+        style_checks(page)
         page.click("#btnLayers")
         page.wait_for_timeout(900)   # the attribution box folds a moment after the last source arrives
         boxes = page.evaluate("""() => { const a = document.querySelector('.maplibregl-ctrl-attrib'), s = document.querySelector('.maplibregl-ctrl-scale');
