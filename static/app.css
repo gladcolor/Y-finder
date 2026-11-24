@@ -422,11 +422,11 @@ body.collapsed .layers-box { left: 12px; }
 .lrow .lsty .gl { margin: 0; }
 .lsty-ed { margin: -2px 0 8px; padding: 8px 10px; display: grid; gap: 7px; font-size: 12px; background: var(--well);
   border: 1px solid var(--card-line); border-radius: 8px; }
-.lsty-ed .sr { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
+.lsty-ed .sr { display: grid; grid-template-columns: 66px 1fr; align-items: center; gap: 8px; }
 .lsty-ed .k { color: var(--ink-2); }
 .lsty-ed select { font: inherit; font-size: 12px; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; background: #fff; }
 .lsty-ed .sw, .lsty-ed .ramps, .lsty-ed .cls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.lsty-ed .sw { gap: 4px; }
+.lsty-ed .sw { gap: 3px; } /* eight swatches and the ring fit one line beside a scrollbar */
 .lsty-ed .sw button { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--card-line-2); }
 .lsty-ed .sw button.on, .lsty-ed .ramps button.on { box-shadow: 0 0 0 2px var(--navy); }
 /* any colour: the picker sits in a rainbow ring, so it does not read as one more swatch */
