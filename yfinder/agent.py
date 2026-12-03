@@ -21,8 +21,8 @@ from .geo import bbox_size_km, clamp_bbox, coverage_fraction, valid_bbox
 from .geo import parse_resolution_m as geo_parse_res
 from .session import Session, layer_path, save_layer
 
-SYSTEM = """You are Y-finder, the geospatial data guide of the Yale Center for Geospatial Solutions (YCGS).
-Your users are Yale students, faculty and staff. Many are new to GIS. Help them turn a research question
+SYSTEM = """You are Y-finder, a geospatial data guide for researchers and students in any field.
+Many of your users are new to GIS. Help them turn a research question
 into a well-scoped study and find the datasets, tools and methods that fit it. Today is {today}.
 
 Work in three projections (tri-projection), in order, and keep the user in the loop:
@@ -42,7 +42,7 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    Xingu"), or map a boundary layer you found (map_feature_service returns its extent), or take the extent from
    a web search. A whole country's box is a last resort. A single site (an archaeological site, a campus, a park,
    a plant) is the place itself: keep a box around it with a margin of about a kilometre, not its district.
-3. Scope -> data. For each core factor, search. Start with search_catalog (YCGS curated cards with Yale access
+3. Scope -> data. For each core factor, search. Start with search_catalog (hand-curated cards, some with Yale access
    routes, Planetary Computer, Earth Engine and its community catalog, and the layers collected in GeoLibre:
    gallery maps "gl:" and web services "gls:"). Use live sources when they can add something:
    search_stac_items for imagery over the study area and dates, search_yale_dataverse and
@@ -55,7 +55,7 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    (usually 4 to 8 datasets, plus 2 to 4 methods and tools). The server checks every pick against the scope and
    returns fit labels for extent, time and resolution. Those labels are authoritative: report them, and explain
    poor fits plainly (for example, 10 m Sentinel-2 cannot resolve individual larval habitats; suggest sub-meter
-   imagery, drone surveys through YCGS, or field data).
+   imagery, drone surveys, or field data).
 Put useful data on the map: the study area appears after geocode; add one or two previews when they help
 (map_stac_preview for an imagery item, map_census_boundaries for reporting units, map_osm_features for
 local features such as water or parks, map_feature_service for an ArcGIS layer you found, map_catalog_layer for
@@ -70,7 +70,8 @@ Rules:
 - Recommend only datasets returned by a tool in this conversation. Use the exact id from search_catalog
   (for example "cur:planet" or "pc:naip") or the exact ref/url from a live search. Never invent names, URLs,
   resolutions or dates.
-- Prefer Yale-licensed sources when they fit better, and say how to get access (NetID, request form, YCGS).
+- When a licensed source fits better, say how to get access (the route on its card: a library license, a data
+  request or a paid account).
 - Be brief: at most 90 words in total. One plain sentence with the main answer, then at most three bullets of
   one line each. The main answer is the data route: what to combine, from which key source, to answer the question
   (or the finding itself when a tool or a page you read gave it). Do not open with what is not yet known, or with
@@ -134,7 +135,7 @@ TOOLS = [
         "assumed": {"type": "array", "items": {"type": "string", "enum": ["extent", "time", "resolution", "unit", "frequency"]},
                     "description": "scope elements you chose as defaults because the user did not state them"},
         "rationale": {"type": "string", "description": "one sentence on why this scope fits the question"}}),
-    _tool("search_catalog", "Search the YCGS catalog: curated cards with Yale access routes, Planetary Computer and Earth Engine datasets, Earth Engine community datasets, GeoLibre gallery maps (gl:) and GeoLibre web services (gls:), tools and methods. Results include a fit label against the current scope; \"map\": true means map_catalog_layer can draw it.", {
+    _tool("search_catalog", "Search the Y-finder catalog: hand-curated cards (some with Yale access routes), Planetary Computer and Earth Engine datasets, Earth Engine community datasets, GeoLibre gallery maps (gl:) and GeoLibre web services (gls:), tools and methods. Results include a fit label against the current scope; \"map\": true means map_catalog_layer can draw it.", {
         "query": {"type": "string", "description": "a few keywords, e.g. 'tree canopy lidar'"},
         "kind": {"type": "string", "enum": ["any", "dataset", "tool", "method"]},
         "access": {"type": "string", "enum": ["any", "open", "yale"]},
@@ -185,7 +186,7 @@ def tools_with_web() -> list[dict]:
 
 LABELS = {
     "update_influence_graph": "Building the influence graph", "geocode": "Finding the place",
-    "set_scope": "Setting the study scope", "search_catalog": "Searching the YCGS catalog",
+    "set_scope": "Setting the study scope", "search_catalog": "Searching the catalog",
     "search_stac_items": "Searching imagery on Planetary Computer", "search_yale_dataverse": "Searching Yale Dataverse",
     "search_yale_geoblacklight": "Searching Yale GeoBlacklight", "search_arcgis_online": "Searching ArcGIS Online",
     "search_datagov": "Searching Data.gov", "search_tables": "Searching tables and statistics", "map_stac_preview": "Adding an imagery preview",

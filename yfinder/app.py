@@ -190,7 +190,7 @@ def create_app() -> Flask:
 
     @app.get("/design")
     def design():
-        """Design notes: how Y-finder was built and tested, what it costs, and what YCGS would need to run it."""
+        """Design notes: how Y-finder was built and tested, and what it costs."""
         resp = send_from_directory(STATIC_DIR, "design.html")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
@@ -279,7 +279,7 @@ def create_app() -> Flask:
         kind = request.args.get("kind", "any")
         access = request.args.get("access", "any")
         source = request.args.get("source", "any")
-        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "YCGS curated") else "any"
+        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated") else "any"
         s = session.peek(request.args.get("sid", "")) if request.args.get("sid") else None
         limit = min(int(request.args.get("limit", 30) or 30), 60)
         cat = catalog.load()

@@ -375,13 +375,13 @@ def load_curated() -> list[dict]:
     out = []
     for c in cur["datasets"]:
         c = dict(c)
-        c["source"] = "YCGS curated"
+        c["source"] = "Curated"
         c.setdefault("bbox", region_bbox(c.get("region")))
         c["res_source"] = "curated" if c.get("res_m") else None
         out.append(c)
     for c in cur["tools"] + cur["methods"]:
         c = dict(c)
-        c["source"] = "YCGS curated"
+        c["source"] = "Curated"
         out.append(c)
     return out
 
@@ -419,14 +419,14 @@ def main():
     print("geolibre gallery", len(gl), "services", len(gls), "gee community", len(geec), "world bank", len(wb), flush=True)
     items += pc + gee + gl + gls + geec + wb
     if a.check_urls:
-        st = check_urls([i for i in items if i["source"] == "YCGS curated"])
+        st = check_urls([i for i in items if i["source"] == "Curated"])
         for i in items:
             if i["id"] in st:
                 i["url_status"] = st[i["id"]]
         bad = {k: v for k, v in st.items() if v not in (200, None)}
         print("curated URLs not 200 (often bot blocks, check by hand):", bad)
     meta = {"built": dt.date.today().isoformat(), "counts": {
-        "curated": sum(i["source"] == "YCGS curated" for i in items),
+        "curated": sum(i["source"] == "Curated" for i in items),
         "planetary_computer": len(pc), "earth_engine": len(gee), "geolibre_gallery": len(gl),
         "geolibre_services": len(gls), "gee_community": len(geec), "world_bank": len(wb), "total": len(items)},
         "with_resolution": sum(1 for i in items if i.get("res_m"))}

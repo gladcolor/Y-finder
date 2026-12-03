@@ -134,7 +134,7 @@ class Catalog:
             title = (it.get("title") or "").lower()
             if len(phrase) > 4 and phrase in title:  # the query as a phrase in the title: "GDP per capita (current US$)"
                 s *= 1.5 if title.startswith(phrase) else 1.2
-            if it.get("source") == "YCGS curated":
+            if it.get("source") == "Curated":
                 s *= 1.35
             elif it.get("source") == "GEE community catalog":  # short cards, community-made: rank below official ones
                 s *= 0.85
@@ -211,6 +211,6 @@ def load() -> Catalog:
                 items = []
                 for k in ("datasets", "tools", "methods"):
                     for c in cur[k]:
-                        items.append(dict(c, source="YCGS curated"))
+                        items.append(dict(c, source="Curated"))
                 _catalog = Catalog(items, {"built": "curated only"})
         return _catalog

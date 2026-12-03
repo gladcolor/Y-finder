@@ -49,6 +49,7 @@
     return d.innerHTML;
   }
   const fitLabel = { good: 'Fits', partial: 'Partly fits', poor: 'Poor fit', unknown: 'Not checked' };
+  const srcName = (s) => (s === 'YCGS curated' ? 'Curated' : s); // the old name, still in recorded demos
   const accessLabel = { open: 'Open', yale: 'Yale access', request: 'Registration', paid: 'Paid', unknown: 'Check access' };
   function badge(kind, label, title) { return `<span class="badge ${esc(kind)}" title="${esc(title || '')}">${esc(label)}</span>`; }
   function fitBadges(f) {
@@ -963,7 +964,7 @@
   }
 
   // ------------------------------------------------------------------ data tab
-  const verifiedText = { catalog: 'From the YCGS catalog', search: 'From a live search', web: 'From a web source', unverified: 'Not verified: not found by a search' };
+  const verifiedText = { catalog: 'From the Y-finder catalog', search: 'From a live search', web: 'From a web source', unverified: 'Not verified: not found by a search' };
   const yearOf = (s) => { const m = String(s ?? '').match(/(\d{4})(?:-(\d{2}))?/); return m ? +m[1] + ((+m[2] || 1) - 1) / 12 : null; };
   function timeBar(p) {
     const s0 = yearOf(state.scope?.time_start), s1 = yearOf(state.scope?.time_end); const d0 = yearOf(p.t0);
@@ -1029,7 +1030,7 @@
         const url = safeUrl(p.url); const acc = p.fit.access?.label || 'unknown';
         html += `<div class="dcard ${p.fit.overall === 'poor' ? 'poorfit' : ''}" data-ref="${esc(p.ref)}">
           <div class="t"><span class="fitdot ${esc(p.fit.overall)}"></span><span class="tt">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
-          <div class="src">${esc([p.source, p.resolution, p.time].filter(Boolean).join(' · '))}</div>
+          <div class="src">${esc([srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · '))}</div>
           <div class="one ${esc(worst ? worst.label : unknown.length ? 'unknown' : p.fit.overall)}">${esc(one)}</div>
           <div class="pv" data-pv="${esc(p.ref)}">${pvLine(p.ref)}</div>
           <div class="more" hidden><div class="well">
@@ -1059,7 +1060,7 @@
     $('#methods').innerHTML = (ms.length ? '<div class="group-h">Methods</div><ul class="mlist">' + ms.map((x) => `<li title="${esc(x.why)}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.tools)}</span></li>`).join('') + '</ul>' : '') +
       ((state.nextSteps || []).length ? '<div class="group-h">Next steps</div><ol class="mlist small">' + state.nextSteps.slice(0, 3).map((s) => `<li>${esc(s)}</li>`).join('') + '</ol>' : '') +
       (ps.length ? `<div class="data-foot"><button class="btn primary" id="btnGuide" title="One document with the scope, every dataset and its fit, methods, next steps and what the previews showed: print it, save it as a PDF or copy it as Markdown">Download guide</button><button class="btn" id="btnWatch" title="Search again on a schedule and post updates to a private link">Keep looking for me</button>
-        <button class="btn" id="btnConsult" title="One-page summary for a YCGS consultant">Ask a YCGS consultant</button></div>` : '');
+        <button class="btn" id="btnConsult" title="One-page summary to take to a data consultant">Summary for a consultant</button></div>` : '');
     const bg = $('#btnGuide'); if (bg) bg.onclick = guideOpen;
     const bw = $('#btnWatch'); if (bw) bw.onclick = watchDialog;
     const bc = $('#btnConsult'); if (bc) bc.onclick = consultDialog;
@@ -1108,7 +1109,7 @@
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const L = [];
     L.push(`# Data guide: ${g.question || (state.conv || {}).title || 'your question'}`, '');
-    L.push(`Prepared with Y-finder on ${today}. Y-finder is a prototype: confirm access routes with YCGS before relying on them.`, '');
+    L.push(`Prepared with Y-finder on ${today}. Y-finder is a research prototype: confirm access routes with each data provider before relying on them.`, '');
     L.push('## Scope', '');
     L.push(`- Area: ${s.extent_name || 'not set'}`);
     L.push(`- Years: ${s.time_start || '?'} to ${s.time_end || '?'}`);
@@ -1122,7 +1123,7 @@
         const reasons = ['extent', 'time', 'resolution'].map((k) => dim(p, k)).filter(Boolean);
         const url = safeUrl(p.url);
         L.push(`### ${p.title}${p.data_type === 'table' ? ' (table)' : ''}`);
-        L.push(`${[p.source, p.resolution, p.time].filter(Boolean).join(' · ')}${url ? `  \n<${url}>` : ''}`);
+        L.push(`${[srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · ')}${url ? `  \n<${url}>` : ''}`);
         const fitWord = { good: 'fits your scope', partial: 'partly fits your scope', poor: 'a poor fit for your scope' }[(p.fit || {}).overall] || 'not checked';
         const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
         L.push(`- Fit: ${fitWord}${p.verified === 'unverified' ? '; not verified (no search returned this source)' : ''}${reasons.length ? ' (' + reasons.map(lc).join('; ') + ')' : ''}`);
@@ -1173,7 +1174,7 @@
     const w = window.open(url, '_blank'); if (!w) { toast('Allow pop-ups for this site to open the guide.'); return; }
   }
 
-  // ------------------------------------------------------------------ hand-off to a YCGS consultant (human in the loop)
+  // ------------------------------------------------------------------ hand-off to a data consultant (human in the loop)
   function consultSummary() {
     const g = state.graph || {}; const s = state.scope || {}; const ps = state.picks || [];
     const lab = (p) => fitLabel[p.fit.overall] || p.fit.overall;
@@ -1188,10 +1189,10 @@
       ``, `What I need help with: (write one or two sentences)`].join('\n');
   }
   function consultDialog() {
-    $('#dlgTitle').textContent = 'Talk to a YCGS consultant';
-    $('#dlgBody').innerHTML = `<p>Copy this summary into the YCGS service request form, or bring it to office hours. Edit it first; nothing is sent automatically.</p>
+    $('#dlgTitle').textContent = 'Take this to a data consultant';
+    $('#dlgBody').innerHTML = `<p>Copy this summary into the request form of your library or GIS help desk, or bring it to a consultation. Edit it first; nothing is sent automatically.</p>
       <textarea id="consultText" style="width:100%;height:280px;font:12.5px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
-      <p><button class="btn primary" id="consultCopy">Copy summary</button> <a class="btn" href="https://geospatial.yale.edu/request-services" target="_blank" rel="noopener">Open the YCGS request form</a></p>`;
+      <p><button class="btn primary" id="consultCopy">Copy summary</button></p>`;
     $('#consultText').value = consultSummary();
     $('#consultCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#consultText').value); toast('Copied.'); } catch { $('#consultText').select(); toast('Press Ctrl+C to copy.'); } };
     $('#dlg').showModal();
@@ -1205,7 +1206,7 @@
       <div class="scope-grid" style="grid-template-columns:120px 1fr;margin:10px 0">
         <label for="w_cad">How often</label><select id="w_cad"><option value="7">Every week</option><option value="14">Every two weeks</option></select>
         <label for="w_rounds">For</label><select id="w_rounds"><option value="2">2 rounds</option><option value="4" selected>4 rounds</option><option value="8">8 rounds</option></select>
-        ${c.watch_email ? '<label for="w_email">Email (optional)</label><input id="w_email" type="email" placeholder="you@yale.edu">' : ''}
+        ${c.watch_email ? '<label for="w_email">Email (optional)</label><input id="w_email" type="email" placeholder="you@example.edu">' : ''}
       </div>
       <label class="toggle" style="align-items:flex-start"><input type="checkbox" id="w_ok"> <span>${esc(c.watch_consent || 'I agree that Y-finder stores my question and scope and searches again on this schedule.')}</span></label>
       <p class="small muted">${c.watch_email ? '' : 'Updates appear on a private link and an Atom feed. '}You can stop or delete the watch at any time from that link.</p>
@@ -1642,12 +1643,12 @@
   let catT = null;
   async function catSearch() {
     const q = $('#catQ').value.trim(); const srcF = state.catSource || 'any';
-    if (!q && srcF === 'any') { $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${state.config.catalog.counts?.total || ''} cards: YCGS curated, Planetary Computer, Earth Engine and its community catalog, and layers collected in GeoLibre. Built ${state.config.catalog.built}.` : ''; return; }
+    if (!q && srcF === 'any') { $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${state.config.catalog.counts?.total || ''} cards: hand-curated, Planetary Computer, Earth Engine and its community catalog, and layers collected in GeoLibre. Built ${state.config.catalog.built}.` : ''; return; }
     try {
       const j = await getJSON(`api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${q ? 30 : 150}`);
       $('#catMeta').textContent = `${j.results.length} results${state.scope ? ' · fit labels use your current scope' : ''}`;
       $('#catRes').innerHTML = j.results.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
-        <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', c.source, c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
+        <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
         <div class="d">${esc(c.description || '')}</div>
         <div class="row">${c.fit ? fitBadges(c.fit) : badge(c.access_class || 'unknown', accessLabel[c.access_class] || c.access || '', c.access)}${c.map ? '<button class="btn primary" data-act="map" title="Draw its layers on the map">Map</button>' : ''}${safeUrl(c.viewer) ? `<a class="btn" href="${esc(safeUrl(c.viewer))}" target="_blank" rel="noopener" title="The original, styled map in GeoLibre">GeoLibre</a>` : ''}<button class="btn" data-act="ask">Ask Y-finder</button><button class="btn" data-act="hb">How to access</button></div></div>`).join('') || '<div class="empty">No matches. Try other words.</div>';
       $$('.ccard').forEach((el) => {
@@ -1783,7 +1784,7 @@
   {
     let y0 = null;
     $('#panel').addEventListener('touchstart', (e) => {
-      const t = e.target; y0 = innerWidth <= 720 && e.touches.length === 1 && t.closest('.interview-banner, header.brand') && !t.closest('button, a') ? e.touches[0].clientY : null;
+      const t = e.target; y0 = innerWidth <= 720 && e.touches.length === 1 && t.closest('.sheet-grip, header.brand') && !t.closest('button, a') ? e.touches[0].clientY : null;
     }, { passive: true });
     $('#panel').addEventListener('touchend', (e) => {
       if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
@@ -2012,7 +2013,7 @@
       $('#demos').innerHTML = yale.length
         ? `<div class="demo-grid">${yale.map(card).join('')}</div>${rest.length ? `<details class="more-demos"><summary>More demos (${rest.length})</summary>${finder}<div class="demo-grid" id="moreGrid">${rest.map(card).join('')}</div><p class="demo-none" hidden>No demo matches. Try another word or theme.</p></details>` : ''}`
         : `<div class="demo-grid">${rest.map(card).join('')}</div>`;
-      if (yale.length) $('#demoWrap .sec-h').textContent = 'Watch a demo: Yale research cases';
+      if (yale.length) $('#demoWrap .sec-h').textContent = 'Watch a demo: research cases';
       $$('.demo-card').forEach((b) => { b.onclick = () => playDemo(b.dataset.id); });
       if (finder) {
         let theme = '';
@@ -2113,11 +2114,11 @@
   loadDemos();
   $('#btnAbout').onclick = () => {
     $('#dlgTitle').textContent = 'About Y-finder';
-    $('#dlgBody').innerHTML = md(`**Y-finder** is a prototype geospatial data guide, built by Huan Ning as a proposal for the Yale Center for Geospatial Solutions (YCGS). It is not an official Yale or YCGS service. The [design notes](design) say how it was built and tested, what it costs, and what YCGS would need to run it.
+    $('#dlgBody').innerHTML = md(`**Y-finder** is a geospatial data guide built by [Huan Ning](https://www.huanning.me/). It is a research prototype, not an official service of any institution. The [design notes](design) say how it was built and tested and what it costs.
 
 **How it works (tri-projection).** Y-finder turns a research question into an *influence graph* of factors, agrees a *scope* with you (area, time window, resolution, unit of analysis), then searches for *data* and labels how each source fits that scope. The fit labels come from catalog metadata and simple rules, not from the language model.
 
-**Where the data comes from.** ${state.config ? Number(state.config.catalog.counts?.total || 0).toLocaleString() : '3,000+'} catalog cards: YCGS curated cards with Yale access routes, Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in [GeoLibre](https://geolibre.app/), and World Bank indicators. Live searches cover Yale Dataverse, Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (including Connecticut Open Data), Planetary Computer imagery and the web (DeepSeek search).
+**Where the data comes from.** ${state.config ? Number(state.config.catalog.counts?.total || 0).toLocaleString() : '3,000+'} catalog cards: hand-curated cards (some with Yale access routes), Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in [GeoLibre](https://geolibre.app/), and World Bank indicators. Live searches cover Yale Dataverse, Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (including Connecticut Open Data), Planetary Computer imagery and the web (DeepSeek search).
 
 **Maps and tables.** Many factors are measured by tables (statistics, surveys, records) as well as maps; Y-finder looks for both and marks tables with a *Table* badge.
 

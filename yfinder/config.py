@@ -29,7 +29,7 @@ ACCESS_CODE = os.environ.get("YFINDER_ACCESS_CODE", "")             # optional s
 LOG_TURNS = os.environ.get("YFINDER_LOG_TURNS", "0") == "1"         # write turn logs to runtime/logs
 PUBLIC_BASE = os.environ.get("YFINDER_PUBLIC_BASE", "")             # e.g. https://app.researcharchitect.ai/y-finder/
 UPLOAD_MAX_BYTES = 12 * 1024 * 1024
-USER_AGENT = "Y-finder/0.1 (YCGS geospatial data guide prototype; +https://github.com/gladcolor/Y-finder)"
+USER_AGENT = "Y-finder/0.1 (geospatial data guide; +https://github.com/gladcolor/Y-finder)"
 
 # OpenAI list prices in US dollars per million tokens (standard tier, November 2026). They only give the estimated
 # cost shown under each answer. Override: YFINDER_PRICES='{"gpt-6.1-terra": {"input": 1, "cached": 0.05, "output": 5}}'

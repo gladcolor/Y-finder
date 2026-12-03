@@ -39,7 +39,7 @@ MAX_ROWS = 300_000
 MAX_LAYERS_PER_FILE = 5
 FETCH_SECONDS = 180
 FORMATS = "GeoJSON, CSV with latitude and longitude columns, KML or KMZ, or a zipped shapefile"
-UA = {"User-Agent": "Y-finder/0.1 (YCGS data guide; +https://app.researcharchitect.ai/y-finder/)"}
+UA = {"User-Agent": "Y-finder/0.1 (geospatial data guide; +https://app.researcharchitect.ai/y-finder/)"}
 _SID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 _dir_lock = threading.Lock()
 

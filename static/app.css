@@ -47,7 +47,7 @@ body.collapsed .panel-resizer { display: none; }
   background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 body.collapsed .panel { bottom: auto; }
 body.collapsed .tabs, body.collapsed .tabbody, body.collapsed .hist { display: none !important; }
-.interview-banner { background: var(--navy); color: #fff; font-size: 11px; padding: 3px 14px; letter-spacing: .02em; }
+.sheet-grip { display: none; } /* phones: the handle at the top of the chat sheet */
 .brand-logo { height: 30px; width: auto; }
 .brand-logo + .logo { display: none; }
 body.wide { --panel-w: min(1100px, 64vw); } /* the large chat still leaves at least a third of the screen for the map */
@@ -533,8 +533,8 @@ body.wide.hist-open .hist { display: flex; }
   body.sheet-full:not(.collapsed) :is(.layers-box, .map-legend, .xpill) { display: none !important; } /* nothing floats over the full sheet */
   #btnWide svg { transform: rotate(-45deg); } /* the arrows point up and down: a taller or shorter sheet */
   /* the sheet's header is its handle: a swipe up makes it taller, a swipe down shorter (app.js) */
-  .interview-banner { position: relative; padding: 9px 14px 3px; text-align: center; }
-  .interview-banner::before { content: ""; position: absolute; top: 3px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, .5); }
+  .sheet-grip { display: block; position: relative; height: 14px; flex: none; }
+  .sheet-grip::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--card-line-2); }
   .brand { padding: 4px 6px 2px 8px; gap: 6px; }
   .brand-text span { display: none; } /* the subtitle: the banner and the name say enough on a small screen */
   .logo { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
@@ -693,7 +693,7 @@ body.wide.hist-open .hist { display: flex; }
 @media (min-width: 2600px) and (min-height: 1100px) {
   :root { --panel-w: clamp(calc(440px * var(--ui)), 34vw, calc(560px * var(--ui))); }
   body.wide { --panel-w: min(calc(1100px * var(--ui)), 46vw); }
-  .interview-banner, header.brand, .hist, .tabs, #tab-chat, #tab-data, #tab-insights, #tab-catalog, .attach-info, .ask,
+  .sheet-grip, header.brand, .hist, .tabs, #tab-chat, #tab-data, #tab-insights, #tab-catalog, .attach-info, .ask,
   #tab-frame > :not(#graph), .topright, .xpill, .map-legend, .layers-box, .toast, .dlg,
   .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { zoom: var(--ui); }
   .xpill { left: calc((var(--panel-w) + 36px) / var(--ui)); }

@@ -36,7 +36,7 @@ MAX_PICKS = 10
 MAX_RAW_BYTES = 100 * 1024 * 1024     # "download a small data volume (100 MB)" for sources without a service
 _slots = threading.BoundedSemaphore(4)  # previews fetching at once on the whole server
 MAX_BROWSER = 6                         # pages per session handed to Y-finder's browser
-UA = {"User-Agent": "Y-finder/0.1 (YCGS data guide; +https://app.researcharchitect.ai/y-finder/)"}
+UA = {"User-Agent": "Y-finder/0.1 (geospatial data guide; +https://app.researcharchitect.ai/y-finder/)"}
 TIGER2020 = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Census2020/MapServer"
 ESRI_ACS_INCOME = ("https://P3ePLMYs2RVChkJx.svcs.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/"
                    "ACS_Median_Household_Income_View_Boundaries/FeatureServer")

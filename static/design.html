@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Y-finder design notes</title>
-<meta name="description" content="How the Y-finder data guide was built and tested, what it costs, and what it would take to run it at YCGS.">
+<meta name="description" content="How the Y-finder data guide was built and tested, and what it costs.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root { --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486; --line: #e3e7ee; --soft: #f4f6fa; --canvas: #e9edf2; }
@@ -41,11 +41,11 @@
 </div>
 <main>
   <h1>Y-finder design notes</h1>
-  <p class="lede">How the data guide was built and tested, what it costs, and what it would take to run it at the Yale Center for Geospatial Solutions.</p>
-  <p class="by">Huan Ning, November 2026. Y-finder is an independent prototype for the YCGS interview, not a Yale service.</p>
+  <p class="lede">How the data guide was built and tested, what it costs, and what it takes to run your own copy.</p>
+  <p class="by">Huan Ning, November 2026. Y-finder is an open research prototype, free to use. It is not an official service of any institution.</p>
 
   <h2>The question it answers</h2>
-  <p>YCGS receives more requests than its consultants can take: a student or a faculty member wants geospatial data for a study and does not know where to start. The first consult usually settles three things: what the study is really about, where and when it takes place, and which of the many candidate datasets fit. Y-finder does that first consult at any hour and hands the person on with a one-page guide. It is not a catalog with a search box, and it is not a chatbot that recommends from memory.</p>
+  <p>GIS help desks and data librarians get more requests than they can take: a student or a researcher wants geospatial data for a study and does not know where to start. The first consult usually settles three things: what the study is really about, where and when it takes place, and which of the many candidate datasets fit. Y-finder does that first consult at any hour and hands the person on with a one-page guide. It is not a catalog with a search box, and it is not a chatbot that recommends from memory.</p>
 
   <h2>How it works</h2>
   <p>Y-finder follows the tri-projection used in <a href="https://app.researcharchitect.ai/">Research Architect</a>: real world, influence graph, scope, data.</p>
@@ -55,7 +55,7 @@
     <li><b>Data.</b> Catalog search over 3,126 cards (116 curated by hand with Yale access routes; Planetary Computer, Earth Engine and its community catalog, GeoLibre's collections, World Bank indicators) and live searches of Yale and Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals including Connecticut Open Data, Planetary Computer imagery and the web. Tables as well as maps, because many factors are measured by records and surveys.</li>
     <li><b>Fit.</b> Rules, not the model, label each dataset for area, time, detail and access, with the reason in plain words. The overall label is the worst known one.</li>
     <li><b>Preview and insights.</b> Online services are drawn on the map directly; otherwise a small slice (up to 100 MB) is downloaded for the session. While the user looks, Y-finder explores the previews along the graph (distributions, highest and lowest places, clustering, rank correlations after map joins) and reports findings with their caveats. Sources that need a person to download are tried by Y-finder's own browser, which reports what it found on the card.</li>
-    <li><b>Hand-off.</b> A printable data guide, the same layers, in the style set on Y-finder's map, in the GeoLibre web GIS, access handbooks in the Agent-Skill style, a consultation summary for YCGS staff, and opt-in follow-up searches.</li>
+    <li><b>Hand-off.</b> A printable data guide, the same layers, in the style set on Y-finder's map, in the GeoLibre web GIS, access handbooks in the Agent-Skill style, a consultation summary for a data consultant, and opt-in follow-up searches.</li>
   </ol>
 
   <h2>What keeps it honest</h2>
@@ -73,8 +73,8 @@
     <tr><th>What</th><th>Result</th></tr>
     <tr><td>Unit and API tests, no model calls</td><td>311 pass</td></tr>
     <tr><td>Injected faults (a mutation check of the safeguards)</td><td>30 of 30 caught by the tests</td></tr>
-    <tr><td>Demo cases from real Yale programs and YCGS projects</td><td>38 cases; each recording read in full, its previews and insights inspected; every check passes</td></tr>
-    <tr><td>Fictional YCGS users (10 personas, automatic checks)</td><td>190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes</td></tr>
+    <tr><td>Demo cases from real research programs at Yale</td><td>38 cases; each recording read in full, its previews and insights inspected; every check passes</td></tr>
+    <tr><td>Fictional users (10 personas, automatic checks)</td><td>190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes</td></tr>
     <tr><td>Independent code review (Codex CLI)</td><td>15 findings, all fixed with regression tests</td></tr>
     <tr><td>The page in a real browser</td><td>A scripted run in headless Chromium (demo replay, votes, the data guide, a reload, a phone screen); screens checked at 1920 by 1080, 2560 by 1440, ultrawide and 4K</td></tr>
   </table>
@@ -82,17 +82,17 @@
   <h2>What it costs</h2>
   <p>A consult turn reads about 50,000 tokens and writes about 2,000. At GPT-6.1 Terra list prices that is about 6 cents before caching; the estimate is shown under every answer. A full consult with previews and insights stays well under 50 cents, because the explorer calls the model only twice per run and only on computed numbers. Web search costs $0.75 per 1,000 queries. The app runs on one small virtual server without a GPU, next to Research Architect. Caps of 40 turns per address per hour and 600 per day protect the budget, and the address cannot be faked by going around the proxy.</p>
 
-  <h2>Running it at YCGS</h2>
-  <p>YCGS would need a model key under Yale's agreement (the agent uses function tools only, so OpenAI, Azure OpenAI or another provider with the same interface will do), a server or container, the catalog harvest on a schedule, and staff time to curate the cards with Yale access routes. Yale CAS login can limit it to the Yale community. Questions go to the model vendor; nothing is stored beyond the six-hour session except the Yes or No feedback with the first 300 characters of the question. Licensed sources (Planet, Esri Business Analyst, PolicyMap, Dewey Data, L2, CoreLogic) are described with their access route and are never downloaded.</p>
-  <p>Where it fits: the YCGS request form (the consultation summary pastes into it), office hours (the data guide is the agenda), courses (the demo cases are worked examples), and GeoLibre (the same layers open there with one click).</p>
+  <h2>Running your own copy</h2>
+  <p>A library, center or research group would need a model key (the agent uses function tools only, so OpenAI, Azure OpenAI or another provider with the same interface will do), a server or container, the catalog harvest on a schedule, and staff time to curate cards with local access routes. A campus sign-in can limit it to one community. Questions go to the model vendor; nothing is stored beyond the six-hour session except the Yes or No feedback with the first 300 characters of the question. Licensed sources (Planet, Esri Business Analyst, PolicyMap, Dewey Data, L2, CoreLogic) are described with their access route and are never downloaded.</p>
+  <p>Where it fits: a help desk's request form (the consultation summary pastes into it), office hours (the data guide is the agenda), courses (the demo cases are worked examples), and GeoLibre (the same layers open there with one click).</p>
 
-  <h2>The first six months</h2>
+  <h2>Next steps</h2>
   <ol>
     <li>An evaluation set from de-identified consult questions, reporting how often the right dataset is in the top five and how many guides a consultant would send as they are. The feedback under each answer feeds it.</li>
-    <li>Yale's own holdings in full: Yale Library GeoBlacklight and Yale Dataverse, the Connecticut GIS Office and Connecticut Open Data through OGC API Records and CKAN; embedding search beside the keyword search.</li>
-    <li>Handbooks reviewed by YCGS staff (22 drafts today), each with a run example.</li>
-    <li>A consult queue: "Ask a YCGS consultant" posts the summary to staff instead of copy and paste.</li>
-    <li>A monthly usage review: questions by school, datasets most recommended, gaps in the catalog.</li>
+    <li>More holdings in full: university GeoBlacklight and Dataverse collections, state GIS offices and open data portals through OGC API Records and CKAN; embedding search beside the keyword search.</li>
+    <li>Handbooks reviewed by people (22 drafts today), each with a run example.</li>
+    <li>A consult queue: "Summary for a consultant" posts the summary to a help desk instead of copy and paste.</li>
+    <li>A monthly usage review: questions by field, datasets most recommended, gaps in the catalog.</li>
   </ol>
 
   <h2>What I would not build</h2>

@@ -30,7 +30,7 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,90}$")
 CACHE_DIR = RUNTIME_DIR / "geolibre"
 MAX_PROJECT_BYTES = 40 * 1024 * 1024
 KEEP_PROJECTS = 40          # newest project files kept in the server cache
-UA = {"User-Agent": "Y-finder/0.1 (YCGS data guide; +https://app.researcharchitect.ai/y-finder/)"}
+UA = {"User-Agent": "Y-finder/0.1 (geospatial data guide; +https://app.researcharchitect.ai/y-finder/)"}
 
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
