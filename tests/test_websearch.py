@@ -17,7 +17,7 @@ class R:
 @pytest.fixture()
 def ds(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test0000000000000000")
-    monkeypatch.delenv("YFINDER_WEB_SEARCH", raising=False)
+    monkeypatch.setenv("YFINDER_WEB_SEARCH", "deepseek")
     monkeypatch.setattr(websearch.time, "sleep", lambda s: None)
     monkeypatch.setattr(websearch, "_paused_until", 0.0)  # restored after the test, whatever it triggers
     calls = []
@@ -30,12 +30,15 @@ def ds(monkeypatch):
     return calls, calls_out
 
 
-def test_provider_follows_the_key(monkeypatch):
+def test_openai_search_unless_deepseek_is_chosen(monkeypatch):
+    monkeypatch.setattr(websearch, "_paused_until", 0.0)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test0000000000000000")
     monkeypatch.delenv("YFINDER_WEB_SEARCH", raising=False)
+    assert websearch.provider() == "openai" and agent.tools_with_web()[-1] == {"type": "web_search"}  # a key alone is not enough
+    monkeypatch.setenv("YFINDER_WEB_SEARCH", "deepseek")
     assert websearch.provider() == "deepseek" and [t["name"] for t in agent.tools_with_web()[-2:]] == ["web_search", "read_web_page"]
     monkeypatch.setenv("YFINDER_WEB_SEARCH", "openai")
-    assert websearch.provider() == "openai" and agent.tools_with_web()[-1] == {"type": "web_search"}
+    assert websearch.provider() == "openai"
     monkeypatch.setenv("YFINDER_WEB_SEARCH", "deepseek")
     monkeypatch.delenv("DEEPSEEK_API_KEY")
     monkeypatch.setattr(websearch, "ROOT", websearch.Path("/nonexistent"))

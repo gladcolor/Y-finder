@@ -58,7 +58,7 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 ```bash
 pip install -r requirements.txt
 # put your OpenAI key in OpenAI_key.txt (git-ignored) or set OPENAI_API_KEY;
-# optional: a DeepSeek key in Deepseek_key.txt or DEEPSEEK_API_KEY for web search (else OpenAI's web search)
+# web search: OpenAI's built-in tool; optional: YFINDER_WEB_SEARCH=deepseek with a key in Deepseek_key.txt or DEEPSEEK_API_KEY
 python -m yfinder.app            # http://127.0.0.1:8770
 ```
 

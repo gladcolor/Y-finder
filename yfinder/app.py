@@ -19,7 +19,7 @@ from xml.sax.saxutils import escape
 
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory, stream_with_context
 
-from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, session, watch
+from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, session, watch, websearch
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 
@@ -207,7 +207,8 @@ def create_app() -> Flask:
         return jsonify(catalog=cat.metadata(),
                        access_code=bool(ACCESS_CODE), handbooks=handbooks.count(),
                        handbook_ondemand=handbooks.can_generate(), watch_email=watch.smtp_ready(),
-                       watch_consent=watch.CONSENT_TEXT, prices={**PRICES, model: price_for(model)}
+                       watch_consent=watch.CONSENT_TEXT, web_search=websearch.provider(),
+                       prices={**PRICES, model: price_for(model)}
                        if price_for(model) else PRICES)
 
     @app.post("/api/chat")
