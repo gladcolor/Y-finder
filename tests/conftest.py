@@ -35,6 +35,12 @@ if MUTANT:
                 result['question'] = meta.get('question')
             return result
         found.candidate = candidate
+    elif MUTANT == "cog_follows_redirects":
+        from yfinder import cog
+        cog.FOLLOW_REDIRECTS = True
+    elif MUTANT == "cog_accepts_browser_url":
+        from yfinder import cog
+        cog.request_args_allowed = lambda args: True
     elif MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex

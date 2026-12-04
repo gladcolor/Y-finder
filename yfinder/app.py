@@ -62,6 +62,21 @@ def _feedback_row(body: dict, ip: str) -> dict:
             "who": hashlib.sha256(ip.encode()).hexdigest()[:12]}
 
 
+_cog_rate = defaultdict(deque)
+
+
+def _allow_cog_tile():
+    ip, now = _client_ip(), time.time()
+    with _rate_lock:
+        q = _cog_rate[ip]
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= 240:
+            return 'Too many preview tiles; retry in a minute'
+        q.append(now)
+    return None
+
+
 def _allow_download() -> str | None:
     """At most 20 downloads per hour from one address, so nobody can use the server as a file mirror."""
     ip, now = _client_ip(), time.time()
@@ -470,6 +485,28 @@ def create_app() -> Flask:
             return jsonify(error="No graph yet"), 404
         return Response(_graphml(s.graph, s.scope), mimetype="application/graphml+xml",
                         headers={"Content-Disposition": "attachment; filename=yfinder_influence_graph.graphml"})
+
+    @app.get("/api/cog/<int:z>/<int:x>/<int:y>.png")
+    def cog_tile(z, x, y):
+        from . import cog
+        if not cog.request_args_allowed(request.args):
+            return jsonify(error="Only a session and preview key are accepted"), 400
+        s = session.peek(request.args.get('sid', ''))
+        try:
+            cog.lookup(s, request.args.get('key', ''))
+        except ValueError as e:
+            return jsonify(error=str(e)), 404
+        # The existing per-address limiter also bounds uncached tile requests.
+        error = _allow_cog_tile()
+        if error:
+            return jsonify(error=error), 429
+        try:
+            raw = cog.tile(s, request.args.get('key', ''), z, x, y)
+            return Response(raw, mimetype='image/png', headers={'Cache-Control': 'private, max-age=60'})
+        except ValueError as e:
+            return jsonify(error=str(e)), 503 if 'busy' in str(e) or 'timed out' in str(e) else 400
+        except Exception:
+            return jsonify(error='Could not render this raster preview'), 422
 
     @app.get("/api/layers/<lid>.geojson")
     @app.get("/api/layers/<lid>/<name>.geojson")  # same file under a readable name: GeoLibre names layers by file
