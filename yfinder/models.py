@@ -1,10 +1,11 @@
-"""Which OpenAI model answers. Users do not choose: Y-finder always uses the newest model of one family (Terra).
+"""Automatic family selection: Terra for conversation and writing, Luna for web search.
 
-Once a day the server lists the models its key can use and picks the highest ``gpt-<major>.<minor>-terra``. It switches
-to a newer one only after a one-line test call (with reasoning and a tool, as a consult uses them) succeeds, and keeps
-the model it has when anything fails. The choice is kept in ``RUNTIME_DIR/model.json`` so restarts need no lookup.
+Once a day each family selects the highest gpt-<major>.<minor>-<family> the key can use.
+A one-line call with reasoning and a tool must succeed before switching; failures keep the
+previous model. Choices persist independently in model.json and model_luna.json.
 
-YFINDER_MODEL pins one model; YFINDER_MODEL_CHECK=0 turns the lookup off (tests), which leaves the fallback.
+YFINDER_MODEL pins Terra; YFINDER_SEARCH_MODEL pins Luna. YFINDER_MODEL_CHECK=0
+skips lookups and uses the family fallback, unless pinned.
 """
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ STATE = RUNTIME_DIR / "model.json"
 _lock = threading.Lock()
 _cache = {"model": None, "checked": 0.0}
 _busy = False
+_luna_cache = {"model": None, "checked": 0.0}
+_luna_busy = False
 
 
 def _pattern(family: str = FAMILY):
@@ -48,22 +51,38 @@ def newest(ids, family: str = FAMILY) -> str | None:
     return best[1] if best else None
 
 
-def _load() -> dict | None:
+def _family_state(family):
+    if family not in ("terra", "luna"):
+        raise ValueError("Unknown model family")
+    return STATE if family == "terra" else STATE.with_name("model_luna.json")
+
+
+def _family_cache(family):
+    _family_state(family)
+    return _cache if family == "terra" else _luna_cache
+
+
+def _fallback(family):
+    return FALLBACK if family == "terra" else "gpt-6-luna"
+
+
+def _load(family: str = "terra") -> dict | None:
     try:
-        d = json.loads(STATE.read_text(encoding="utf-8"))
+        d = json.loads(_family_state(family).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if isinstance(d, dict) and isinstance(d.get("model"), str) and _pattern().fullmatch(d["model"]):
+    if isinstance(d, dict) and isinstance(d.get("model"), str) and _pattern(family).fullmatch(d["model"]):
         return d
     return None
 
 
-def _save(d: dict) -> None:
+def _save(d: dict, family: str = "terra") -> None:
+    state = _family_state(family)
     try:
-        STATE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STATE.with_suffix(".tmp")
+        state.parent.mkdir(parents=True, exist_ok=True)
+        tmp = state.with_suffix(".tmp")
         tmp.write_text(json.dumps(d), encoding="utf-8")
-        tmp.replace(STATE)
+        tmp.replace(state)
     except OSError:
         pass
 
@@ -91,51 +110,63 @@ def _works(model: str, key: str) -> bool:
     return r.status_code == 200
 
 
-def refresh(now: float | None = None) -> str:
+def refresh(now: float | None = None, family: str = "terra") -> str:
     """Look up the newest model of the family and adopt it if it answers. Returns the model in use afterwards."""
     now = time.time() if now is None else now
-    known = _cache["model"] or (_load() or {}).get("model") or FALLBACK
+    cache = _family_cache(family)
+    known = cache["model"] or (_load(family) or {}).get("model") or _fallback(family)
     key = openai_key()
     if not key:
         return known
-    seen = newest(_list(key))
+    seen = newest(_list(key), family)
     chosen, tried = known, None
     if seen and seen != known:
         tried = seen
         if _works(seen, key):
             chosen = seen
     with _lock:
-        _cache.update(model=chosen, checked=now)
+        cache.update(model=chosen, checked=now)
     _save({"model": chosen, "checked": now, "newest_seen": seen,
-           "rejected": tried if tried and chosen != tried else None})
+           "rejected": tried if tried and chosen != tried else None}, family)
     return chosen
 
 
-def _refresh_in_background() -> None:
-    global _busy
+def _refresh_in_background(family: str = "terra") -> None:
+    global _busy, _luna_busy
     try:
-        refresh()
-    except Exception:  # noqa: BLE001 - a failed lookup must never break a consult; try again in an hour
+        refresh(family=family)
+    except Exception:  # a failed lookup must not break a turn
         with _lock:
-            _cache["checked"] = time.time() - EVERY + RETRY
+            _family_cache(family)["checked"] = time.time() - EVERY + RETRY
     finally:
-        _busy = False
+        with _lock:
+            if family == "terra":
+                _busy = False
+            else:
+                _luna_busy = False
 
 
-def current() -> str:
-    """The model to use now. Never blocks: a due lookup runs in the background and the next turn gets its result."""
-    global _busy
-    if PINNED:
-        return PINNED
+def current(family: str = "terra") -> str:
+    """Never blocks: independent daily family lookups run in the background."""
+    global _busy, _luna_busy
+    cache = _family_cache(family)
+    pin = PINNED if family == "terra" else os.environ.get("YFINDER_SEARCH_MODEL", "")
+    if pin:
+        return pin
+    fallback = _fallback(family)
     if not CHECK:
-        return FALLBACK
+        return fallback
     with _lock:
-        if _cache["model"] is None:
-            d = _load()
+        if cache["model"] is None:
+            d = _load(family)
             if d:
-                _cache.update(model=d["model"], checked=float(d.get("checked") or 0))
-        if time.time() - _cache["checked"] > EVERY and not _busy:
-            _busy = True
-            _cache["checked"] = time.time()  # one lookup at a time, also across quick successive turns
-            threading.Thread(target=_refresh_in_background, daemon=True).start()
-        return _cache["model"] or FALLBACK
+                cache.update(model=d["model"], checked=float(d.get("checked") or 0))
+        busy = _busy if family == "terra" else _luna_busy
+        if time.time() - cache["checked"] > EVERY and not busy:
+            if family == "terra":
+                _busy = True
+            else:
+                _luna_busy = True
+            cache["checked"] = time.time()
+            threading.Thread(target=lambda: _refresh_in_background(family), daemon=True).start()
+        return cache["model"] or fallback

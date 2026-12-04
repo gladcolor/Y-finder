@@ -104,7 +104,7 @@ def test_stream_and_checks(monkeypatch):
         return SimpleNamespace(output_text=json.dumps({'versions': [version()] * 3}),
                                usage=SimpleNamespace(input_tokens=100, output_tokens=200, input_tokens_details=None))
     monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=create)))
-    monkeypatch.setattr(refine.models, 'current', lambda: 'gpt-6.1-terra')
+    monkeypatch.setattr(refine.models, 'current', lambda family='terra': 'gpt-6.1-terra' if family == 'terra' else 'gpt-6-luna')
     ev = list(refine.run(s, 'Does canopy cool Connecticut?', 'fit', True))
     assert ev[0]['type'] == 'refine_candidates' and ev[-1]['type'] == 'done'
     assert len([e for e in ev if e['type'] == 'refine_check']) == 3
@@ -404,10 +404,10 @@ def test_web_event_order_and_usage(monkeypatch, first):
         else:
             assert all(e['type'] == 'refine_check' for e in events[1:3])
         web = events[-1]['usage']['web']   # the web search's tokens are kept apart and priced at the search model's rates
-        assert web['input'] == 50 and web['web_search_calls'] == 2 and web['model'] == refine.SEARCH_MODEL
+        assert web['input'] == 50 and web['web_search_calls'] == 2 and web['model'] == refine.search_model()
         assert events[-1]['usage'].get('input', 0) == 0
         from yfinder.config import turn_cost
-        assert events[-1]['cost_usd'] == round(turn_cost(web, refine.SEARCH_MODEL), 4)
+        assert events[-1]['cost_usd'] == round(turn_cost(web, refine.search_model()), 4)
         assert events[-1]['cost_usd'] >= .02   # two web search calls at $0.01 each
         note = refine.chat_note(s, dict(id=webs[0]['id'], i=0))
         assert 'web_leads' in note and 'Canopy data' in note and 'City data' in note

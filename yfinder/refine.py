@@ -26,8 +26,11 @@ DIRECTIONS = {
     'case': ('Case study', 'Choose one well-covered place or event and explain why it is useful.'),
 }
 WEB_SECONDS = 45
-# Web search runs on the cheapest model family (Luna); the versions, the conversation and the insights use Terra.
-SEARCH_MODEL = os.environ.get('YFINDER_SEARCH_MODEL') or 'gpt-6-luna'
+
+
+def search_model():
+    """Web search runs on the cheapest model family (Luna); the versions, the conversation and the insights use Terra."""
+    return models.current('luna')
 _web_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="refine-web")
 _web_slots = threading.BoundedSemaphore(4)
 CHECK_SECONDS = 20
@@ -541,14 +544,15 @@ def _run(s, question, direction, draft, usage):
             v['direction'] = direction
     result = dict(id=secrets.token_hex(12), question=question, direction=direction, draft=bool(draft), versions=versions, checks={})
     remember(s, result)
-    web_enabled = os.environ.get('YFINDER_REFINE_WEB', '1') != '0' and websearch.provider() == 'openai'
+    web_enabled = os.environ.get('YFINDER_REFINE_WEB', '1') != '0' and websearch.provider() in ('openai', 'luna')
     checked_at = time.monotonic()
     yield dict(type='refine_candidates', web_pending=web_enabled, **{k: v for k, v in result.items() if k != 'checks'})
     deadline = checked_at + CHECK_SECONDS
     web_deadline = checked_at + WEB_SECONDS
     web_usage, web_future = {}, None
+    web_model = search_model() if web_enabled else None
     if web_enabled and _web_slots.acquire(blocking=False):
-        web_future = _web_pool.submit(_web_job, versions, SEARCH_MODEL, web_deadline, web_usage)
+        web_future = _web_pool.submit(_web_job, versions, web_model, web_deadline, web_usage)
         web_future.add_done_callback(lambda f: _web_slots.release())
     pending = {}
     for i, v in enumerate(versions):
@@ -606,7 +610,7 @@ def _run(s, question, direction, draft, usage):
                 web_future.cancel()
                 note = 'Web search did not finish in time'
             # Usage returned before a link-check timeout still belongs to this call; it is priced at the search model's rates.
-            usage['web'] = dict(web_usage, model=SEARCH_MODEL)
+            usage['web'] = dict(web_usage, model=web_model)
             web_pending = False
             result['web'] = dict(id=result['id'], leads=leads, note=note)
             yield dict(type='refine_web', **result['web'])
@@ -618,7 +622,7 @@ def _run(s, question, direction, draft, usage):
     counts = {k: sum(c['readiness'] == k for c in result['checks'].values()) for k in ('ready', 'partial', 'gaps', 'unchecked')}
     done = dict(type='done', id=result['id'], elapsed=round(time.monotonic() - started, 1), usage=usage,
                 cost_usd=round((turn_cost({k: v for k, v in usage.items() if k != 'web'}, model) or 0) +
-                               (turn_cost(usage.get('web') or {}, SEARCH_MODEL) or 0), 4), model=model)
+                               (turn_cost(usage.get('web') or {}, (usage.get('web') or {}).get('model') or search_model()) or 0), 4), model=model)
     result['done'] = done
     if LOG_TURNS:
         try:

@@ -17,7 +17,7 @@ from openai import OpenAI
 
 from . import catalog as catalog_mod
 from . import downloads, explore, fit, geolibre, handbooks, sources, websearch
-from .config import DEFAULT_MODEL, LOG_TURNS, MAX_OUTPUT_TOKENS, MAX_STEPS, MODELS, RUNTIME_DIR, openai_key, turn_cost
+from .config import DEFAULT_MODEL, LOG_TURNS, MAX_OUTPUT_TOKENS, MAX_STEPS, MODELS, RUNTIME_DIR, openai_key, turn_cost, WEB_SEARCH_CALL_USD
 from .geo import bbox_size_km, clamp_bbox, coverage_fraction, valid_bbox
 from .geo import parse_resolution_m as geo_parse_res
 from .session import Session, layer_path, save_layer
@@ -199,7 +199,7 @@ TOOLS = [
         "ref": {"type": "string", "description": "catalog id, e.g. cur:acs or pc:naip"}}),
 ]
 def tools_with_web() -> list[dict]:
-    """The agent's tools plus web search: DeepSeek Search/Fetch as function tools, or OpenAI's built-in tool."""
+    """The agent's tools plus Luna/DeepSeek function tools, or explicit OpenAI built-in search."""
     return TOOLS + websearch.tool_specs()
 
 LABELS = {
@@ -1188,7 +1188,8 @@ def _model_cfg(model: str) -> dict:
 def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, refine: dict | None = None):
     """Yield UI events for one user message."""
     t_start = time.time()
-    model = model or s.model or DEFAULT_MODEL
+    from . import models
+    model = model or models.current()
     cfg = _model_cfg(model)
     s.model = model
     s.turns += 1
@@ -1262,6 +1263,7 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                     if it == "function_call":
                         calls.append(item)
                     elif it == "web_search_call":
+                        usage["side_cost_usd"] = usage.get("side_cost_usd", 0) + WEB_SEARCH_CALL_USD
                         act = getattr(item, "action", None)
                         q = getattr(act, "query", None) or ""
                         srcs = [getattr(x, "url", None) or (x.get("url") if isinstance(x, dict) else None)
@@ -1311,7 +1313,13 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                     fn = HANDLERS.get(name)
                     if not fn:
                         raise ToolError("Unknown tool")
-                    result, events, summary = fn(s, args)
+                    with websearch.capture_usage() as search_usage:
+                        try:
+                            result, events, summary = fn(s, args)
+                        finally:
+                            if search_usage:
+                                usage.setdefault("search_usage", []).extend(search_usage)
+                                usage["side_cost_usd"] = usage.get("side_cost_usd", 0) + sum(r["cost_usd"] for r in search_usage)
                     for e in events:
                         yield e
                     yield {"type": "tool", "id": c.call_id, "name": name, "label": LABELS.get(name, name), "state": "done", "summary": summary}
@@ -1328,7 +1336,7 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                                "output": json.dumps(result, ensure_ascii=False, default=str)[:24000]})
         s.prev_response_id = prev
         s.recap = None  # the response chain carries the context from here on
-        if web and websearch.provider() == "deepseek":  # OpenAI's tool annotates citations itself
+        if web and websearch.provider() != "openai":  # OpenAI's tool annotates citations itself
             cites = text_citations(s, "".join(answer_parts))
             if cites:
                 yield {"type": "citations", "items": cites}

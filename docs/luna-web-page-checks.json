@@ -1,0 +1,23 @@
+[
+  {
+    "url": "https://uri.yale.edu/maps/street-tree-inventory-map",
+    "title": "Street Tree Inventory Map | Urban Resources Initiative",
+    "chars": 2409,
+    "truncated": false,
+    "ok": true
+  },
+  {
+    "url": "https://oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+    "title": "\r\n\tOASIS ER MT | Georgia Dept. of Public Health | OHIP\r\n",
+    "chars": 5040,
+    "truncated": false,
+    "ok": true
+  },
+  {
+    "url": "https://sentinel-asia.org/EO/2022/article20220618BD.html",
+    "title": "Flood in Bangladesh on 18 June, 2022\r\n",
+    "chars": 2340,
+    "truncated": false,
+    "ok": true
+  }
+]
