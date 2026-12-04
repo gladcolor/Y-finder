@@ -265,7 +265,7 @@ def test_compound_place_falls_back_to_its_last_part(monkeypatch):
     monkeypatch.setattr(refine.sources, 'geocode', geocode)
     sc = refine.study_scope(Session('place-test'), dict(place='Nairobi and Turkana counties, Kenya', time_start='2020',
                                                          time_end='2020', resolution_m=None, unit='settlement'))
-    assert asked == ['Nairobi and Turkana counties, Kenya', 'Kenya'] and sc['bbox'] == [33.9, -4.7, 41.9, 5.0]
+    assert asked == ['Nairobi and Turkana counties, Kenya', 'Nairobi and Turkana, Kenya', 'Kenya'] and sc['bbox'] == [33.9, -4.7, 41.9, 5.0]
 
 
 def test_check_searches_side_by_side_and_reports_late_needs(monkeypatch):
@@ -306,4 +306,11 @@ def test_one_geocoder_request_per_place(monkeypatch):
     ts = [threading.Thread(target=lambda: out.append(refine.study_scope(Session('geo-once'), scope))) for _ in range(3)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert calls == ['Atlanta'] and all(o['bbox'] == [-84.6, 33.6, -84.3, 33.9] for o in out)
+
+
+def test_place_without_unit_words():
+    assert refine.plain_place('Atlanta-area counties') == 'Atlanta'
+    assert refine.plain_place('Greater Boston neighborhoods, Massachusetts') == 'Boston, Massachusetts'
+    assert refine.plain_place('Fulton County, Georgia') == 'Fulton County, Georgia'   # one county is a place
+    assert refine.plain_place('New Haven census tracts') == 'New Haven'
 

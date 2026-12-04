@@ -162,7 +162,8 @@ def prompt(ctx, direction, seed):
             "explaining research value, answerability or a fair comparison, not just added detail; do not discuss "
             "data availability or mention catalogs or leads there, because a data check is shown beside each version. "
             "A comparison across areas needs enough units to compare (tracts, districts, grid cells), not a handful of "
-            "large ones, unless it is a deliberate case comparison. "
+            "large ones, unless it is a deliberate case comparison. scope.place is a place name a map search finds "
+            "(\"Atlanta, Georgia\", \"Fulton County, Georgia\", \"Kenya\"); the units go in scope.unit, not in the place. "
             "needs: 2 to 4 indispensable MEASURES only, not boundary layers or methods; each query names its measure "
             "and place, with short conventional catalog terms. Do not substitute a proxy for a different outcome "
             "(temperature is not health; distance is not observed travel time). Avoid unmeasured mediators. "
@@ -183,6 +184,16 @@ def seed_queries(ctx):
     return [' '.join(x for x in (n.get('label') or '', place) if x).strip() for n in nodes[:5] if n.get('label')]
 
 
+# Words that describe units or a vague extent, not the place: "Atlanta-area counties", "Greater Boston neighborhoods".
+UNIT_WORDS = re.compile(r'(?i)(?:-area\b|\b(?:greater|metro|metropolitan|area|region|counties|neighbou?rhoods|'
+                        r'census tracts|tracts|block groups|districts|wards|zip codes|cities|towns|suburbs)\b)')
+
+
+def plain_place(place):
+    """The place without unit or extent words, for the geocoder."""
+    return re.sub(r'\s+,', ',', re.sub(r'\s{2,}', ' ', UNIT_WORDS.sub(' ', place))).strip(' ,-')
+
+
 def study_scope(s, proposed):
     place = proposed['place'].strip()
     old = s.scope or {}
@@ -195,7 +206,7 @@ def study_scope(s, proposed):
     elif place:
         # "Nairobi and Turkana counties, Kenya" is not one place: fall back to its last part (country or state), so a
         # source from elsewhere is judged by coverage instead of passing as "unknown".
-        for name in dict.fromkeys([place, place.rsplit(',', 1)[-1].strip()]):
+        for name in dict.fromkeys([place, plain_place(place), place.rsplit(',', 1)[-1].strip()]):
             try:
                 bbox = (_geocode_once(name) or {}).get('bbox') if name else None
             except Exception:
