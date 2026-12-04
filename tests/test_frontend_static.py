@@ -11,6 +11,20 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 CSS = (ROOT / "static" / "app.css").read_text(encoding="utf-8")
 
 
+def test_six_accessible_basemaps_and_provider_attributions():
+    for ident, name in (("baseStreets", "Streets"), ("baseSat", "Satellite"), ("baseHybrid", "Hybrid"),
+                        ("baseColour", "Colour"), ("baseTopo", "Topographic"), ("baseDark", "Dark")):
+        button = re.search(rf'<button\b[^>]*id="{ident}"[^>]*>{name}</button>', HTML)
+        assert button, f"missing basemap button: {name}"
+        assert 'type="button"' in button[0] and 'aria-pressed=' in button[0]
+    for credit in ("Vantor", "Earthstar Geographics", "HERE", "Garmin", "Intermap", "GEBCO", "USGS",
+                   "GIS User Community", "https://www.openstreetmap.org/copyright", "Esri Korea"):
+        assert credit in JS, f"missing basemap attribution: {credit}"
+    for service in ("World_Imagery", "Reference/World_Transportation", "Reference/World_Boundaries_and_Places",
+                    "World_Topo_Map", "World_Street_Map", "Canvas/World_Dark_Gray_Base", "Canvas/World_Dark_Gray_Reference"):
+        assert service in JS
+
+
 def test_every_id_the_script_uses_exists():
     used = set(re.findall(r"""\$\(\s*['"]#([A-Za-z][\w-]*)""", JS))
     defined = set(re.findall(r"""\bid=["']([A-Za-z][\w-]*)["']""", HTML)) | set(re.findall(r"""\bid=\\?["']([A-Za-z][\w-]*)""", JS))

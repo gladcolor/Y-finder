@@ -212,8 +212,14 @@
     <span class="lb-t">Layers</span><span class="lb-n" id="nLayersBadge" hidden></span>
   </button>
   <div id="layerPanel" class="layer-panel" hidden>
-    <div class="lp-head"><b>Basemap</b>
-      <div class="seg small"><button id="baseStreets" class="on">Streets</button><button id="baseSat">Satellite</button></div>
+    <div class="lp-head"><b id="basemapLabel">Basemap</b></div>
+    <div class="seg small basemap-grid" role="group" aria-labelledby="basemapLabel">
+      <button type="button" id="baseStreets" data-base="streets" class="on" aria-pressed="true">Streets</button>
+      <button type="button" id="baseSat" data-base="satellite" aria-pressed="false">Satellite</button>
+      <button type="button" id="baseHybrid" data-base="hybrid" aria-pressed="false">Hybrid</button>
+      <button type="button" id="baseColour" data-base="colour" aria-pressed="false">Colour</button>
+      <button type="button" id="baseTopo" data-base="topographic" aria-pressed="false">Topographic</button>
+      <button type="button" id="baseDark" data-base="dark" aria-pressed="false">Dark</button>
     </div>
     <div class="lp-head"><b>Layers</b><span id="nLayers" class="muted"></span></div>
     <div id="layerList"><div class="muted small">Layers that Y-finder adds appear here.</div></div>

@@ -53,6 +53,100 @@ VECTOR_ROW = """() => [...document.querySelectorAll('#layerList .lrow')].findInd
     /Areas|Lines|Points/.test((r.querySelector('svg.gl') || {}).getAttribute?.('aria-label') || ''))"""
 
 
+def basemap_checks(page):
+    """Catch wrong visibility, overlay ordering, missing credits and a preference lost on reload."""
+    page.wait_for_function("window.YF?.state.mapReady", timeout=60_000)
+    shots = ROOT / "runtime" / "basemaps"
+    shots.mkdir(parents=True, exist_ok=True)
+    page.set_viewport_size({"width": 1500, "height": 900})
+    if page.locator("body").evaluate("b => b.classList.contains('wide')"):
+        page.click("#btnWide")
+    editor = page.locator("#layerList .lsty[aria-expanded=true]")
+    if editor.count():
+        editor.click()
+    # A data imagery overlay intentionally covers the basemap; hide it so the pictures show the chosen base.
+    raster_ids = page.evaluate("[...YF.state.layers.values()].filter(e => e.d.kind === 'raster' && e.visible).map(e => e.d.id)")
+    for lid in raster_ids:
+        page.locator(f"#layerList .lrow[data-id='{lid}'] [data-act=vis]").click()
+    # Exercise the application's coverage handler as another overlay that must survive every switch.
+    page.locator('[data-act=cov]').first.evaluate("b => b.click()")
+    page.locator("#baseStreets").focus()
+    page.keyboard.press("Tab")
+    check(page.locator("#baseSat").evaluate("b => b === document.activeElement"), "basemap buttons follow keyboard tab order")
+    page.keyboard.press("Enter")
+    check(page.locator("#baseSat").get_attribute("aria-pressed") == "true", "Enter selects a basemap")
+    expected = {
+        "baseStreets": [], "baseSat": ["esri-imagery"],
+        "baseHybrid": ["hybrid-imagery", "esri-roads", "esri-places"],
+        "baseColour": ["esri-streets"], "baseTopo": ["esri-topo"], "baseDark": ["esri-dark", "esri-dark-labels"],
+    }
+    all_base = ["esri-imagery", "hybrid-imagery", "esri-roads", "esri-places", "esri-streets", "esri-topo", "esri-dark",
+                "esri-dark-labels"]
+    # Include a late overlay as well as the study area / demo data added by the app before switching.
+    page.evaluate("""() => {
+        const m = YF.map;
+        m.addSource('smoke-late', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+        m.addLayer({id:'smoke-late', type:'line', source:'smoke-late'});
+    }""")
+    for ident, want in expected.items():
+        page.click(f"#{ident}")
+        got = page.evaluate("""(base) => {
+            const m = YF.map, layers = m.getStyle().layers;
+            const visible = (id) => m.getLayoutProperty(id, 'visibility') !== 'none';
+            const original = YF.state.streetLayers;
+            const overlays = layers.filter(l => !base.includes(l.id) && !original.some(o => o.id === l.id));
+            const topBase = Math.max(...base.filter(visible).map(id => layers.findIndex(l => l.id === id)));
+            return {shown:base.filter(visible), original:original.map(l => visible(l.id)),
+                restored:original.every(l => m.getLayoutProperty(l.id, 'visibility') === l.visibility),
+                overlaysAbove:overlays.length > 1 && overlays.every(l => layers.indexOf(l) > topBase),
+                pressed:[...document.querySelectorAll('.basemap-grid [aria-pressed=true]')].map(b=>b.id),
+                sat:document.querySelector('#btnLayers').classList.contains('sat')};
+        }""", all_base)
+        check(sorted(got["shown"]) == sorted(want), f"{ident}: only its basemap raster layers are visible")
+        check(got["restored"] if ident in ("baseStreets", "baseSat") else not any(got["original"]),
+              f"{ident}: original street style visibility is correct")
+        check(got["overlaysAbove"], f"{ident}: study area, data and late overlays stay above basemap")
+        check(got["pressed"] == [ident] and got["sat"] == (ident in ("baseSat", "baseHybrid")),
+              f"{ident}: accessible selection and imagery Layers button agree")
+        page.wait_for_timeout(450)
+        if want:
+            credit = page.locator(".maplibregl-ctrl-attrib-inner").text_content()
+            check("Esri" in credit,
+                  f"{ident}: active source credits reach map attribution")
+        if ident in ("baseHybrid", "baseDark"):
+            page.wait_for_timeout(1800)
+            page.click("#btnLayers")
+            if ident == "baseDark":
+                # Use MapLibre's map-wide feature query through the real popup handler. SwiftShader's
+                # point picking can miss rendered polygons; this check concerns popup content and contrast.
+                page.evaluate("YF.map.fire('click', {lngLat:YF.map.getCenter()})")
+                page.wait_for_selector(".yf-pop .maplibregl-popup-content")
+                contrast = page.evaluate("""() => ['#mapLegend', '.yf-pop .maplibregl-popup-content', '.maplibregl-ctrl-attrib']
+                    .map(s => {const c=getComputedStyle(document.querySelector(s)); return [c.color,c.backgroundColor];})""")
+                check(all(bg.startswith(('rgb(255, 255, 255)', 'rgba(255, 255, 255,')) and fg != 'rgb(255, 255, 255)'
+                          for fg, bg in contrast), "Dark keeps light legend, popup and attribution surfaces with dark text")
+                page.wait_for_timeout(300)
+            page.screenshot(path=str(shots / ("hybrid.png" if ident == "baseHybrid" else "dark.png")))
+            if page.locator(".maplibregl-popup-close-button").count():
+                page.locator(".maplibregl-popup-close-button").click()
+            page.click("#btnLayers")
+    page.screenshot(path=str(shots / "panel-desktop.png"))
+    # Restore Streets after a replacement too, preserving any originally hidden style layers.
+    page.click("#baseStreets")
+    check(page.evaluate("YF.state.streetLayers.every(l => YF.map.getLayoutProperty(l.id, 'visibility') === l.visibility)"),
+          "returning from Dark restores original street visibility exactly")
+    page.click("#baseDark")
+    page.reload()
+    page.wait_for_function("window.YF?.state.mapReady && YF.state.basemap === 'dark'", timeout=60_000)
+    check(page.evaluate("YF.map.getLayoutProperty('esri-dark', 'visibility') === 'visible'")
+          and page.locator("#baseDark").get_attribute("aria-pressed") == "true", "basemap choice survives reload")
+    page.wait_for_selector(".msg.bot .fb")
+    page.click("#btnLayers")
+    check(page.locator("#layerPanel").is_visible(), "Layers panel still opens after restoring Dark")
+    page.click("#baseStreets")
+    page.click("#btnLayers")
+
+
 def style_checks(page):
     """The style editor: a colour, a field to colour by, Full GIS gets the same style, a reload keeps it, Reset."""
     i = page.evaluate(VECTOR_ROW)
@@ -197,7 +291,7 @@ def main():
         check(len({r["eye"] for r in lrows}) == 1, "the layer buttons line up in columns")
         check(not any(r["name"].endswith(" footprints") and r["name"].split(" ")[0].islower() for r in lrows), "footprint layers have readable names")
         style_checks(page)
-        page.click("#btnLayers")
+        basemap_checks(page)
         page.wait_for_timeout(900)   # the attribution box folds a moment after the last source arrives
         boxes = page.evaluate("""() => { const a = document.querySelector('.maplibregl-ctrl-attrib'), s = document.querySelector('.maplibregl-ctrl-scale');
             return a && s ? [a.getBoundingClientRect().left, s.getBoundingClientRect().right] : null; }""")
@@ -239,6 +333,24 @@ def main():
         full = pp.evaluate("[document.querySelector('#panel').getBoundingClientRect().top, document.querySelector('.topright').getBoundingClientRect().bottom]")
         check(full[1] <= full[0] <= 80, f"the arrows button gives a full-height sheet below the top bar (top {full[0]:.0f}, bar ends {full[1]:.0f})")
         pp.click("#btnWide"); pp.wait_for_timeout(200)
+        pp.wait_for_function("window.YF?.state.mapReady", timeout=60_000)
+        pp.click("#btnLayers")
+        pp.click("#baseHybrid")
+        pp.wait_for_timeout(1800)
+        grid = pp.locator(".basemap-grid button").evaluate_all("""buttons => buttons.map(b => {
+            const r = b.getBoundingClientRect(); return {x:r.x, y:r.y, w:r.width, h:r.height, right:r.right};
+        })""")
+        check(len(grid) == 6 and all(r["h"] >= 32 and r["x"] >= 0 and r["right"] <= 390 for r in grid)
+              and len({r["y"] for r in grid}) == 2, "phone basemaps fit three per row with targets at least 32px tall")
+        panel = pp.locator("#layerPanel").bounding_box()
+        sheet = pp.locator("#panel").bounding_box()
+        check(panel["y"] >= 50 and panel["y"] + panel["height"] <= sheet["y"], "phone Layers panel fits between top bar and folded sheet")
+        pp.screenshot(path=str(ROOT / "runtime" / "basemaps" / "panel-phone.png"))
+        pp.evaluate("localStorage.setItem('yf_basemap', 'unknown-basemap')")
+        pp.reload()
+        pp.wait_for_function("window.YF?.state.mapReady", timeout=60_000)
+        check(pp.evaluate("YF.state.basemap === 'streets'") and pp.locator("#baseStreets").get_attribute("aria-pressed") == "true",
+              "an unknown saved basemap falls back to Streets")
         b.close()
 
     check(not errors, "no script errors" + (": " + " | ".join(errors[:5]) if errors else ""))

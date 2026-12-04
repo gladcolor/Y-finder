@@ -71,6 +71,29 @@
   }
 
   // ------------------------------------------------------------------ map
+  const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const esriTiles = (service) => [`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`];
+  const BASE_SOURCES = {
+    'esri-imagery': { tiles: esriTiles('World_Imagery'), maxzoom: 19,
+      attribution: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' },
+    'esri-roads': { tiles: esriTiles('Reference/World_Transportation'), maxzoom: 23,
+      attribution: `Esri, HERE, Garmin, ${OSM_CREDIT}` },
+    'esri-places': { tiles: esriTiles('Reference/World_Boundaries_and_Places'), maxzoom: 23,
+      attribution: `Esri, HERE, Garmin, ${OSM_CREDIT}, and the GIS user community` },
+    // CARTO's Voyager and Dark Matter now need a key (their tiles come back watermarked), so Colour and Dark are Esri's
+    'esri-streets': { tiles: esriTiles('World_Street_Map'), maxzoom: 23,
+      attribution: `Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, ${OSM_CREDIT}, and the GIS User Community` },
+    'esri-topo': { tiles: esriTiles('World_Topo_Map'), maxzoom: 23,
+      attribution: `Sources: Esri, HERE, Garmin, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), ${OSM_CREDIT}, and the GIS User Community` },
+    'esri-dark': { tiles: esriTiles('Canvas/World_Dark_Gray_Base'), maxzoom: 16,
+      attribution: `Esri, HERE, Garmin, ${OSM_CREDIT}, and the GIS user community` },
+    'esri-dark-labels': { tiles: esriTiles('Canvas/World_Dark_Gray_Reference'), maxzoom: 16,
+      attribution: `Esri, HERE, Garmin, ${OSM_CREDIT}, and the GIS user community` },
+  };
+  const BASEMAPS = {
+    streets: [], satellite: ['esri-imagery'], hybrid: ['hybrid-imagery', 'esri-roads', 'esri-places'],
+    colour: ['esri-streets'], topographic: ['esri-topo'], dark: ['esri-dark', 'esri-dark-labels'],
+  };
   const map = new maplibregl.Map({
     container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
     center: [-72.925, 41.31], zoom: 11.6, attributionControl: { compact: true }, hash: false,
@@ -90,28 +113,40 @@
   map.on('load', attribSoon); map.on('resize', attribSoon); map.on('sourcedata', attribSoon);
   map.on('load', () => {
     map.resize(); // the panel may have changed size while the style loaded
-    const firstSymbol = (map.getStyle().layers.find((l) => l.type === 'symbol') || {}).id;
-    map.addSource('esri-imagery', {
-      type: 'raster', tileSize: 256, maxzoom: 19,
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+    const original = map.getStyle().layers;
+    state.streetLayers = original.map((l) => ({ id: l.id, visibility: l.layout?.visibility || 'visible' }));
+    const firstSymbol = (original.find((l) => l.type === 'symbol') || {}).id;
+    Object.entries(BASE_SOURCES).forEach(([id, source]) => map.addSource(id, { type: 'raster', tileSize: 256, ...source }));
+    // These layers are always below the street style and every application overlay, including late arrivals.
+    ['hybrid-imagery', 'esri-roads', 'esri-places', 'esri-streets', 'esri-topo', 'esri-dark', 'esri-dark-labels'].forEach((id) => {
+      map.addLayer({ id, type: 'raster', source: id === 'hybrid-imagery' ? 'esri-imagery' : id,
+        layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, original[0].id);
     });
-    map.addLayer({ id: 'esri-imagery', type: 'raster', source: 'esri-imagery', layout: { visibility: 'none' } }, firstSymbol);
+    // Satellite retains the existing style's labels; Hybrid uses only Esri's reference labels.
+    map.addLayer({ id: 'esri-imagery', type: 'raster', source: 'esri-imagery', layout: { visibility: 'none' },
+      paint: { 'raster-fade-duration': 0 } }, firstSymbol);
     state.firstSymbol = firstSymbol;
     state.mapReady = true;
+    setBase(local.get('yf_basemap'));
     const p = state.pending.splice(0); p.forEach((d) => addLayer(d));
     if (p.length && state.scope && state.scope.bbox) fit(state.scope.bbox);
   });
   map.on('error', (e) => { if (e && e.error && /tiles|style/i.test(String(e.error.message))) console.warn(e.error); });
 
-  function setBase(sat) {
+  function setBase(choice) {
     if (!state.mapReady) return;
-    map.setLayoutProperty('esri-imagery', 'visibility', sat ? 'visible' : 'none');
-    $('#baseSat').classList.toggle('on', sat); $('#baseStreets').classList.toggle('on', !sat);
-    $('#btnLayers').classList.toggle('sat', sat);
+    const name = Object.hasOwn(BASEMAPS, choice) ? choice : 'streets';
+    const streetStyle = name === 'streets' || name === 'satellite';
+    state.streetLayers.forEach((l) => map.setLayoutProperty(l.id, 'visibility', streetStyle ? l.visibility : 'none'));
+    const shown = BASEMAPS[name];
+    Object.values(BASEMAPS).flat().forEach((id) => map.setLayoutProperty(id, 'visibility', shown.includes(id) ? 'visible' : 'none'));
+    $$('.basemap-grid button').forEach((b) => {
+      const on = b.dataset.base === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+    $('#btnLayers').classList.toggle('sat', name === 'satellite' || name === 'hybrid');
+    state.basemap = name; local.set('yf_basemap', name); attribSoon();
   }
-  $('#baseSat').onclick = () => setBase(true);
-  $('#baseStreets').onclick = () => setBase(false);
+  $$('.basemap-grid button').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
   // Phones: a map tool that needs the room the chat sheet takes (Layers, Full GIS) folds the sheet like a map app,
   // and closing the tool unfolds the sheet again if that tool was what folded it.
   function foldFor(tool, on) {

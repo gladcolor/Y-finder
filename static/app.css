@@ -367,6 +367,8 @@ body.wide .how { grid-template-columns: repeat(4, 1fr); }
 .seg button.on { background: var(--navy); color: #fff; }
 .seg.small { box-shadow: none; border: 1px solid var(--line); }
 .seg.small button { padding: 2px 9px; font-size: 12px; }
+.seg.basemap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; border-radius: 10px; }
+.seg.basemap-grid button { min-height: 30px; padding: 4px 6px; border-radius: 7px; }
 .gis-bar { display: flex; align-items: center; } /* sits in the top bar in Full GIS mode */
 .gis-bar.tight { display: none; } /* steps aside when it would run into the chat panel (fitTopBar in app.js) */
 .gis-bar .seg button { font-size: 12.5px; }
@@ -395,6 +397,8 @@ body.collapsed .layers-box { left: 12px; }
 .layers-btn { width: 62px; height: 62px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--navy); box-shadow: var(--shadow);
   padding: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; }
 .layers-btn:hover { background: var(--soft); }
+.layers-btn.sat { background: #253f36; color: #fff; border-color: #39584a; }
+.layers-btn.sat:hover { background: #304e43; }
 .layers-btn svg { width: 27px; height: 27px; }
 .layers-btn .lb-t { font-size: 11.5px; font-weight: 600; }
 .layers-btn .lb-n { position: absolute; top: -7px; right: -7px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--navy); color: #fff;
@@ -471,7 +475,9 @@ body.collapsed .layers-box { left: 12px; }
 .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; }
 .dlg-body { padding: 10px 18px 18px; overflow-y: auto; max-height: calc(86vh - 56px); }
 .toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 9px 14px; border-radius: 8px; z-index: 20; font-size: 13px; box-shadow: var(--shadow); max-width: 80vw; }
-.maplibregl-popup-content { font-family: var(--font); font-size: 12px; max-height: 240px; overflow-y: auto; border-radius: 8px; }
+.maplibregl-popup-content { font-family: var(--font); font-size: 12px; max-height: 240px; overflow-y: auto; border-radius: 8px; background: #fff; color: var(--ink); }
+.maplibregl-ctrl-attrib { color: #222; background: rgba(255,255,255,.96); }
+.maplibregl-ctrl-attrib a { color: #333; }
 .maplibregl-popup-content table { border-collapse: collapse; }
 .maplibregl-popup-content td { padding: 1px 6px 1px 0; vertical-align: top; }
 .maplibregl-popup-content td:first-child { color: var(--muted); }
@@ -584,6 +590,7 @@ body.wide.hist-open .hist { display: flex; }
   .act summary { padding: 6px 10px 6px 8px; }
   .choices button { padding: 7px 12px; }
   .seg button { padding: 7px 12px; }
+  .seg.basemap-grid button { min-height: 34px; padding: 6px 4px; }
   .pill { padding: 8px 13px; }
   .model-pick select { padding: 6px 4px; }
   .chips button, .demo-chips button, .themes button, .demo-ctl .seg button { padding: 6px 12px; }
