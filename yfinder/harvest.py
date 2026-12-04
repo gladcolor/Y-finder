@@ -60,7 +60,7 @@ def file_format(value, link=''):
 def service_links(entries):
     """A small, public HTTPS-only list. Metadata never bypasses URL checks."""
     result, seen = [], set()
-    kinds = {'wms', 'wfs', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'oapif', 'file'}
+    kinds = {'wms', 'wfs', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'oapif', 'file', 'arcgis_vector', 'tilejson', 'ogc_vector', 'pmtiles'}
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -233,6 +233,7 @@ def normalize(source, r, **ctx):
     c = dict(kind='dataset', title='', provider='', description='', keywords=[], source='',
              access='Check source terms', access_class='unknown', url=None, region='', bbox=None,
              t0=None, t1=None, time='', res_m=None, res_source='', type='Dataset', services=[])
+    from .vector_tiles import detect
     if source == 'stac':
         if r.get('type') != 'Collection':
             return None
@@ -258,7 +259,11 @@ def normalize(source, r, **ctx):
         c['license'] = text(r.get('license'))
         c['access_class'] = 'open' if r.get('license') not in (None, '', 'proprietary', 'various') else 'unknown'
         c['access'] = 'License: ' + (c['license'] or 'check source')
-        c['stac'] = {'collection': cid, 'url': c['url']}
+        c['stac'] = {'collection': cid, 'url': ctx.get('document_url') if r.get('type') == 'Collection' and not any(l.get('rel') == 'self' for l in links) else c['url'], 'root': ctx.get('root')}
+        for link in links:
+            kind = detect(link.get('href'), link.get('type'))
+            if kind:
+                c['services'].append({'kind': kind, 'url': link.get('href')})
     elif source in ('agol', 'hub'):
         p = r.get('properties', {}) if source == 'hub' else r
         cid = r.get('id') or p.get('id')
@@ -284,6 +289,9 @@ def normalize(source, r, **ctx):
                  type=p.get('type') or 'Service', access='Public service; check license terms', access_class='open')
         if p.get('orgId'):
             c['publishing_org_id'] = text(p['orgId'])
+        vector_kind = detect(service, p.get('type'))
+        if vector_kind:
+            c['services'].append({'kind': vector_kind, 'url': service})
         if re.search(r'/ImageServer/?(?:\?.*)?$', service, re.I):
             c['services'] = [{'kind': 'arcgis_image', 'url': service}]
         elif sources.arcgis_layer_url(service):
@@ -393,6 +401,7 @@ def normalize(source, r, **ctx):
                     if not isinstance(link, str):
                         continue
                     kind = next((k for k in ('wms', 'wfs', 'wmts', 'xyz', 'oapif') if ref.endswith('/' + k)), None)
+                    kind = detect(link, reference) or kind
                     if kind:
                         c['services'].append({'kind': kind, 'url': link, 'layer': layer})
                     elif re.search(r'/ImageServer/?(?:\?.*)?$', link, re.I):
@@ -428,9 +437,21 @@ def normalize(source, r, **ctx):
         if k in c:
             c[k] = text(c[k], 200)
     c['url'] = url(c.get('url'))
+    direct_kind = detect(c['url'], c.get('type'))
+    if direct_kind:
+        c['services'].append({'kind': direct_kind, 'url': c['url']})
+    for link in r.get('links', []):
+        kind = detect(link.get('href'), link.get('type'))
+        if kind:
+            c['services'].append({'kind': kind, 'url': link.get('href')})
+    for entry in r.get('resources', []):
+        kind = detect(entry.get('url'), entry.get('format'))
+        if kind:
+            c['services'].append({'kind': kind, 'url': entry.get('url')})
     c['services'] = service_links(c['services'])
     if c.get('stac'):
-        c['stac'] = {'collection': text(c['stac']['collection'], 500), 'url': c['url']}
+        c['stac'] = {'collection': text(c['stac']['collection'], 500),
+                     'url': url(c['stac'].get('url')) or c['url'], 'root': url(c['stac'].get('root'))}
     for k in ('service_url', 'download_url', 'access_url', 'thumbnail'):
         if k in c:
             c[k] = url(c[k])

@@ -94,6 +94,29 @@
     streets: [], satellite: ['esri-imagery'], hybrid: ['hybrid-imagery', 'esri-roads', 'esri-places'],
     colour: ['esri-streets'], topographic: ['esri-topo'], dark: ['esri-dark', 'esri-dark-labels'],
   };
+  // Queue COG requests in this browser, matching the server's two render slots.
+  // Panning aborts queued requests before they consume server work.
+  const cogQueues = [Promise.resolve(), Promise.resolve()]; let cogNext = 0;
+  maplibregl.addProtocol('yf-cog', (params, controller) => {
+    const slot = cogNext++ % 2;
+    const work = cogQueues[slot].catch(() => {}).then(async () => {
+      if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      const url = new URL(params.url.slice('yf-cog://'.length));
+      if (url.origin !== location.origin) throw new Error('COG tiles must use this server');
+      let response;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        response = await fetch(url.href, { signal: controller.signal });
+        if (response.status !== 503 || attempt === 2) break;
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+      }
+      if (!response.ok) throw new Error('COG preview: ' + response.status);
+      return { data: await response.arrayBuffer() };
+    });
+    cogQueues[slot] = work.then(() => {}, () => {});
+    return work;
+  });
+  const pmProtocol = window.pmtiles ? new pmtiles.Protocol() : null;
+  if (pmProtocol) maplibregl.addProtocol('pmtiles', pmProtocol.tile);
   const map = new maplibregl.Map({
     container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
     center: [-72.925, 41.31], zoom: 11.6, attributionControl: { compact: true }, hash: false,
@@ -237,6 +260,7 @@
   function geomKind(e) {
     const d = e.d;
     if (d.kind === 'raster') return 'image';
+    if (d.kind === 'vector_tiles') return 'mixed';
     if (d.style === 'scope') return 'scope';
     if (d.style === 'footprint') return 'footprint';
     const seen = new Set(); const fs = (e.fc && e.fc.features) || [];
@@ -296,6 +320,7 @@
   // map, a preview the server coloured by its variable)
   function startStyle(e) {
     const d = e.d, k = geomKind(e), P = d.paint;
+    if (d.kind === 'vector_tiles') return { color: e.color, opacity: 1 };
     if (k === 'image') return { color: e.color, opacity: 0.92 };
     if (k === 'scope') return { color: e.color, opacity: 0.04, width: 2, lineOpacity: 0.9, dash: [2, 1.5] };
     if (k === 'footprint') return { color: e.color, opacity: 0, width: 0.9, lineOpacity: 0.6, dash: [3, 2] }; // in the background
@@ -321,6 +346,18 @@
     };
   }
   function applyStyle(e) {
+    if (e.d.kind === 'vector_tiles') {
+      e.ids.forEach((id) => {
+        const l = map.getLayer(id); if (!l) return;
+        const prefix = { fill: 'fill', line: 'line', circle: 'circle', symbol: 'text', 'fill-extrusion': 'fill-extrusion' }[l.type];
+        if (prefix) {
+          const originalOpacity = e.originalPaint?.[id]?.[prefix + '-opacity'] ?? 1;
+          map.setPaintProperty(id, prefix + '-opacity', typeof originalOpacity === 'number' ? originalOpacity * e.sty.opacity : ['*', originalOpacity, e.sty.opacity]);
+          if (l.type === 'symbol') map.setPaintProperty(id, 'icon-opacity', e.sty.opacity);
+          map.setPaintProperty(id, prefix + '-color', e.sty.color !== e.start.color ? e.sty.color : e.originalPaint?.[id]?.[prefix + '-color'] ?? null);
+        }
+      }); e.color = e.sty.color; return;
+    }
     const p = paintOf(e);
     e.ids.forEach((id) => { const part = p[id.split('-')[0]]; if (part && map.getLayer(id)) for (const [k, v] of Object.entries(part)) map.setPaintProperty(id, k, v); });
     e.color = swatchColor(e.sty);
@@ -362,13 +399,49 @@
     const src = 'src-' + d.id; const entry = { d, color, ids: [], srcs: [], visible: true, fc: null };
     state.layers.set(d.id, entry);
     try {
-      if (d.kind === 'raster') { // same-date scenes arrive as parts of one entry
+      if (d.kind === 'vector_tiles') {
+        let style = JSON.parse(JSON.stringify(d.vector_style));
+        if (style.pmtiles) {
+          if (!pmProtocol) throw new Error('PMTiles unavailable');
+          const archive = new pmtiles.PMTiles(style.pmtiles); pmProtocol.add(archive);
+          const header = await archive.getHeader();
+          d.map_only = false; d.gis_url = style.pmtiles;
+          if (!Array.isArray(d.bbox)) d.bbox = [header.minLon, header.minLat, header.maxLon, header.maxLat];
+          const meta = await archive.getMetadata();
+          const names = (meta.vector_layers || []).map(l => l.id).slice(0, 100);
+          style.layers = names.flatMap((name, i) => [
+            { id: `f${i}`, type: 'fill', source: 'data', 'source-layer': name, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': color, 'fill-opacity': 0.45 } },
+            { id: `l${i}`, type: 'line', source: 'data', 'source-layer': name, filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': color, 'line-width': 1.5 } },
+            { id: `p${i}`, type: 'circle', source: 'data', 'source-layer': name, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': color, 'circle-radius': 3 } }]);
+          if (!style.layers.length) throw new Error('Archive has no vector_layers');
+        }
+        if (state.layers.get(d.id) !== entry) return null;
         entry.start = startStyle(entry); entry.sty = restoreStyle(entry.start, savedStyles()[d.id]);
-        const parts = [{ tiles: d.tiles, bbox: d.bbox }].concat(Array.isArray(d.parts) ? d.parts : []);
+        if (style.glyphs && map.setGlyphs) map.setGlyphs(style.glyphs);
+        if (style.sprite && map.addSprite) { map.addSprite(d.id, style.sprite); entry.sprite = d.id; }
+        Object.entries(style.sources).forEach(([name, source]) => {
+          const sid = src + '-' + name; map.addSource(sid, source); entry.srcs.push(sid);
+        });
+        entry.originalPaint = {};
+        style.layers.forEach((l, i) => {
+          const layer = { ...l, id: 'V-' + d.id + '-' + i, source: src + '-' + l.source };
+          if (entry.sprite && typeof layer.layout?.['icon-image'] === 'string') layer.layout['icon-image'] = d.id + ':' + layer.layout['icon-image'];
+          entry.originalPaint[layer.id] = JSON.parse(JSON.stringify(l.paint || {}));
+          map.addLayer(layer); entry.ids.push(layer.id);
+        });
+        if (savedStyles()[d.id]) applyStyle(entry);
+      } else if (d.kind === 'raster') { // same-date scenes arrive as parts of one entry
+        entry.start = startStyle(entry); entry.sty = restoreStyle(entry.start, savedStyles()[d.id]);
+        const parts = [{ tiles: d.tiles, bbox: d.bbox, image: d.image, coordinates: d.coordinates }].concat(Array.isArray(d.parts) ? d.parts : []);
         parts.forEach((p, k) => {
-          if (!Array.isArray(p.tiles) || !p.tiles.length || !p.tiles.every((t) => /^https:\/\//.test(t))) return;
+          if (p.image && /^https:\/\//.test(p.image) && Array.isArray(p.coordinates)) {
+            const sid = `${src}-img-${k}`, lid = `L-${d.id}-img-${k}`;
+            map.addSource(sid, { type: 'image', url: p.image, coordinates: p.coordinates }); entry.srcs.push(sid);
+            map.addLayer({ id: lid, type: 'raster', source: sid, paint: paintOf(entry).L }, firstVectorId()); entry.ids.push(lid); return;
+          }
+          if (!Array.isArray(p.tiles) || !p.tiles.length || !p.tiles.every((t) => /^https:\/\//.test(t) || /^api\/cog\/\{z\}\/\{x\}\/\{y\}\.png\?sid=[A-Za-z0-9-]+&key=[A-Za-z0-9_-]+$/.test(t))) return;
           const sid = k ? `${src}-${k}` : src, lid = k ? `L-${d.id}-${k}` : 'L-' + d.id;
-          const opts = { type: 'raster', tiles: p.tiles, tileSize: 256, minzoom: d.minzoom || 0, maxzoom: Math.min(d.maxzoom || 18, 20), attribution: d.source || '' };
+          const opts = { type: 'raster', tiles: p.tiles.map(t => /^api\/cog\//.test(t) ? 'yf-cog://' + new URL(t, location.href).href.replace(/%7B/gi, '{').replace(/%7D/gi, '}') : t), tileSize: 256, minzoom: d.minzoom || 0, maxzoom: Math.min(d.maxzoom || 18, 20), attribution: d.source || '' };
           if (p.bbox && p.bbox.length === 4) opts.bounds = p.bbox;
           map.addSource(sid, opts); entry.srcs.push(sid);
           map.addLayer({ id: lid, type: 'raster', source: sid, paint: paintOf(entry).L }, firstVectorId());
@@ -396,7 +469,11 @@
         }
       }
     } catch (err) {
-      console.warn('layer failed', d, err); state.layers.delete(d.id);
+      console.warn('layer failed', d, err);
+      entry.ids.forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
+      entry.srcs.forEach(id => { if (map.getSource(id)) map.removeSource(id); });
+      if (entry.sprite && map.removeSprite) map.removeSprite(entry.sprite);
+      state.layers.delete(d.id);
       if (err.message === 'gone' || err.message === 'missing') {
         state.goneN = (state.goneN || 0) + 1; clearTimeout(state.goneT);
         state.goneT = setTimeout(() => { toast(`${state.goneN} layer${state.goneN > 1 ? 's were' : ' was'} kept only for an earlier session and ${state.goneN > 1 ? 'have' : 'has'} been deleted.`); state.goneN = 0; }, 600);
@@ -444,6 +521,7 @@
     const e = state.layers.get(id); if (!e) return;
     e.ids.forEach((l) => { if (map.getLayer(l)) map.removeLayer(l); });
     (e.srcs.length ? e.srcs : ['src-' + id]).forEach((sid) => { if (map.getSource(sid)) map.removeSource(sid); });
+    if (e.sprite && map.removeSprite) map.removeSprite(e.sprite);
     state.layers.delete(id); if (state.styleOpen === id) state.styleOpen = null; renderLayerList();
   }
   function toggleLayer(id) {
@@ -557,10 +635,10 @@
     }
     if (!['scope', 'footprint'].includes(k)) html += range('opacity', ['polygon', 'boundary', 'mixed'].includes(k) ? 'Fill opacity' : 'Opacity', 0, 1, 0.05);
     if (k === 'line') html += range('width', 'Line width', 0.5, 8, 0.1);
-    else if (k !== 'image' && k !== 'point') html += range('width', 'Outline', 0, 4, 0.1);
-    if (k === 'point' || k === 'mixed') html += range('radius', 'Point size', 1.5, 12, 0.5);
+    else if (k !== 'image' && e.d.kind !== 'vector_tiles' && k !== 'point') html += range('width', 'Outline', 0, 4, 0.1);
+    if (e.d.kind !== 'vector_tiles' && (k === 'point' || k === 'mixed')) html += range('radius', 'Point size', 1.5, 12, 0.5);
     const changed = JSON.stringify(s) !== JSON.stringify(e.start);
-    html += `<div class="foot"><span class="note">${k === 'image' ? 'Image layers stay in Map view.' : 'Full GIS draws the layer in this style too.'}</span><button type="button" class="btn small" data-act="reset"${changed ? '' : ' disabled'}>Reset</button></div>`;
+    html += `<div class="foot"><span class="note">${e.d.gis_url ? 'Full GIS opens the PMTiles source in its own colours.' : e.d.map_only || k === 'image' ? 'Map-only layer.' : 'Full GIS draws the layer in this style too.'}</span><button type="button" class="btn small" data-act="reset"${changed ? '' : ' disabled'}>Reset</button></div>`;
     return html;
   }
   function wireStyleEditor(box, e) {
@@ -1727,6 +1805,9 @@
     const p = new URLSearchParams(); let skipped = 0; const items = [];
     for (const e of state.layers.values()) {
       if (!e.visible || !e.sty) continue;
+      if (e.d.kind === 'vector_tiles' && /^https:\/\//.test(e.d.vector_style?.pmtiles || '')) {
+        items.push({ data: e.d.vector_style.pmtiles, style: '' }); continue;
+      }
       if (e.d.kind !== 'geojson') { skipped++; continue; }
       if (e.d.style === 'footprint') continue; // scene outlines belong with the imagery, which stays in Map view
       // a readable file name, since GeoLibre names each layer after its file
@@ -1749,8 +1830,9 @@
     const { url, skipped } = geolibreURL(); const f = $('#geolibre');
     if (f.dataset.src !== url) { f.src = url; f.dataset.src = url; }
     const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    const note = local ? 'Running locally: GeoLibre cannot fetch layers from this computer. Download them from Layers and drop them in.'
-      : skipped ? `${skipped} image layer${skipped === 1 ? '' : 's'} stay${skipped === 1 ? 's' : ''} in Map view; GeoLibre opens the others.` : (state.layers.size ? 'Your layers are loaded in GeoLibre.' : 'Ask Y-finder for data first, or explore GeoLibre.');
+    const localData = [...state.layers.values()].some(e => e.visible && e.d.kind === 'geojson');
+    const note = local && localData ? 'Running locally: GeoLibre cannot fetch layers from this computer. Download them from Layers and drop them in.'
+      : skipped ? `${skipped} Map-only layer${skipped === 1 ? '' : 's'} stay${skipped === 1 ? 's' : ''} in Map view; GeoLibre opens the others.` : (state.layers.size ? 'Your layers are loaded in GeoLibre.' : 'Ask Y-finder for data first, or explore GeoLibre.');
     $('#gisNote').textContent = note; $('#gisBar').title = note;
     if (state.gisMode && note !== state.gisNoteShown) { state.gisNoteShown = note; toast(note); }
   }
@@ -2203,5 +2285,5 @@
     $('#welcome').hidden = true; msgs.innerHTML = '<div class="muted small">Restored your last session. Earlier messages are not shown.</div>';
   }).catch(() => { state.sid = ''; store.set('yf_sid', ''); });
 
-  window.YF = { state, send, map }; // for debugging and browser tests
+  window.YF = { state, send, map, addLayer, removeLayer, toggleLayer }; // for debugging and browser tests
 })();

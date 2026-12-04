@@ -14,7 +14,7 @@ import re
 import socket
 import threading
 import time
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import quote, urlencode, urlparse, urljoin
 
 import requests
 
@@ -145,6 +145,12 @@ PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
 
 
 def stac_search(collection: str, bbox, datetime: str | None, max_cloud: float | None, limit: int = 8) -> list[dict]:
+    if isinstance(collection, dict) or str(collection).startswith('stac:'):
+        from . import catalog, stac
+        card = collection if isinstance(collection, dict) else catalog.load().get(collection)
+        if not card or not card.get('stac'):
+            raise ValueError('Unknown harvested STAC collection')
+        return stac.search(card, bbox, datetime, max_cloud, limit)
     body = {"collections": [collection], "bbox": bbox, "limit": max(1, min(int(limit or 8), 20)),
             "sortby": [{"field": "properties.datetime", "direction": "desc"}]}
     if datetime:
@@ -172,10 +178,13 @@ def stac_search(collection: str, bbox, datetime: str | None, max_cloud: float | 
 
 
 def stac_tiles(tilejson_url: str) -> dict | None:
-    if not tilejson_url or not tilejson_url.startswith("https://planetarycomputer.microsoft.com/api/data/v1/"):
+    from . import services
+    from .stac import fetch_json
+    if not services.public_url(tilejson_url, resolve=False):
         return None
-    tj = _cached("tj:" + tilejson_url, 3600, lambda: _get(tilejson_url))
-    return {"tiles": tj.get("tiles"), "bounds": tj.get("bounds"), "minzoom": tj.get("minzoom", 0),
+    tj = _cached("tj:" + tilejson_url, 3600, lambda: fetch_json(tilejson_url))
+    tiles = [urljoin(tilejson_url, t) for t in tj.get("tiles", []) if services.public_url(urljoin(tilejson_url, t), resolve=False)]
+    return {"tiles": tiles, "bounds": tj.get("bounds"), "minzoom": tj.get("minzoom", 0),
             "maxzoom": min(int(tj.get("maxzoom", 18)), 20)}
 
 

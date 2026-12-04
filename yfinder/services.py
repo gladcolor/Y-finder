@@ -13,7 +13,7 @@ import requests
 from . import sources, vector
 from .geo import geojson_bbox, valid_bbox
 
-KINDS = {'wms', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'wfs', 'oapif', 'file'}
+KINDS = {'wms', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'wfs', 'oapif', 'file', 'arcgis_vector', 'tilejson', 'ogc_vector', 'pmtiles'}
 RASTER = {'wms', 'wmts', 'xyz', 'arcgis_image'}
 MAX_BYTES = 12 * 1024 * 1024
 
@@ -61,10 +61,21 @@ def available(card, resolve=False):
     entries = card.get('services') or []
     entries = entries if isinstance(entries, list) else []
     out = [s for s in entries[:6] if usable(s, resolve)]
+    # Old harvested cards may retain a direct vector asset URL but predate the
+    # services schema. Infer it without mutating the read-only catalog index.
+    from .vector_tiles import detect
+    direct_kind = detect(card.get('url'), card.get('type'))
+    if direct_kind:
+        direct = {'kind': direct_kind, 'url': card.get('url')}
+        if usable(direct, resolve) and direct not in out:
+            out.append(direct)
     legacy = card.get('service_url')
     if legacy:
+        from .vector_tiles import detect
         kind = 'arcgis_feature'
-        if re.search(r'/ImageServer/?(?:\?.*)?$', str(legacy), re.I):
+        if detect(legacy, card.get('type')):
+            kind = detect(legacy, card.get('type'))
+        elif re.search(r'/ImageServer/?(?:\?.*)?$', str(legacy), re.I):
             kind = 'arcgis_image'
         elif urlsplit(str(legacy)).path.lower().endswith(('.kml', '.kmz')):
             kind = 'file'
@@ -80,6 +91,7 @@ def choose(card):
     image = image or 'scanned map' in str(card.get('title', '')).lower()
     order = (['wms', 'wmts', 'xyz', 'arcgis_image', 'arcgis_feature', 'oapif', 'wfs', 'file'] if image else
              ['arcgis_feature', 'oapif', 'wfs', 'file', 'wms', 'wmts', 'xyz', 'arcgis_image'])
+    order += ['arcgis_vector', 'tilejson', 'ogc_vector', 'pmtiles']
     return min(available(card), key=lambda s: order.index(s['kind']), default=None)
 
 
@@ -134,6 +146,44 @@ def raster(s, scope=None):
     if date and date != 'default':
         out['date'] = date
     return out
+
+
+def wmts_preview(url, item):
+    """Read one bounded WMTS capabilities document; use only Web Mercator matrices."""
+    import xml.etree.ElementTree as ET
+    from .stac import fetch_json
+    blob = fetch_json(url, timeout=5, raw=True)
+    try:
+        root = ET.fromstring(blob)
+    except ET.ParseError as e:
+        raise ValueError('Invalid WMTS capabilities') from e
+    ns = {'w':'http://www.opengis.net/wmts/1.0', 'o':'http://www.opengis.net/ows/1.1'}
+    matrices = {m.findtext('o:Identifier', '', ns): m for m in root.findall('.//w:Contents/w:TileMatrixSet', ns)
+                if any(c in m.findtext('o:SupportedCRS', '', ns) for c in ('3857','900913'))}
+    layers = root.findall('.//w:Contents/w:Layer', ns)
+    selected = [l for l in layers if l.findtext('o:Identifier', '', ns) in (item.get('scene_id'), item.get('collection'))]
+    if not selected and len(layers) == 1:
+        selected = layers
+    for layer in selected:
+        matrix = next((l.findtext('w:TileMatrixSet', '', ns) for l in layer.findall('w:TileMatrixSetLink', ns)
+                       if l.findtext('w:TileMatrixSet', '', ns) in matrices), None)
+        if matrix is None:
+            continue
+        ids = [m.findtext('o:Identifier', '', ns) for m in matrices[matrix].findall('w:TileMatrix', ns)]
+        # Arbitrary matrix identifiers cannot be substituted with XYZ zooms.
+        if not ids or ids != [str(i) for i in range(len(ids))]:
+            continue
+        resource = next((r for r in layer.findall('w:ResourceURL', ns) if r.get('resourceType') == 'tile'
+                         and r.get('format') in ('image/png','image/jpeg')), None)
+        style = layer.findtext('w:Style/o:Identifier', 'default', ns)
+        if resource is not None:
+            tile = resource.get('template', '')
+            for key, value in dict(TileMatrixSet=matrix, TileMatrix='{z}', TileCol='{x}', TileRow='{y}', Style=style).items():
+                tile = tile.replace('{'+key+'}',value)
+            tile = urljoin(url,tile)
+            if public_url(tile, resolve=False):
+                return dict(tiles=[tile], minzoom=0, maxzoom=min(20,len(ids)-1))
+    return None
 
 
 def fetch_features(s, bbox, max_features=2000, max_bytes=MAX_BYTES):

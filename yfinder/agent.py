@@ -153,7 +153,7 @@ TOOLS = [
         "access": {"type": "string", "enum": ["any", "open", "yale", "request", "paid", "unknown"]},
         "source": {"type": "string", "description": "any, Curated, STAC, ArcGIS Online, ArcGIS Hub, NASA Earthdata, HDX, OpenGeoMetadata, AWS Open Data, or an existing catalog source"},
         "limit": {"type": "integer", "description": "1 to 12"}}),
-    _tool("search_stac_items", "Search Planetary Computer for imagery items over the study area. Draws footprints on the map. Common collections: sentinel-2-l2a, landsat-c2-l2, naip, sentinel-1-rtc, 3dep-lidar-dsm, esa-worldcover.", {
+    _tool("search_stac_items", "Search a harvested stac: catalog card or Planetary Computer collection for scenes over the study area. Draws footprints on the map. Common collections: sentinel-2-l2a, landsat-c2-l2, naip, sentinel-1-rtc, 3dep-lidar-dsm, esa-worldcover.", {
         "collection": S,
         "datetime": {"type": ["string", "null"], "description": "YYYY-MM-DD/YYYY-MM-DD; null to use the scope window"},
         "max_cloud": {"type": ["number", "null"], "description": "max cloud cover percent, or null"},
@@ -202,7 +202,7 @@ def tools_with_web() -> list[dict]:
 LABELS = {
     "update_influence_graph": "Building the influence graph", "geocode": "Finding the place",
     "set_scope": "Setting the study scope", "search_catalog": "Searching the catalog",
-    "search_stac_items": "Searching imagery on Planetary Computer", "search_yale_dataverse": "Searching Yale Dataverse",
+    "search_stac_items": "Searching catalog scenes", "search_yale_dataverse": "Searching Yale Dataverse",
     "search_yale_geoblacklight": "Searching Yale GeoBlacklight", "search_arcgis_online": "Searching ArcGIS Online",
     "search_datagov": "Searching Data.gov", "search_tables": "Searching tables and statistics", "map_stac_preview": "Adding an imagery preview",
     "map_osm_features": "Fetching OpenStreetMap features", "map_feature_service": "Fetching an ArcGIS layer",
@@ -379,15 +379,27 @@ def _scope_datetime(scope: dict) -> str | None:
 def h_search_stac_items(s: Session, a: dict):
     if not s.scope.get("bbox"):
         raise ToolError("Set the scope first (set_scope) so the search has a study area")
-    coll = a["collection"].strip().removeprefix("pc:")
+    ref = a["collection"].strip()
+    card = catalog_mod.load().get(ref) if ref.startswith("stac:") else None
+    if ref.startswith("stac:") and not (card or {}).get("stac"):
+        raise ToolError("Unknown harvested STAC collection")
+    coll = (card["stac"]["collection"] if card else ref.removeprefix("pc:"))
     vb = a.get("view_bbox")
     box = clamp_bbox(vb) if isinstance(vb, list) and len(vb) == 4 and valid_bbox(vb) else s.scope["bbox"]  # a view keeps the scope
-    items = sources.stac_search(coll, box, a.get("datetime") or _scope_datetime(s.scope),
-                                a.get("max_cloud"), max(int(a.get("limit") or 8), 12))
+    if card:
+        from . import stac
+        items = stac.search(card, box, a.get("datetime") or _scope_datetime(s.scope),
+                            a.get("max_cloud"), max(int(a.get("limit") or 8), 12))
+        s.seen[ref] = card
+    else:
+        items = sources.stac_search(coll, box, a.get("datetime") or _scope_datetime(s.scope),
+                                    a.get("max_cloud"), max(int(a.get("limit") or 8), 12))
     for it in items:  # how much of the box each scene covers, so the best one is picked for previews
         it["covers_pct"] = round(100 * coverage_fraction(it["bbox"], box)) if it.get("bbox") else 0
         it["view_bbox"] = box
         s.stac_items[it["id"]] = it
+    while len(s.stac_items) > 256:
+        s.stac_items.pop(next(iter(s.stac_items)))
     def date_key(it):
         d = (it.get("datetime") or "")[:10].replace("-", "")
         return int(d) if d.isdigit() else 0
@@ -399,15 +411,16 @@ def h_search_stac_items(s: Session, a: dict):
         fc = {"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": it["geometry"], "properties": {"id": it["id"], "date": (it["datetime"] or "")[:10],
              "cloud_cover": it.get("cloud_cover")}} for it in items if it.get("geometry")]}
-        layer = save_layer(fc, f"{coll} footprints", "Microsoft Planetary Computer", style="footprint")
+        layer = save_layer(fc, f"{coll} footprints", (card or {}).get("source") or "Microsoft Planetary Computer", style="footprint")
         s.layers.append(layer)
         ev.append({"type": "layer", "layer": layer})
     cat = catalog_mod.load()
     if cat.get("pc:" + coll):
         s.seen["pc:" + coll] = cat.get("pc:" + coll)
     out = [{"item_id": it["id"], "date": (it["datetime"] or "")[:10], "cloud_cover": it.get("cloud_cover"),
-            "gsd_m": it.get("gsd"), "covers_study_area_pct": it["covers_pct"]} for it in items]
-    res = {"collection_ref": "pc:" + coll, "items": out}
+            "gsd_m": it.get("gsd"), "covers_study_area_pct": it["covers_pct"],
+            "preview_assets": list(it.get("assets", {}))} for it in items]
+    res = {"collection_ref": ref if card else "pc:" + coll, "items": out}
     if not items:
         res["note"] = "No items matched. Widen the dates or drop the cloud filter."
     return res, ev, f"{len(items)} {coll} scenes"
@@ -490,7 +503,8 @@ def _mosaic_partners(s: Session, it: dict, max_extra: int = 5) -> list[dict]:
     d0 = (it.get("datetime") or "")[:10]
     out = []
     for o in sorted(s.stac_items.values(), key=lambda x: -coverage_fraction(x.get("bbox") or [0, 0, 0, 0], sb)):
-        if o["id"] == it["id"] or o.get("collection") != it.get("collection") or not o.get("bbox"):
+        if (o["id"] == it["id"] or o.get("collection") != it.get("collection")
+                or o.get("catalog_ref") != it.get("catalog_ref") or not o.get("bbox")):
             continue
         try:
             close = abs((dt.date.fromisoformat((o.get("datetime") or "")[:10]) - dt.date.fromisoformat(d0)).days) <= 10
@@ -509,12 +523,15 @@ def h_map_stac_preview(s: Session, a: dict):
         raise ToolError("Unknown item_id; use an item_id returned by search_stac_items")
     parts, shown = [], []
     for k, scene in enumerate([it] + _mosaic_partners(s, it)):
-        t = sources.stac_tiles(scene.get("tilejson"))
-        if not t or not t.get("tiles"):
+        from . import stac
+        try:
+            t = stac.preview(s, scene)
+        except ValueError as e:
             if k == 0:
-                raise ToolError("This item has no map preview")
+                raise ToolError(str(e)) from e
             continue
-        parts.append({"tiles": t["tiles"], "bbox": t.get("bounds") or scene.get("bbox"), "minzoom": t["minzoom"], "maxzoom": t["maxzoom"]})
+        parts.append({**t, "bbox": t.get("bounds") or scene.get("bbox"),
+                      "minzoom": t.get("minzoom", 0), "maxzoom": t.get("maxzoom", 20)})
         shown.append(scene["id"])
     # one map entry: neighbor scenes that complete the study area are parts of it
     date = (it.get("datetime") or "")[:10]
@@ -523,10 +540,16 @@ def h_map_stac_preview(s: Session, a: dict):
         title += f" · {date}"
     if len(parts) > 1:
         title += f" · {len(parts)} scenes"
-    layer = {"id": "stac-" + re.sub(r"[^A-Za-z0-9]", "", it["id"])[-40:], "kind": "raster", "title": title[:120],
-             "source": "Microsoft Planetary Computer", "tiles": parts[0]["tiles"], "bbox": parts[0]["bbox"],
+    import hashlib
+    layer = {"id": "stac-" + hashlib.sha256(it["id"].encode()).hexdigest()[:24], "kind": "raster", "title": title[:120],
+             "source": it.get("source") or "Microsoft Planetary Computer", **parts[0], "bbox": parts[0]["bbox"],
              "minzoom": parts[0]["minzoom"], "maxzoom": parts[0]["maxzoom"], "parts": parts[1:], "preview": it.get("preview"),
              "date": date, "collection": it["collection"]}
+    layer["map_only"] = True
+    if any(p.get("preview_path") == "thumbnail" for p in parts):
+        layer["title"] += " (thumbnail)"
+    if layer.get('access_note'):
+        layer['title'] += ' (data needs an account)'
     s.layers.append(layer)
     box = it.get("view_bbox") or s.scope.get("bbox")
     events = [{"type": "layer", "layer": layer}, {"type": "zoom", "bbox": box or layer["bbox"]}]
@@ -681,6 +704,21 @@ def _map_public_service(s: Session, it: dict, date: str | None = None, layer: st
         raise ToolError('No usable public service on this card')
     title = it.get('title') or 'Catalog layer'
     kind = sv['kind']
+    if kind in ('arcgis_vector', 'tilejson', 'ogc_vector', 'pmtiles'):
+        from . import vector_tiles
+        import hashlib
+        try:
+            style = vector_tiles.style(sv)
+        except (ValueError, sources.requests.RequestException) as e:
+            raise ToolError(str(e)) from e
+        layer = dict(id='vt-' + hashlib.sha256(sv['url'].encode()).hexdigest()[:24], kind='vector_tiles',
+                     title=title, source=it.get('provider') or it.get('source') or '',
+                     bbox=it.get('bbox'), vector_style=style, map_only=kind != 'pmtiles')
+        if kind == 'pmtiles':
+            layer['gis_url'] = sv['url']
+        s.layers.append(layer)
+        note = 'Vector tiles shown; Full GIS can open the PMTiles source.' if kind == 'pmtiles' else 'Vector tiles shown; Map-only.'
+        return {'ok': True, 'note': note}, [{'type': 'layer', 'layer': layer}], title
     if kind == 'arcgis_feature':
         result, events, label = h_map_feature_service(s, {'url': sv['url'], 'title': title})
         downloads.track(s, [e['layer'] for e in events if e['type'] == 'layer'], title)
@@ -812,7 +850,7 @@ def _resolve(s: Session, ref: str, title: str) -> tuple[dict | None, str]:
     if ref in s.seen:
         return s.seen[ref], "search"
     if ref in s.stac_items:  # the model passed a scene id; the dataset is its collection
-        coll = cat.get("pc:" + s.stac_items[ref]["collection"])
+        coll = cat.get(s.stac_items[ref].get("catalog_ref") or "pc:" + s.stac_items[ref]["collection"])
         if coll:
             return coll, "search"
     n = norm_url(ref)

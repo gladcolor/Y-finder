@@ -323,7 +323,7 @@ def _stac_catalog(job, entry, pc):
                 job.increment('already_planetary_computer')
             else:
                 c['links'] = [dict(l, href=urljoin(link, l.get('href', ''))) for l in c.get('links', [])]
-                job.emit(c, **ctx)
+                job.emit(c, **ctx, document_url=link)
         if d.get('type') != 'Collection':
             for l in d.get('links', []):
                 if l.get('rel') in ('child', 'next', 'data') and l.get('href'):

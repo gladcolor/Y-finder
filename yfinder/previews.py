@@ -286,6 +286,17 @@ def _stac(s, pick, meta):
     coll = (meta.get("stac") or {}).get("collection")
     if not coll:
         return None
+    if (meta.get('id') or pick.get('ref', '')).startswith('stac:'):
+        try:
+            ref = meta.get('id') or pick['ref']
+            result, _, _ = agent.h_search_stac_items(s, {'collection': ref, 'limit': 12})
+            if not result['items']:
+                return {'status': 'none', 'note': result.get('note', 'No scenes in the study window')}
+            _, events, _ = agent.h_map_stac_preview(s, {'item_id': result['items'][0]['item_id'], 'title': short_title(meta.get('title') or coll)})
+            layers = [e['layer'] for e in events if e['type'] == 'layer']
+            return {'status': 'ready', 'kind': 'service', 'layers': layers, 'note': layers[0].get('preview_path', 'STAC preview') + ' (Map-only)'}
+        except (ValueError, agent.ToolError, requests.RequestException) as e:
+            return {'status': 'none', 'note': str(e)}
     sb = s.scope.get("bbox")
     if not sb:
         return {"status": "none", "note": "Set a study area to preview imagery"}

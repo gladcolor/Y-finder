@@ -11,3 +11,5 @@ playwright==1.62.0          # Y-finder's own browser (yfinder/browser.py); Chrom
 numpy>=1.26                 # data exploration of the previews (yfinder/explore.py)
 
 PyYAML>=6.0
+rio-tiler>=7.0
+rasterio>=1.4
