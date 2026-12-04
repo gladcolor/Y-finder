@@ -147,6 +147,26 @@ def basemap_checks(page):
     page.click("#btnLayers")
 
 
+
+def removed_layer_checks(page):
+    """A layer the user removes can come back: Undo right away, or Add back from the Removed layers list."""
+    count = lambda: page.locator("#layerList .lrow").count()
+    n = count()
+    lid = page.locator("#layerList .lrow").last.get_attribute("data-id")
+    page.locator(f"#layerList .lrow[data-id='{lid}'] [data-act=rm]").click()
+    page.wait_for_timeout(300)
+    check(count() == n - 1 and page.locator("#layerList .lundo [data-undo]").count() == 1, "removing a layer offers Undo")
+    page.locator("#layerList .lundo [data-undo]").click()
+    page.wait_for_function("(id) => !!document.querySelector(`#layerList .lrow[data-id='${id}']`)", arg=lid, timeout=30_000)
+    check(count() == n and page.locator("#layerList .lremoved").count() == 0, "Undo puts the layer back")
+    page.locator(f"#layerList .lrow[data-id='{lid}'] [data-act=rm]").click()
+    page.wait_for_timeout(300)
+    page.locator("#layerList .lremoved summary").click()
+    check(page.locator("#layerList .lremoved [data-addback]").count() == 1, "the Removed layers list holds the removed layer")
+    page.locator("#layerList .lremoved [data-addback]").click()
+    page.wait_for_function("(id) => !!document.querySelector(`#layerList .lrow[data-id='${id}']`)", arg=lid, timeout=30_000)
+    check(count() == n and page.locator("#layerList .lremoved").count() == 0, "Add back draws the layer again")
+
 def style_checks(page):
     """The style editor: a colour, a field to colour by, Full GIS gets the same style, a reload keeps it, Reset."""
     i = page.evaluate(VECTOR_ROW)
@@ -407,6 +427,7 @@ def main():
         check(len({r["eye"] for r in lrows}) == 1, "the layer buttons line up in columns")
         check(not any(r["name"].endswith(" footprints") and r["name"].split(" ")[0].islower() for r in lrows), "footprint layers have readable names")
         style_checks(page)
+        removed_layer_checks(page)
         basemap_checks(page)
         page.wait_for_timeout(900)   # the attribution box folds a moment after the last source arrives
         boxes = page.evaluate("""() => { const a = document.querySelector('.maplibregl-ctrl-attrib'), s = document.querySelector('.maplibregl-ctrl-scale');

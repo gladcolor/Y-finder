@@ -149,7 +149,7 @@ def prompt(ctx, direction, seed):
     return ("You are a patient research advisor. Improve the question, not its length. Return exactly three versions. "
             "Keep the user's topic and intent. Each must be ONE question in plain English, at most 30 words. "
             "Do not invent datasets, measurements or findings. Avoid causal claims with observational data. "
-            "Use dates and spatial units supported by the evidence. Do not promise individual-level inference from area data. "
+            "Use dates and spatial units supported by the evidence; choose years the catalog leads cover, never the current year by default. Do not promise individual-level inference from area data. "
             "If place or period is absent, propose plausible contrasting study settings and historical windows; these are "
             "suggested study choices, not assertions about data coverage. Prefer the user's existing place when given. "
             "Use the listed catalog evidence to choose answerable measures; avoid factors with no data or name the gap in why. "

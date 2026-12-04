@@ -20,7 +20,7 @@
 
   const state = {
     sid: store.get('yf_sid') || '', model: '', busy: false, code: store.get('yf_code') || '',
-    layers: new Map(), colorIdx: 0, mapReady: false, pending: [],
+    layers: new Map(), removed: new Map(), colorIdx: 0, mapReady: false, pending: [],
     graph: null, scope: null, picks: [], methods: [], nextSteps: [], cy: null, config: null,
     gisMode: false, gisFull: true, catKind: 'any', catAccess: 'any', conv: null, restoring: null,
   };
@@ -524,6 +524,21 @@
     if (e.sprite && map.removeSprite) map.removeSprite(e.sprite);
     state.layers.delete(id); if (state.styleOpen === id) state.styleOpen = null; renderLayerList();
   }
+  // Removed by the user: the description is kept, so Undo, "Removed layers" and the data card can add it back.
+  // Removals Y-finder makes itself (a new conversation, a new study area) are not kept.
+  function removeByUser(id) {
+    const e = state.layers.get(id); if (!e) return;
+    state.removed.delete(id); state.removed.set(id, e.d);
+    state.undoId = id; clearTimeout(state.undoT);
+    state.undoT = setTimeout(() => { state.undoId = null; renderLayerList(); }, 10000);
+    removeLayer(id); refreshPreviewLines();
+  }
+  async function addBack(id) {
+    const d = state.removed.get(id); if (!d) return null;
+    state.removed.delete(id); if (state.undoId === id) state.undoId = null;
+    const e = await addLayer(d); renderLayerList(); refreshPreviewLines();
+    return e;
+  }
   function toggleLayer(id) {
     const e = state.layers.get(id); if (!e) return; e.visible = !e.visible;
     e.ids.forEach((l) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', e.visible ? 'visible' : 'none'));
@@ -680,8 +695,17 @@
     const list = $('#layerList'); const n = state.layers.size;
     $('#nLayers').textContent = n ? `${n}` : '';
     $('#nLayersBadge').textContent = n; $('#nLayersBadge').hidden = !n;
-    if (!n) { list.innerHTML = '<div class="muted small">Layers that Y-finder adds appear here.</div>'; return; }
-    list.innerHTML = [...state.layers.values()].reverse().map((e) => {
+    const gone = [...state.removed.values()].reverse();
+    const undo = state.undoId && state.removed.has(state.undoId)
+      ? `<div class="lundo" role="status"><span>Removed “${esc(layerName(state.removed.get(state.undoId)))}”.</span><button type="button" class="linkbtn" data-undo="${esc(state.undoId)}">Undo</button></div>` : '';
+    const removedHTML = gone.length ? `<details class="lremoved"${state.removedOpen ? ' open' : ''}><summary>Removed layers (${gone.length})</summary>${gone.map((d) =>
+      `<div class="lgone"><span title="${esc(layerName(d))}">${esc(layerName(d))}</span><button type="button" class="btn ghost" data-addback="${esc(d.id)}">Add back</button></div>`).join('')}</details>` : '';
+    const wireRemoved = () => {
+      $$('[data-undo], [data-addback]', list).forEach((b) => { b.onclick = () => addBack(b.dataset.undo || b.dataset.addback); });
+      const det = $('.lremoved', list); if (det) det.ontoggle = () => { state.removedOpen = det.open; };
+    };
+    if (!n) { list.innerHTML = undo + '<div class="muted small">Layers that Y-finder adds appear here.</div>' + removedHTML; wireRemoved(); return; }
+    list.innerHTML = undo + [...state.layers.values()].reverse().map((e) => {
       const d = e.d;
       // image layers have nothing to download: an empty slot keeps the buttons in columns
       const dl = d.kind === 'geojson' ? `<a href="${esc(d.url)}" download="${esc((d.title || 'layer').replace(/[^\w-]+/g, '_'))}.geojson" title="Download GeoJSON" aria-label="Download GeoJSON">${ICON.dl}</a>` : '<span class="lgap" aria-hidden="true"></span>';
@@ -694,12 +718,13 @@
       return `<div class="lrow${e.visible ? '' : ' off'}" data-id="${esc(d.id)}"><button class="lsty" type="button" data-act="sty" title="Change style" aria-label="Change style of ${esc(name)}" aria-expanded="${open}"${e.sty ? '' : ' disabled'}>${layerGlyph(e)}</button>
         <div class="lmain" title="${esc(name)}${d.source ? '\n' + esc(d.source) : ''}"><div class="nm">${esc(name)}${d.session_only ? '<span class="tag" title="Downloaded to the server for this session; deleted when it ends">session</span>' : ''}</div>${sub ? `<div class="ls">${esc(sub)}</div>` : ''}</div>
         <div class="lact">${e.sty ? `<button data-act="sty2" title="Change style and symbology" aria-label="Change style of ${esc(name)}" aria-expanded="${open}">${ICON.style}</button>` : '<span class="lgap" aria-hidden="true"></span>'}<button data-act="vis" title="${e.visible ? 'Hide' : 'Show'}" aria-label="${e.visible ? 'Hide' : 'Show'} layer">${e.visible ? ICON.eye : ICON.eyeOff}</button><button data-act="zoom" title="Zoom to layer" aria-label="Zoom to layer">${ICON.zoom}</button>${dl}<button data-act="rm" title="Remove" aria-label="Remove layer">${ICON.x}</button></div></div>${open ? `<div class="lsty-ed" data-for="${esc(d.id)}" role="group" aria-label="Style of ${esc(name)}">${styleEditor(e)}</div>` : ''}`;
-    }).join('');
+    }).join('') + removedHTML;
+    wireRemoved();
     $$('.lrow', list).forEach((row) => {
       const id = row.dataset.id;
       row.querySelector('[data-act=zoom]').onclick = () => fit(state.layers.get(id)?.d.bbox);
       row.querySelector('[data-act=vis]').onclick = () => toggleLayer(id);
-      row.querySelector('[data-act=rm]').onclick = () => removeLayer(id);
+      row.querySelector('[data-act=rm]').onclick = () => removeByUser(id);
       const toggleStyle = () => { state.styleOpen = state.styleOpen === id ? null : id; renderLayerList(); };
       row.querySelector('[data-act=sty]').onclick = toggleStyle;
       const sty2 = row.querySelector('[data-act=sty2]'); if (sty2) sty2.onclick = toggleStyle; // the palette button opens the same editor
@@ -1323,7 +1348,7 @@
         const reasons = ['extent', 'time', 'resolution'].map((k) => p.fit[k]).filter((x) => x && x.label !== 'unknown').map((x) => `<li>${esc(x.reason)}</li>`).join('');
         const url = safeUrl(p.url); const acc = p.fit.access?.label || 'unknown';
         html += `<div class="dcard ${p.fit.overall === 'poor' ? 'poorfit' : ''}" data-ref="${esc(p.ref)}">
-          <div class="t"><span class="fitdot ${esc(p.fit.overall)}"></span><span class="tt">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
+          <div class="t"><span class="fitdot ${esc(p.fit.overall)}"></span><span class="tt" title="${esc(p.title)}">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
           <div class="src">${esc([srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · '))}</div>
           <div class="one ${esc(worst ? worst.label : unknown.length ? 'unknown' : p.fit.overall)}">${esc(one)}</div>
           <div class="pv" data-pv="${esc(p.ref)}">${pvLine(p.ref)}</div>
@@ -1624,6 +1649,8 @@
     const mine = pvLayers(it);
     if (!mine.length) return `<span class="pv-dot ok"></span><span class="muted">${esc(it.note || 'Already on the map')}</span>`;
     const ids = mine.map((l) => l.id); const vis = ids.some((id) => state.layers.get(id)?.visible);
+    if (!ids.some((id) => state.layers.has(id)) && ids.some((id) => state.removed.has(id)))
+      return `<span class="pv-dot"></span><span class="muted">Removed from the map</span> <button class="pv-a" data-pvact="toggle" data-ref="${esc(ref)}">Add back</button>${tblBtn}${extra}`;
     if (!(it.layers || []).length) { // the data is a layer drawn earlier (by Y-finder or another card): name it, show or hide it
       const name = mine[0].title || 'a layer on the map';
       return `<span class="pv-dot ok"></span><span>On map</span><span class="muted"> · as “${esc(name)}” in Layers</span>
@@ -1647,6 +1674,8 @@
     $$('[data-pvact=toggle]').forEach((b) => { b.onclick = (e) => {
       e.stopPropagation(); const it = state.previews[b.dataset.ref]; if (!it) return;
       const mine = pvLayers(it);
+      const back = mine.map((l) => l.id).filter((id) => !state.layers.has(id) && state.removed.has(id));
+      if (back.length) { Promise.all(back.map(addBack)).then(() => fit(state.scope?.bbox || mine[0]?.bbox)); return; }
       const ids = mine.map((l) => l.id).filter((id) => state.layers.has(id));
       const show = !ids.some((id) => state.layers.get(id).visible);
       ids.forEach((id) => { if (state.layers.get(id).visible !== show) toggleLayer(id); });
@@ -1668,7 +1697,7 @@
       Object.entries(j.items).forEach(([ref, it]) => {
         state.previews[ref] = it;
         // a layer drawn earlier that the page no longer has (a failed load, a restart) is drawn again from the server's copy
-        (it.layers || []).concat(it.existing || []).forEach((l) => { if (!applied.has(l.id)) { applied.add(l.id); fresh.push(l); } });
+        (it.layers || []).concat(it.existing || []).forEach((l) => { if (!applied.has(l.id) && !state.removed.has(l.id)) { applied.add(l.id); fresh.push(l); } });
       });
       if (fresh.length) {
         const t = state.conv ? convTurn(null) : null; // kept with the conversation, so reopening shows them
@@ -1838,7 +1867,7 @@
     (fo.hide || []).forEach((id) => { const e = state.layers.get(id); if (e && e.visible) toggleLayer(id); });
     // only the finding's layers stay on (the study box, boundaries and imagery too), so it reads on the map; Layers turns others back on
     [...state.layers.entries()].forEach(([id, e]) => { if (e.visible && !ids.has(id) && e.d.kind === 'geojson' && e.d.style !== 'scope' && e.d.style !== 'boundary') toggleLayer(id); });
-    ids.forEach((id) => { const e = state.layers.get(id); if (e && !e.visible) toggleLayer(id); });
+    ids.forEach((id) => { const e = state.layers.get(id); if (e && !e.visible) toggleLayer(id); else if (!e && state.removed.has(id)) addBack(id); });
     xMarkers(fo.points || []);
     if (fo.bbox) fit(fo.bbox); else if (state.scope && state.scope.bbox) fit(state.scope.bbox);
     if (state.gisMode) setMode(false);
@@ -2171,7 +2200,7 @@
   }
   function clearView() {
     state.pending.length = 0;
-    [...state.layers.keys()].forEach(removeLayer);
+    [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null;
     Object.assign(state, { graph: null, scope: null, picks: [], methods: [], nextSteps: [], conv: null, previews: {} });
     clearTimeout(state.pvTimer); state.pvGen = (state.pvGen || 0) + 1;
     state.explore = null; state.xSeen = false; clearTimeout(state.xTimer); state.xGen = (state.xGen || 0) + 1; xMarkers([]);
