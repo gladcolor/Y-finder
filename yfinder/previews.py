@@ -217,6 +217,18 @@ def _service(s, pick, meta):
     return {"status": "ready", "kind": "service", "layers": [layer], "note": "Live map service"}
 
 
+def _catalog_service(s, pick, meta):
+    """Use the same adapter as the Map button, including session download and feature caps."""
+    if not catalog_mod.drawable_service(meta):
+        return None
+    from . import agent
+    result, events, label = agent._map_public_service(s, meta)
+    layers = [e['layer'] for e in events if e['type'] == 'layer']
+    downloads.track(s, [l for l in layers if l.get('kind') == 'geojson' and not l.get('session_only')], label)
+    return {'status': 'ready' if layers else 'none', 'kind': 'service', 'layers': layers,
+            'note': label if layers else result.get('note', 'No features in the study area')}
+
+
 _REST = re.compile(r"^(https://[^?#]+/rest/services/[^?#]+?/(FeatureServer|MapServer|ImageServer))(?:/(\d+))?/?(?:[?#].*)?$", re.I)
 _ITEM = re.compile(r"^https://(?:www\.)?arcgis\.com/home/item\.html\?id=([0-9a-f]{32})", re.I)
 
@@ -1765,7 +1777,7 @@ def _reason(pick, meta) -> str:
 
 def build(s, pick) -> dict:
     meta = pick.get("meta") or catalog_mod.load().get(pick["ref"]) or {}
-    for fn in (_geolibre, _service, BY_REF.get(pick["ref"]), _worldbank, _socrata, _dataverse, _arcgis, _stac, _gee,
+    for fn in (_geolibre, _service, _catalog_service, BY_REF.get(pick["ref"]), _worldbank, _socrata, _dataverse, _arcgis, _stac, _gee,
                _malaria_atlas, _direct_file, _landing):
         if fn is None:
             continue

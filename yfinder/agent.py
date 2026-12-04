@@ -63,7 +63,7 @@ Work in three projections (tri-projection), in order, and keep the user in the l
 Put useful data on the map: the study area appears after geocode; add one or two previews when they help
 (map_stac_preview for an imagery item, map_census_boundaries for reporting units, map_osm_features for
 local features such as water or parks, map_feature_service for an ArcGIS layer you found, map_catalog_layer for
-a GeoLibre gallery map or service marked "map": true in search_catalog, download_data for a direct link to a
+a card marked "map": true in search_catalog (GeoLibre, ArcGIS, WMS, WFS, OGC API Features, data files or NASA GIBS imagery by date), download_data for a direct link to a
 GeoJSON, CSV with coordinates, KML/KMZ or zipped shapefile file, from a search result or the user).
 A request to see one part of the study area (a neighborhood, a site, an edge of a city) is a view, not a new study:
 geocode the part and pass its box as view_bbox to search_stac_items. Never call set_scope just to show a map or an image.
@@ -170,7 +170,7 @@ TOOLS = [
     _tool("map_feature_service", "Fetch features from an ArcGIS FeatureServer or MapServer layer URL inside the study area and map them.", {
         "url": {"type": "string", "description": "service URL from a search result, e.g. https://.../FeatureServer/0"},
         "title": S}),
-    _tool("map_catalog_layer", "Draw a catalog item marked \"map\": true on the map: a GeoLibre gallery map (gl:...) in GeoLibre's colors, a GeoLibre web service (gls:...), or a curated card with a public map service (e.g. FEMA flood zones). Large layers are cut to the study area.", {
+    _tool("map_catalog_layer", "Draw any catalog card marked \"map\": true: GeoLibre maps and services, ArcGIS layers, WMS, WFS, OGC API Features, data files and NASA GIBS imagery by date. Large vector layers are cut to the study area and kept for this session.", {
         "ref": {"type": "string", "description": "catalog id from search_catalog, e.g. gl:us-adult-asthma-copd-by-county or gls:nlcd-2021-wms"}}),
     _tool("download_data", "Download a public data file to the Y-finder server for this conversation and draw it on the map: GeoJSON, CSV with latitude/longitude columns, KML/KMZ, or a zipped shapefile (any coordinate system), up to 50 MB. Needs a direct https file link, not a web page. Large layers are cut to the study area. The file is deleted when the session ends.", {
         "url": {"type": "string", "description": "direct https link to the file"},
@@ -196,7 +196,7 @@ LABELS = {
     "search_yale_geoblacklight": "Searching Yale GeoBlacklight", "search_arcgis_online": "Searching ArcGIS Online",
     "search_datagov": "Searching Data.gov", "search_tables": "Searching tables and statistics", "map_stac_preview": "Adding an imagery preview",
     "map_osm_features": "Fetching OpenStreetMap features", "map_feature_service": "Fetching an ArcGIS layer",
-    "map_census_boundaries": "Fetching Census boundaries", "map_catalog_layer": "Adding layers collected in GeoLibre",
+    "map_census_boundaries": "Fetching Census boundaries", "map_catalog_layer": "Adding a catalog layer",
     "download_data": "Downloading the file to the server", "recommend_data": "Checking each dataset against the scope",
     "get_access_handbook": "Opening the access handbook", "offer_choices": "Preparing quick replies",
     "web_search": "Searching the web", "read_web_page": "Reading a web page",
@@ -594,7 +594,7 @@ def h_map_catalog_layer(s: Session, a: dict):
                         "curated cards with a map service) can be drawn this way")
     s.seen[ref] = it
     if not it.get("service") and not it.get("geolibre") and catalog_mod.drawable_service(it):
-        return h_map_feature_service(s, {"url": it["service_url"], "title": it.get("title")})  # a harvested ArcGIS layer
+        return _map_public_service(s, it)
     sb = s.scope.get("bbox")
     if it.get("service"):
         sv = it["service"]
@@ -651,6 +651,41 @@ def h_map_catalog_layer(s: Session, a: dict):
     return ({"ok": True, "map": it["title"], "layers": out, "styled_original": g.get("viewer"),
              "note": "A display snapshot made for GeoLibre's gallery; cite the original data source."},
             ev, f"{n} layer{'s' if n != 1 else ''} from {it['title']}")
+
+
+def _map_public_service(s: Session, it: dict):
+    from . import services
+    sv = services.choose(it)
+    if not sv:
+        raise ToolError('No usable public service on this card')
+    title = it.get('title') or 'Catalog layer'
+    kind = sv['kind']
+    if kind == 'arcgis_feature':
+        result, events, label = h_map_feature_service(s, {'url': sv['url'], 'title': title})
+        downloads.track(s, [e['layer'] for e in events if e['type'] == 'layer'], title)
+        return result, events, label
+    if kind == 'file':
+        return h_download_data(s, {'url': sv['url'], 'title': title})
+    try:
+        if kind in ('wfs', 'oapif'):
+            fc = services.fetch_features(sv, s.scope.get('bbox'))
+            result, events, label = _vector(s, fc, title, it.get('provider') or kind.upper())
+            downloads.track(s, [e['layer'] for e in events if e['type'] == 'layer'], title)
+            return result, events, label
+        t = services.raster(sv, s.scope)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+    if t.get('date'):
+        title += ' (' + t['date'] + ')'
+    import hashlib
+    layer = dict(id='svc-' + hashlib.sha256((sv['url'] + title).encode()).hexdigest()[:24],
+                 kind='raster', title=title, source=it.get('provider') or it.get('source') or '',
+                 bbox=it.get('bbox'), **t)
+    s.layers.append(layer)
+    events = [{'type': 'layer', 'layer': layer}]
+    if s.scope.get('bbox'):
+        events.append({'type': 'zoom', 'bbox': s.scope['bbox']})
+    return {'ok': True, 'layers': [title], 'note': 'Live map imagery; open the source for data.'}, events, title
 
 
 def h_download_data(s: Session, a: dict):

@@ -19,7 +19,7 @@ from yfinder.harvest_sources import Harvester
 from yfinder.catalog_index import build_index
 
 
-ALL = ('stac', 'agol', 'cmr', 'hdx', 'ogm', 'aws', 'hub')  # Hub last: it takes hours
+ALL = ('stac', 'agol', 'cmr', 'hdx', 'ogm', 'aws', 'gibs', 'hub')  # Hub last: it takes hours
 
 
 def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
@@ -30,7 +30,7 @@ def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
         return [(ALL, None, 36000)]
     plan = [(('agol', 'cmr', 'hdx', 'hub'), 3, 7200), (('aws',), None, 1800)]
     if day.weekday() == 6:
-        plan.append((('stac', 'ogm'), None, 7200))
+        plan.append((('stac', 'ogm', 'gibs'), None, 7200))
     return plan
 
 

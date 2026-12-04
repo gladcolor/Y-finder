@@ -308,9 +308,16 @@ def create_app() -> Flask:
 
     @app.post("/api/map_layer")
     def map_layer():
-        """Draw a GeoLibre gallery map or service from a card button, without a chat turn."""
+        """Draw a catalog service from a card button, without a chat turn."""
         _check_code()
         b = request.get_json(silent=True) or {}
+        from . import services
+        item = catalog.load().get(str(b.get('ref') or '')[:200]) or {}
+        chosen = services.choose(item) if not item.get('service') and not item.get('geolibre') else None
+        if chosen and chosen['kind'] == 'file':
+            limit = _allow_download()
+            if limit:
+                return jsonify(error=limit), 429
         s = session.get(str(b.get("sid") or "") or None)
         if not s.lock.acquire(blocking=False):
             return jsonify(error="Wait for the current answer to finish."), 409

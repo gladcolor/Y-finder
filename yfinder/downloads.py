@@ -400,7 +400,8 @@ def _zip_layers(path: Path, name: str) -> list[tuple[str, list[dict]]]:
                     i = by_low.get((base + ext).lower())
                     return zf.read(i) if i else None
                 dbf, shx, prj, cpg = part(".dbf"), part(".shx"), part(".prj"), part(".cpg")
-                enc = (cpg or b"").decode("ascii", "ignore").strip() or "utf-8"
+                # Some HDX exports append GDAL creation options to the encoding declaration.
+                enc = (cpg or b"").decode("ascii", "ignore").split(',', 1)[0].strip() or "utf-8"
                 try:
                     rd = shapefile.Reader(shp=io.BytesIO(zf.read(shp)), dbf=io.BytesIO(dbf) if dbf else None,
                                           shx=io.BytesIO(shx) if shx else None, encoding=enc, encodingErrors="replace")

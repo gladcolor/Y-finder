@@ -64,8 +64,9 @@ SERVICE_LAYER = re.compile(r"^https://[^?#]+/(FeatureServer|MapServer)(/\d+)?/?$
 
 
 def drawable_service(it: dict) -> bool:
-    """A harvested ArcGIS layer Y-finder can query and draw (yfinder/agent.py h_map_feature_service)."""
-    return bool(SERVICE_LAYER.match(str(it.get("service_url") or "")))
+    """Whether a public catalog service can be drawn by map_catalog_layer."""
+    from . import services
+    return bool(services.available(it))
 
 
 def series_key(it: dict) -> str:

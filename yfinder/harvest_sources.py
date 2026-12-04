@@ -58,7 +58,7 @@ class Harvester:
         # reach, so a time limit never shrinks the catalog.
         self.resume = resume
         self.write_path = self.path if resume else self.directory / (source + '.jsonl.part')
-        self.out = self.write_path.open('a' if resume else 'w', encoding='utf-8')
+        self.out = self.write_path.open('a' if resume else 'w', encoding='utf-8', newline='\n')
         self.started = time.monotonic()
         self.elapsed_before = float(self.state.get('seconds', 0)) if resume else 0
         self.deadline = self.started + seconds
@@ -156,7 +156,7 @@ class Harvester:
             return
         fresh, kept = set(), 0
         merged = self.directory / (self.source + '.jsonl.merge')
-        with merged.open('w', encoding='utf-8') as out:
+        with merged.open('w', encoding='utf-8', newline='\n') as out:
             with self.write_path.open(encoding='utf-8') as f:
                 for line in f:
                     try:
@@ -193,7 +193,7 @@ class Harvester:
                           seconds=round(self.elapsed_before + time.monotonic() - self.started, 2), stored=len(self.seen))
         self.state['run_seconds'] = round(time.monotonic() - self.started, 2)
         tmp = self.state_path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding='utf-8')
+        tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding='utf-8', newline='\n')
         for attempt in range(8):
             try:
                 tmp.replace(self.state_path)
@@ -454,6 +454,13 @@ def harvest_hdx(job):
         job.save(offset=offset)
         if not records or offset >= d['result']['count']:
             break
+
+
+def harvest_gibs(job):
+    blob, _ = job.get(h.GIBS_CAPABILITIES, binary=True)
+    for record in h.parse_gibs_capabilities(blob):
+        job.check()
+        job.emit(record)
 
 
 def archive(job, org, repo, branch):

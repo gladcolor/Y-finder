@@ -9,6 +9,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 from urllib.parse import quote
+import xml.etree.ElementTree as ET
 
 from . import sources
 from .geo import valid_bbox
@@ -40,6 +41,97 @@ def url(value):
         return value if sources.safe_url(value) else None
     except (ValueError, OSError):
         return None
+
+
+def file_format(value, link=''):
+    """Formats supported by the session download reader, never arbitrary archives."""
+    value = str(value or '').lower().strip()
+    path = urlparse(str(link)).path.lower()
+    if value in ('geojson', 'json', 'application/geo+json') or path.endswith(('.geojson', '.geojson.zip')):
+        return 'geojson'
+    if value in ('shp', 'shapefile', 'zipped shapefile', 'shp.zip') or path.endswith(('.shp.zip', '.shapefile.zip')):
+        return 'shp'
+    for fmt in ('kml', 'kmz', 'csv'):
+        if value in (fmt, 'application/vnd.google-earth.' + fmt + '+xml') or path.endswith('.' + fmt):
+            return fmt
+    return None
+
+
+def service_links(entries):
+    """A small, public HTTPS-only list. Metadata never bypasses URL checks."""
+    result, seen = [], set()
+    kinds = {'wms', 'wfs', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'oapif', 'file'}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        link, kind = entry.get('url'), entry.get('kind')
+        if kind not in kinds or not isinstance(link, str) or not link.startswith('https://') or not url(link):
+            continue
+        if kind in ('wms', 'wfs') and not entry.get('layer'):
+            continue
+        if kind in ('xyz', 'wmts') and not all('{' + x + '}' in link for x in ('z', 'x', 'y')):
+            continue
+        item = {'kind': kind, 'url': link}
+        for key in ('layer', 'format', 'title', 'time_start', 'time_end', 'time_default', 'tilematrixset'):
+            if entry.get(key):
+                item[key] = text(entry[key], 500)
+        if isinstance(entry.get('maxzoom'), int) and 0 <= entry['maxzoom'] <= 30:
+            item['maxzoom'] = entry['maxzoom']
+        identity = (kind, link, item.get('layer'))
+        if identity not in seen:
+            result.append(item)
+            seen.add(identity)
+        if len(result) == 6:
+            break
+    return result
+
+
+GIBS_CAPABILITIES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml'
+
+
+def parse_gibs_capabilities(blob):
+    """Yield Web Mercator layers, preserving the published time range and zoom cap."""
+    ns = {'w': 'http://www.opengis.net/wmts/1.0', 'o': 'http://www.opengis.net/ows/1.1'}
+    contents = ET.fromstring(blob).find('w:Contents', ns)
+    if contents is None:
+        return
+    matrices = {}
+    for matrix in contents.findall('w:TileMatrixSet', ns):
+        identifier = matrix.findtext('o:Identifier', namespaces=ns)
+        if '3857' not in (matrix.findtext('o:SupportedCRS', namespaces=ns) or ''):
+            continue
+        levels = [m.findtext('o:Identifier', namespaces=ns) for m in matrix.findall('w:TileMatrix', ns)]
+        levels = [int(z) for z in levels if z and z.isdigit()]
+        if levels:
+            matrices[identifier] = max(levels)
+    for layer in contents.findall('w:Layer', ns):
+        identifier = layer.findtext('o:Identifier', namespaces=ns)
+        links = [m.findtext('w:TileMatrixSet', namespaces=ns) for m in layer.findall('w:TileMatrixSetLink', ns)]
+        matrix = next((m for m in links if m in matrices), None)
+        formats = [f.text for f in layer.findall('w:Format', ns)]
+        fmt = next((f for f in formats if f in ('image/png', 'image/jpeg')), None)
+        if not identifier or not matrix or not fmt:
+            continue
+        extent = [-180, -90, 180, 90]
+        box = layer.find('o:WGS84BoundingBox', ns)
+        if box is not None:
+            try:
+                extent = [float(v) for tag in ('o:LowerCorner', 'o:UpperCorner') for v in box.findtext(tag, namespaces=ns).split()]
+            except (ValueError, AttributeError):
+                pass
+        times, default = [], ''
+        for dimension in layer.findall('w:Dimension', ns):
+            if (dimension.findtext('o:Identifier', namespaces=ns) or '').lower() == 'time':
+                default = dimension.findtext('w:Default', namespaces=ns) or ''
+                for value in dimension.findall('w:Value', ns):
+                    times.extend(re.findall(r'\d{4}-\d{2}-\d{2}', value.text or ''))
+        times.sort()
+        ext = 'png' if fmt == 'image/png' else 'jpg'
+        service = dict(kind='wmts', url='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/' + quote(identifier, safe='') + '/default/{time}/' + quote(matrix, safe='') + '/{z}/{y}/{x}.' + ext,
+                       layer=identifier, tilematrixset=matrix, maxzoom=matrices[matrix], format=fmt,
+                       time_default=default, time_start=times[0] if times else '', time_end=times[-1] if times else '')
+        yield dict(id=identifier, title=layer.findtext('o:Title', namespaces=ns) or identifier,
+                   description=layer.findtext('o:Abstract', namespaces=ns) or '', bbox=extent, service=service)
 
 
 def bbox(value):
@@ -140,7 +232,7 @@ def latest_cmr(path):
 def normalize(source, r, **ctx):
     c = dict(kind='dataset', title='', provider='', description='', keywords=[], source='',
              access='Check source terms', access_class='unknown', url=None, region='', bbox=None,
-             t0=None, t1=None, time='', res_m=None, res_source='', type='Dataset')
+             t0=None, t1=None, time='', res_m=None, res_source='', type='Dataset', services=[])
     if source == 'stac':
         if r.get('type') != 'Collection':
             return None
@@ -181,6 +273,8 @@ def normalize(source, r, **ctx):
         service = p.get('url') or p.get('serviceUrl')
         if not url(service):
             service = next((l.get('href') for l in r.get('links', []) if l.get('rel') in ('download', 'service', 'enclosure') and url(l.get('href'))), None)
+        if not service and str(p.get('type', '')).lower() == 'kml' and re.fullmatch(r'[a-fA-F0-9]{32}', str(cid)):
+            service = 'https://www.arcgis.com/sharing/rest/content/items/' + str(cid) + '/data'
         if not url(service) or not bbox(extent):
             return None
         c.update(id=f'{source}:{cid}', title=p.get('title') or p.get('name'), provider=p.get('orgName') or p.get('source') or p.get('orgId') or p.get('owner'),
@@ -190,6 +284,20 @@ def normalize(source, r, **ctx):
                  type=p.get('type') or 'Service', access='Public service; check license terms', access_class='open')
         if p.get('orgId'):
             c['publishing_org_id'] = text(p['orgId'])
+        if re.search(r'/ImageServer/?(?:\?.*)?$', service, re.I):
+            c['services'] = [{'kind': 'arcgis_image', 'url': service}]
+        elif sources.arcgis_layer_url(service):
+            c['services'] = [{'kind': 'arcgis_feature', 'url': sources.arcgis_layer_url(service)}]
+        elif str(p.get('type', '')).lower() == 'kml' or file_format('', service) in ('kml', 'kmz'):
+            c['services'] = [{'kind': 'file', 'url': service, 'format': file_format('', service) or 'kml'}]
+    elif source == 'gibs':
+        service = r.get('service', {})
+        c.update(id='gibs:' + str(r.get('id') or ''), title=r.get('title'), description=r.get('description'),
+                 source='NASA GIBS', provider='NASA', bbox=r.get('bbox') or [-180, -90, 180, 90],
+                 url='https://worldview.earthdata.nasa.gov/?l=' + quote(str(r.get('id') or ''), safe=''), access='Open (no account)', access_class='open',
+                 type='Imagery', services=[service], time_start=service.get('time_start'), time_end=service.get('time_end'))
+        c['t0'] = years(service.get('time_start'))[0]
+        c['t1'] = years(service.get('time_end'))[1]
     elif source == 'cmr':
         u = r.get('umm', r)
         meta = r.get('meta', {})
@@ -232,6 +340,12 @@ def normalize(source, r, **ctx):
                  url='https://data.humdata.org/dataset/' + str(r.get('name')), region=', '.join(g.get('title') or g.get('name', '') for g in r.get('groups', [])),
                  access='Public; ' + str(r.get('license_title') or 'check license'), access_class='open')
         c['t0'], c['t1'] = years(r.get('dataset_date'))
+        for resource in r.get('resources', []):
+            if not isinstance(resource, dict) or resource.get('has_coordinates') is False:
+                continue
+            fmt = file_format(resource.get('format'), resource.get('url'))
+            if fmt:
+                c['services'].append({'kind': 'file', 'url': resource.get('url'), 'format': fmt, 'title': resource.get('name')})
         spatial = r.get('spatial')
         if spatial:
             try:
@@ -249,7 +363,10 @@ def normalize(source, r, **ctx):
             refs = json.loads(refs) if isinstance(refs, str) else refs
         except (ValueError, TypeError):
             refs = {}
-        link = next((v for v in refs.values() if url(v)), None)
+        if not isinstance(refs, dict):
+            refs = {}
+        link = next((refs[k] for k in ('http://schema.org/url', 'https://schema.org/url') if url(refs.get(k))), None)
+        link = link or next((v for v in refs.values() if url(v)), None)
         if not cid or not link:
             return None
         rights = text(val('dct_accessRights_s', 'dc_rights_s')).lower()
@@ -262,6 +379,33 @@ def normalize(source, r, **ctx):
                  access_class='request' if restricted else 'open' if rights == 'public' else 'unknown',
                  bbox=envelope(val('locn_geometry', 'solr_geom')), type=val('gbl_resourceType_sm', 'dc_format_s') or 'Dataset')
         c['t0'], c['t1'] = years(val('gbl_indexYear_im', 'dct_temporal_sm', 'solr_year_i'))
+        classes = str(r.get('gbl_resourceClass_sm', '')).lower()
+        if 'maps' in classes and not any(word in classes for word in ('datasets', 'vector')):
+            c['type'] = 'Scanned maps'
+        if not restricted:
+            layer = val('gbl_wxsIdentifier_s', 'layer_id_s')
+            for reference, value in refs.items():
+                ref = reference.lower().rstrip('/')
+                values = value if isinstance(value, list) else [value]
+                for item in values:
+                    link = item.get('url') if isinstance(item, dict) else item
+                    label = item.get('label', '') if isinstance(item, dict) else ''
+                    if not isinstance(link, str):
+                        continue
+                    kind = next((k for k in ('wms', 'wfs', 'wmts', 'xyz', 'oapif') if ref.endswith('/' + k)), None)
+                    if kind:
+                        c['services'].append({'kind': kind, 'url': link, 'layer': layer})
+                    elif re.search(r'/ImageServer/?(?:\?.*)?$', link, re.I):
+                        c['services'].append({'kind': 'arcgis_image', 'url': link})
+                    elif sources.arcgis_layer_url(link):
+                        c['services'].append({'kind': 'arcgis_feature', 'url': sources.arcgis_layer_url(link)})
+                    elif ref.endswith('/downloadurl'):
+                        fmt = file_format(label or val('dct_format_s', 'dc_format_s'), link)
+                        # Older records publish generic .zip downloads for spatial vectors.
+                        if not fmt and urlparse(link).path.lower().endswith('.zip'):
+                            fmt = 'shp'
+                        if fmt:
+                            c['services'].append({'kind': 'file', 'url': link, 'format': fmt, 'title': label})
     elif source == 'aws':
         slug = ctx.get('slug') or r.get('_slug')
         if not slug:
@@ -284,6 +428,7 @@ def normalize(source, r, **ctx):
         if k in c:
             c[k] = text(c[k], 200)
     c['url'] = url(c.get('url'))
+    c['services'] = service_links(c['services'])
     if c.get('stac'):
         c['stac'] = {'collection': text(c['stac']['collection'], 500), 'url': c['url']}
     for k in ('service_url', 'download_url', 'access_url', 'thumbnail'):

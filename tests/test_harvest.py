@@ -501,7 +501,7 @@ def test_daily_plan_updates_recent_changes_nightly_and_everything_monthly():
     weekday = cli.daily_plan(dt.date(2027, 1, 6))  # a Wednesday
     assert (('agol', 'cmr', 'hdx', 'hub'), 3, 7200) in weekday and not any('stac' in g for g, *_ in weekday)
     sunday = cli.daily_plan(dt.date(2027, 1, 3))
-    assert any(set(g) == {'stac', 'ogm'} and since is None for g, since, _ in sunday)
+    assert any(set(g) == {'stac', 'ogm', 'gibs'} and since is None for g, since, _ in sunday)
 
 
 def test_an_update_since_a_date_merges_and_asks_only_for_recent_records(tmp_path, monkeypatch):
@@ -528,8 +528,8 @@ def test_harvested_arcgis_layers_can_be_drawn_from_their_card(tmp_path, monkeypa
     layer = dict(sample(), id='agol:abc', source='ArcGIS Online', title='Bus stops',
                  service_url='https://services.arcgis.com/x/arcgis/rest/services/Stops/FeatureServer')
     image = dict(layer, id='agol:img', service_url='https://gis.example.gov/arcgis/rest/services/NAIP/ImageServer')
-    assert catalog_module.card(layer)['map'] is True and 'map' not in catalog_module.card(image)
-    assert agent.mappable(layer) and not agent.mappable(image)
+    assert catalog_module.card(layer)['map'] is True and catalog_module.card(image)['map'] is True
+    assert agent.mappable(layer) and agent.mappable(image)
     _index(tmp_path, monkeypatch, [layer])
     monkeypatch.setattr(agent.catalog_mod, 'load', lambda: Catalog([]))
     asked = {}

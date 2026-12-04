@@ -166,6 +166,16 @@ def test_zipped_shapefile_in_state_plane_is_reprojected(tmp_path):
     assert feats[0]["geometry"]["coordinates"] == pytest.approx([-72.93, 41.31], abs=1e-5)
 
 
+def test_hdx_shapefile_encoding_with_creation_option(tmp_path):
+    p = tmp_path / 'trees.zip'
+    p.write_bytes(_shp_zip())
+    with zipfile.ZipFile(p, 'a') as zf:
+        zf.writestr('trees/trees.cpg', 'UTF_8,2GB_LIMIT=NO')
+    [(name, feats)] = downloads.read_layers(p, 'zip', 'trees.zip')
+    assert name == 'trees' and len(feats) == 3
+    assert feats[0]['properties']['NAME'] == 'tree 0'
+
+
 def test_zip_bombs_are_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(downloads, "MAX_UNZIPPED", 100)
     p = tmp_path / "bomb.zip"

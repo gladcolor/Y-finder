@@ -25,6 +25,9 @@ if MUTANT:
     if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
+    elif MUTANT == "services_accept_http":
+        from yfinder import services
+        services.public_url = lambda url: isinstance(url, str) and url.startswith(('http://', 'https://'))
     elif MUTANT == "harvest_unsafe_urls":
         from yfinder import harvest
         harvest.url = lambda value: value

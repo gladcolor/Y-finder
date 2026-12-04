@@ -1,0 +1,7 @@
+{
+  "dct_references_s": "{\"http://www.opengis.net/def/serviceType/ogc/wms\": \"https://geodata.mit.edu/geoserver/wms\", \"http://www.opengis.net/def/serviceType/ogc/wfs\": \"https://geodata.mit.edu/geoserver/wfs\", \"http://www.opengis.net/cat/csw/csdgm\": \"https://geodata.mit.edu/metadata/SDE_DATA_BR_A8GNS_2003.xml\"}",
+  "id": "mit-22ao63drjjlag",
+  "dct_title_s": "Brazil (Geographic Feature Names, 2003)",
+  "gbl_wxsIdentifier_s": "mit:SDE_DATA_BR_A8GNS_2003",
+  "_fixture_source": "OpenGeoMetadata/edu.mit, trimmed and upgraded to Aardvark field names"
+}
