@@ -18,7 +18,7 @@ MUTANTS = ["resolution_always_good", "extent_ignored", "time_ignored", "overall_
            "geocode_takes_first_answer", "us_box_spans_globe", "tables_without_years",
            "already_card_without_layer", "acs_ignores_age", "feedback_keeps_everything", "rate_limit_trusts_any_header",
            "gl_style_any_color", "harvest_unsafe_urls", "search_ignores_meaning", "services_accept_http",
-           "model_switch_untested"]
+           "model_switch_untested", "deepseek_no_credit_no_fallback"]
 
 
 def run(mutant=None):

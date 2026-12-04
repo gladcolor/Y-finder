@@ -28,6 +28,9 @@ if MUTANT:
     if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
+    elif MUTANT == "deepseek_no_credit_no_fallback":  # every search keeps failing when DeepSeek is out of credit
+        from yfinder import websearch
+        websearch.OUT_OF_CREDIT_PAUSE = 0
     elif MUTANT == "model_switch_untested":  # a newer model is adopted without the test call
         from yfinder import models
         models._works = lambda model, key: True

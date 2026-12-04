@@ -4,7 +4,9 @@ Default (when a DeepSeek key is set): DeepSeek's Search and Fetch API, offered t
 web_search and read_web_page. Search costs $0.75 per 1,000 successful requests and Fetch the same (no token charge;
 empty results and failures are free), against $10 per 1,000 calls plus content tokens for OpenAI's built-in tool.
 The GPT models still do the reasoning. Without a DeepSeek key, or with YFINDER_WEB_SEARCH=openai, OpenAI's built-in
-web_search tool is used as before.
+web_search tool is used as before. When DeepSeek answers "out of credit" (402), OpenAI's tool takes over for
+YFINDER_DEEPSEEK_RETRY seconds (6 hours by default), from the next model call of the same turn, and then DeepSeek is
+tried again (in case the account was topped up).
 
 Every URL a search returns is recorded with the session, so picks from those pages count as "From a web source".
 """
@@ -24,6 +26,8 @@ SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
 FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
 MAX_PAGE_CHARS = 8000
 _KEY_RE = re.compile(r"sk-[A-Za-z0-9_\-]{16,}")
+OUT_OF_CREDIT_PAUSE = int(os.environ.get("YFINDER_DEEPSEEK_RETRY", str(6 * 3600)))
+_paused_until = 0.0  # DeepSeek said "out of credit": use OpenAI's web search until then
 
 
 def deepseek_key() -> str | None:
@@ -41,9 +45,9 @@ def deepseek_key() -> str | None:
 
 def provider() -> str:
     choice = os.environ.get("YFINDER_WEB_SEARCH", "").lower()
-    if choice in ("deepseek", "openai"):
-        return "deepseek" if choice == "deepseek" and deepseek_key() else "openai"
-    return "deepseek" if deepseek_key() else "openai"
+    if choice == "openai" or not deepseek_key() or time.time() < _paused_until:
+        return "openai"
+    return "deepseek"
 
 
 class WebError(Exception):
@@ -71,7 +75,10 @@ def _post(url: str, body: dict, timeout: int) -> dict:
         if r.status_code == 404 and url == FETCH_URL:
             raise WebError("That page could not be read (unavailable, blocked or no text)")
         if r.status_code == 402:
-            raise WebError("The web search account is out of credit")
+            global _paused_until
+            _paused_until = time.time() + OUT_OF_CREDIT_PAUSE
+            raise WebError("The web search account is out of credit; the built-in web search takes over from your "
+                           "next step, so search again")
         try:
             msg = r.json().get("error", {}).get("message", "")
         except ValueError:

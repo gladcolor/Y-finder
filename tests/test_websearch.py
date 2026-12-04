@@ -19,6 +19,7 @@ def ds(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test0000000000000000")
     monkeypatch.delenv("YFINDER_WEB_SEARCH", raising=False)
     monkeypatch.setattr(websearch.time, "sleep", lambda s: None)
+    monkeypatch.setattr(websearch, "_paused_until", 0.0)  # restored after the test, whatever it triggers
     calls = []
 
     def post(url, json=None, headers=None, timeout=None):
@@ -39,6 +40,18 @@ def test_provider_follows_the_key(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY")
     monkeypatch.setattr(websearch, "ROOT", websearch.Path("/nonexistent"))
     assert websearch.provider() == "openai"  # no key anywhere: fall back instead of failing
+
+
+def test_out_of_credit_switches_to_openai_search_for_a_while(ds, monkeypatch):
+    calls, out = ds
+    assert websearch.provider() == "deepseek"
+    out.append(R(402, {"error": {"message": "Insufficient Balance"}}))
+    with pytest.raises(websearch.WebError, match="out of credit"):
+        websearch.search("x", 3)
+    assert websearch.provider() == "openai" and agent.tools_with_web()[-1] == {"type": "web_search"}
+    now = websearch.time.time()
+    monkeypatch.setattr(websearch.time, "time", lambda: now + websearch.OUT_OF_CREDIT_PAUSE + 1)
+    assert websearch.provider() == "deepseek"  # tried again later, in case the account was topped up
 
 
 def test_search_request_and_results(ds):
