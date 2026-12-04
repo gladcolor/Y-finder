@@ -20,9 +20,20 @@ from .config import USER_AGENT
 from . import harvest as h
 
 
+# Sources whose APIs can list only the records changed since a date.
+SINCE_SOURCES = ('agol', 'hub', 'cmr', 'hdx')
+
+
+def iso(epoch):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(epoch))
+
+
 class Harvester:
-    def __init__(self, source, directory, resume=False, limit=None, seconds=3600):
+    def __init__(self, source, directory, resume=False, limit=None, seconds=3600, since=None):
         self.source, self.directory, self.limit = source, Path(directory), limit
+        # since (epoch seconds): an update that asks only for records changed after it (ArcGIS, NASA CMR, HDX) and
+        # merges them into the source's file; the other sources ignore it and are refreshed in full.
+        self.since = since if source in SINCE_SOURCES else None
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / (source + '.jsonl')
         self.state_path = self.directory / (source + '.state.json')
@@ -140,7 +151,7 @@ class Harvester:
     def _settle(self):
         if self.resume or not self.write_path.exists():
             return
-        if self.state.get('complete'):
+        if self.state.get('complete') and not self.since:
             os.replace(self.write_path, self.path)
             return
         fresh, kept = set(), 0
@@ -166,7 +177,7 @@ class Harvester:
                             kept += 1
         os.replace(merged, self.path)
         self.write_path.unlink(missing_ok=True)
-        if kept:
+        if kept and not self.since:
             self.notes.append(f'Stopped early: kept {kept:,} cards from the previous harvest')
         self.save()
 
@@ -358,7 +369,8 @@ def _arcgis_pages(job, hub, pool):
     endpoint = 'https://hub.arcgis.com/api/search/v1/collections/dataset/items' if hub else 'https://www.arcgis.com/sharing/rest/search'
     upper = int(time.time() * 1000)
     bases = [''] if hub else [f'({status}) AND type:"{typ}"' for status in ('contentstatus:public_authoritative', 'group:' + living_atlas_group(job)) for typ in ('Feature Service', 'Map Service', 'Image Service', 'Vector Tile Service')]
-    tasks = job.state.get('tasks', [[b, 0, upper, 1] for b in bases])
+    lower = int(job.since * 1000) if getattr(job, 'since', None) else 0
+    tasks = job.state.get('tasks', [[b, lower, upper, 1] for b in bases])
     while tasks:
         job.save(tasks=tasks)
         base, lo, hi, offset = tasks[0]
@@ -412,7 +424,8 @@ def harvest_cmr(job):
     while True:
         job.save(after=after)
         d, headers = job.get('https://cmr.earthdata.nasa.gov/search/collections.umm_json',
-                             {'page_size': 500, 'sort_key[]': 'entry_title', 'include_granule_counts': 'true'},
+                             {'page_size': 500, 'sort_key[]': 'entry_title', 'include_granule_counts': 'true',
+                              **({'updated_since': iso(job.since)} if getattr(job, 'since', None) else {})},
                              {'CMR-Search-After': json.dumps(json.loads(after), ensure_ascii=True)} if after else {})
         if d.get('errors'):
             raise ValueError(str(d['errors']))
@@ -430,7 +443,8 @@ def harvest_hdx(job):
     offset = job.state.get('offset', 0)
     while True:
         job.save(offset=offset)
-        d, _ = job.get('https://data.humdata.org/api/3/action/package_search', {'rows': 100, 'start': offset, 'sort': 'id asc'})
+        d, _ = job.get('https://data.humdata.org/api/3/action/package_search', {'rows': 100, 'start': offset, 'sort': 'id asc',
+                       **({'fq': f'metadata_modified:[{iso(job.since)} TO NOW]'} if getattr(job, 'since', None) else {})})
         if not d.get('success'):
             raise ValueError('CKAN package_search failed')
         records = d['result']['results']

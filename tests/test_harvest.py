@@ -488,3 +488,36 @@ def test_old_maps_count_half_unless_the_study_is_about_the_past(tmp_path, monkey
     assert Catalog([]).search('rainfall united states')[0]['id'] == 'ogm:stations'
     assert Catalog([]).search('historical rainfall united states')[0]['id'] == 'ogm:chart'
     assert Catalog([]).search('rainfall united states', scope={'time_start': '1870', 'time_end': '1900'})[0]['id'] == 'ogm:chart'
+
+
+def test_daily_plan_updates_recent_changes_nightly_and_everything_monthly():
+    import datetime as dt
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('harvest_cli', Path(__file__).resolve().parent.parent / 'scripts' / 'harvest.py')
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    first = cli.daily_plan(dt.date(2027, 1, 1))
+    assert first == [(cli.ALL, None, 36000)] and cli.ALL[-1] == 'hub'  # full, Hub last
+    weekday = cli.daily_plan(dt.date(2027, 1, 6))  # a Wednesday
+    assert (('agol', 'cmr', 'hdx', 'hub'), 3, 7200) in weekday and not any('stac' in g for g, *_ in weekday)
+    sunday = cli.daily_plan(dt.date(2027, 1, 3))
+    assert any(set(g) == {'stac', 'ogm'} and since is None for g, since, _ in sunday)
+
+
+def test_an_update_since_a_date_merges_and_asks_only_for_recent_records(tmp_path, monkeypatch):
+    from yfinder import harvest_sources as hs
+    old = [dict(sample(), id=f'hdx:{i}', title=f'Old {i}') for i in range(3)]
+    (tmp_path / 'hdx.jsonl').write_text('\n'.join(map(json.dumps, old)) + '\n', encoding='utf-8')
+    monkeypatch.setattr(hs.h, 'normalize', lambda source, record, **kw: record)
+    asked = []
+
+    def get(url, params=None, *a, **k):
+        asked.append(params)
+        return {'success': True, 'result': {'count': 1, 'results': [dict(sample(), id='hdx:1', title='Old 1, updated')]}}, {}
+    job = hs.Harvester('hdx', tmp_path, since=1_800_000_000)
+    monkeypatch.setattr(job, 'get', get)
+    job.run()
+    assert 'metadata_modified:[2027-01-15T08:00:00Z TO NOW]' in asked[0]['fq']
+    cards = {c['id']: c['title'] for c in map(json.loads, (tmp_path / 'hdx.jsonl').read_text(encoding='utf-8').splitlines())}
+    assert cards == {'hdx:0': 'Old 0', 'hdx:1': 'Old 1, updated', 'hdx:2': 'Old 2'}  # a finished update still merges
+    assert hs.Harvester('stac', tmp_path, since=1_800_000_000).since is None  # STAC cannot ask for recent changes

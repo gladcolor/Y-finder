@@ -1,5 +1,5 @@
 [Unit]
-Description=Y-finder: refresh the public catalogs (metadata only) and rebuild the search index
+Description=Y-finder: update the public catalogs (metadata only) and rebuild the search index
 After=network-online.target
 Wants=network-online.target
 
@@ -16,8 +16,9 @@ IOSchedulingClass=idle
 CPUQuota=150%
 MemoryMax=3G
 TimeoutStartSec=20h
-# ArcGIS Hub needs hours, the other sources much less, so Hub runs last with up to 10 hours. A source that stops at
-# its limit keeps its older cards (harvest_sources._settle). The index is rebuilt even when a source is incomplete
-# ("-" ignores the harvest's exit code), and the new index replaces the old one in one step.
-ExecStart=-/opt/yfinder/venv/bin/python scripts/harvest.py --sources stac,agol,cmr,hdx,ogm,aws,hub --source-seconds 36000
-ExecStart=/opt/yfinder/venv/bin/python scripts/harvest.py --build-index
+# Nightly upkeep (scripts/harvest.py daily_plan): the last three days of changes from ArcGIS Online, ArcGIS Hub,
+# NASA CMR and HDX, AWS in full, STAC and the university libraries in full on Sundays, and every source in full on
+# the 1st of the month (Hub last, up to 10 hours), which is when datasets deleted at the source drop out. A source
+# that stops at its limit keeps its older cards; the index is rebuilt at the end and replaces the old one in one
+# step. A second harvest started while one runs exits at once (lock file).
+ExecStart=/opt/yfinder/venv/bin/python scripts/harvest.py --daily
