@@ -62,7 +62,8 @@ pip install -r requirements.txt
 python -m yfinder.app            # http://127.0.0.1:8770
 ```
 
-Models: GPT-6.1 Terra (default), GPT-6.1 Sol, GPT-6 Luna (picker in the top bar). The recorded demo cases replay without a key.
+Model: the newest GPT Terra model the key can use, looked up once a day and adopted only after a test call works
+(`yfinder/models.py`; `YFINDER_MODEL` pins one). There is no model picker. The recorded demo cases replay without a key.
 
 ## Project layout
 

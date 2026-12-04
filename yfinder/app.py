@@ -19,8 +19,8 @@ from xml.sax.saxutils import escape
 
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory, stream_with_context
 
-from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, previews, session, watch
-from .config import (ACCESS_CODE, DAILY_CAP, DEFAULT_MODEL, MODEL_IDS, MODELS, PRICES, RATE_PER_HOUR, RUNTIME_DIR,
+from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, session, watch
+from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 
 _rate: dict[str, deque] = defaultdict(deque)
@@ -203,10 +203,12 @@ def create_app() -> Flask:
     @app.get("/api/config")
     def config():
         cat = catalog.load()
-        return jsonify(models=MODELS, default_model=DEFAULT_MODEL, catalog=cat.metadata(),
+        model = models.current()  # not offered as a choice; only priced, for the cost line of restored answers
+        return jsonify(catalog=cat.metadata(),
                        access_code=bool(ACCESS_CODE), handbooks=handbooks.count(),
                        handbook_ondemand=handbooks.can_generate(), watch_email=watch.smtp_ready(),
-                       watch_consent=watch.CONSENT_TEXT, prices=PRICES)
+                       watch_consent=watch.CONSENT_TEXT, prices={**PRICES, model: price_for(model)}
+                       if price_for(model) else PRICES)
 
     @app.post("/api/chat")
     def chat():
@@ -217,9 +219,7 @@ def create_app() -> Flask:
             return jsonify(error="Empty message"), 400
         if len(text) > 6000:
             return jsonify(error="Message is too long (6,000 characters max). Attach long text as a file."), 400
-        model = body.get("model") or DEFAULT_MODEL
-        if model not in MODEL_IDS:
-            return jsonify(error="Unknown model"), 400
+        model = models.current()  # the newest Terra model; a "model" sent by the browser is ignored
         limit = _allow_turn()
         if limit:
             return jsonify(error=limit), 429

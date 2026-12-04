@@ -17,7 +17,7 @@ def client(tmp_path_factory):
 def test_health_and_config(client):
     assert client.get("/healthz").json["ok"]
     c = client.get("/api/config").json
-    assert c["default_model"] in {m["id"] for m in c["models"]}
+    assert "models" not in c and "default_model" not in c  # no model picker: the server chooses
     assert c["catalog"]["counts"]["total"] > 1000
 
 
@@ -28,8 +28,20 @@ def test_index_and_static(client):
 
 def test_chat_validation(client):
     assert client.post("/api/chat", json={"message": ""}).status_code == 400
-    assert client.post("/api/chat", json={"message": "x", "model": "not-a-model"}).status_code == 400
     assert client.post("/api/chat", json={"message": "x" * 7000}).status_code == 400
+
+
+def test_chat_ignores_a_model_sent_by_the_browser(client, monkeypatch):
+    from yfinder import models
+    used = []
+
+    def turn(s, text, model=None, web=True):
+        used.append(model)
+        yield {"type": "done", "model": model}
+    monkeypatch.setattr(agent, "run_turn", turn)
+    r = client.post("/api/chat", json={"message": "x", "model": "gpt-6-luna"})
+    assert r.status_code == 200 and r.get_data(as_text=True)
+    assert used == [models.current()] and used[0].endswith("-terra")
 
 
 def test_catalog_api(client):

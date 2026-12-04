@@ -11,8 +11,8 @@ DATA_DIR = ROOT / "yfinder" / "data"
 STATIC_DIR = ROOT / "static"
 RUNTIME_DIR = Path(os.environ.get("YFINDER_RUNTIME_DIR", ROOT / "runtime"))
 
-# Models offered in the UI. The first entry is the default unless YFINDER_DEFAULT_MODEL is set.
-# Speeds and notes come from docs/model_tests.md (persona runs, Nov 2026).
+# Models Y-finder knows (reasoning effort, notes from docs/model_tests.md, Nov 2026). Users do not choose one: the
+# chat always uses the newest Terra model the key can use (yfinder/models.py); scripts may still name one.
 MODELS = [
     {"id": "gpt-6.1-terra", "name": "GPT-6.1 Terra", "effort": "low", "note": "Default: steady tool use and good judgment"},
     {"id": "gpt-6.1-sol", "name": "GPT-6.1 Sol", "effort": "low", "note": "Faster, similar quality"},
@@ -61,9 +61,20 @@ def price_overrides(raw: str | None, base: dict) -> dict:
 PRICES = price_overrides(os.environ.get("YFINDER_PRICES"), LIST_PRICES)
 
 
+def price_for(model: str) -> dict | None:
+    """List prices of a model. A newer model of a known family (say gpt-6.2-terra) is priced like the newest one we
+    have prices for until YFINDER_PRICES or this list names it; the cost under an answer is an estimate anyway."""
+    if model in PRICES:
+        return PRICES[model]
+    fam = re.fullmatch(r"gpt-[\d.]+-([a-z]+)", model or "")
+    same = sorted((m for m in PRICES if fam and m.endswith("-" + fam[1])),
+                  key=lambda m: [int(x) for x in re.findall(r"\d+", m)])
+    return PRICES[same[-1]] if same else None
+
+
 def turn_cost(usage: dict, model: str) -> float | None:
     """Estimated cost of one turn in US dollars at list prices; None for a model without a price."""
-    p = PRICES.get(model)
+    p = price_for(model)
     if not p:
         return None
     cached = int(usage.get("cached") or 0)

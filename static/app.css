@@ -358,10 +358,8 @@ body.wide .how { grid-template-columns: repeat(4, 1fr); }
 
 /* ---------- top right, layers, dialogs ---------- */
 .topright { position: fixed; top: 12px; right: 12px; z-index: 6; display: flex; gap: 8px; align-items: center; }
-.pill, .seg, .model-pick { background: #fff; border-radius: 18px; box-shadow: var(--shadow); border: 0; }
+.pill, .seg { background: #fff; border-radius: 18px; box-shadow: var(--shadow); border: 0; }
 .pill { padding: 7px 13px; }
-.model-pick { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; font-size: 12px; color: var(--muted); }
-.model-pick select { border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--ink); padding: 4px; outline: 0; }
 .seg { display: inline-flex; padding: 3px; }
 .seg button { border: 0; background: transparent; border-radius: 15px; padding: 4px 11px; color: var(--ink-2); }
 .seg button.on { background: var(--navy); color: #fff; }
@@ -557,7 +555,6 @@ body.wide.hist-open .hist { display: flex; }
   .ask .icon-btn, .ask .send { width: 36px; height: 36px; flex: none; }
   .ask textarea { flex: 1; min-width: 0; min-height: 36px; padding: 7px 4px; line-height: 1.4; }
   .topright { top: 8px; right: 8px; left: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-  .model-pick span { display: none; }
   /* things over the map sit just above the sheet, whatever its height (app.js measures it into --sheet-h): the scale bar
      at the left, the map credits at the right with the Layers button above them; pinching zooms, so no zoom buttons */
   .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 62vh); }
@@ -592,7 +589,6 @@ body.wide.hist-open .hist { display: flex; }
   .seg button { padding: 7px 12px; }
   .seg.basemap-grid button { min-height: 34px; padding: 6px 4px; }
   .pill { padding: 8px 13px; }
-  .model-pick select { padding: 6px 4px; }
   .chips button, .demo-chips button, .themes button, .demo-ctl .seg button { padding: 6px 12px; }
   .btn { padding-top: 6px; padding-bottom: 6px; }
 }

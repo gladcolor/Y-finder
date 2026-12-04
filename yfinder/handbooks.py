@@ -21,7 +21,7 @@ from .config import ROOT, openai_key
 
 HB_DIR = ROOT / "handbooks"
 _lock = threading.Lock()
-HANDBOOK_MODEL = os.environ.get("YFINDER_HANDBOOK_MODEL", "gpt-6.1-terra")
+HANDBOOK_MODEL = os.environ.get("YFINDER_HANDBOOK_MODEL", "")  # empty: the newest Terra model (yfinder/models.py)
 REQUIRED = ["## What it is", "## How to get access", "## Programmatic access", "## Python example", "## Pitfalls", "## Sources checked"]
 
 PROMPT = """Write a data access handbook for one dataset, in the style of an Agent Skill.
@@ -118,7 +118,9 @@ def _describe(meta: dict) -> str:
 def generate(ref: str, meta: dict, model: str | None = None) -> dict:
     from openai import OpenAI
 
-    model = model or HANDBOOK_MODEL
+    from . import models
+
+    model = model or HANDBOOK_MODEL or models.current()
     client = OpenAI(api_key=openai_key(), timeout=180, max_retries=1)
     prompt = PROMPT.format(meta=_describe(meta))
     md, problems = "", ["not generated"]

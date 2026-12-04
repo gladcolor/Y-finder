@@ -17,7 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--refs", default="")
 ap.add_argument("--curated", action="store_true")
 ap.add_argument("--force", action="store_true")
-ap.add_argument("--model", default=handbooks.HANDBOOK_MODEL)
+ap.add_argument("--model", default=handbooks.HANDBOOK_MODEL or None)
 ap.add_argument("--workers", type=int, default=3)
 a = ap.parse_args()
 
@@ -35,7 +35,7 @@ for r in dict.fromkeys(refs):
     if hb and (not a.force or hb["meta"].get("status") == "reviewed"):
         continue
     todo.append((r, it))
-print(f"writing {len(todo)} handbooks with {a.model}")
+print(f"writing {len(todo)} handbooks with {a.model or 'the newest Terra model'}")
 
 
 def one(job):

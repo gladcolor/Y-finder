@@ -35,10 +35,10 @@ def test_turn_cost_uses_list_prices_and_cached_tokens():
     assert config.turn_cost({}, "gpt-6-luna") == 0
 
 
-def test_config_lists_prices_for_every_model(client):
+def test_config_prices_the_model_in_use(client):
+    from yfinder import models
     c = client.get("/api/config").json
-    for m in c["models"]:
-        assert set(c["prices"][m["id"]]) == {"input", "cached", "output"}
+    assert set(c["prices"][models.current()]) == {"input", "cached", "output"}
     assert b"window.YF_PRICES={" in client.get("/").data  # inlined, so restored conversations show their cost at once
 
 

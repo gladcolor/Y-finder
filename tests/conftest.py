@@ -12,8 +12,11 @@ os.environ.setdefault("YFINDER_LINKCHECK", "0")  # recommend_data does not open 
 os.environ.setdefault("YFINDER_TABLE_SPANS", "0")  # nor asks open data portals for a table's years
 os.environ.setdefault("YFINDER_EXPLORE_MODEL", "0")  # exploration never calls the model in tests
 os.environ.setdefault("YFINDER_EXPLORE_NAMES", "0")  # nor the reverse geocoder
-os.environ.setdefault("YFINDER_CATALOG_INDEX", os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite"))  # tests never read the 1 GB harvested index; those that need one build their own
-os.environ.setdefault("YFINDER_VECTOR_DIR", os.path.join(os.path.dirname(__file__), "no-vectors"))  # nor the vectors
+os.environ.setdefault("YFINDER_MODEL_CHECK", "0")  # nor asks OpenAI for its newest model
+# Keep unit tests isolated even when the shell points at a live catalog for demo recording.
+# Tests that need an index or vectors build their own and override these paths with monkeypatch.
+os.environ["YFINDER_CATALOG_INDEX"] = os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite")
+os.environ["YFINDER_VECTOR_DIR"] = os.path.join(os.path.dirname(__file__), "no-vectors")
 MUTANT = os.environ.get("YF_MUTANT")
 
 if MUTANT:
@@ -25,6 +28,9 @@ if MUTANT:
     if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
+    elif MUTANT == "model_switch_untested":  # a newer model is adopted without the test call
+        from yfinder import models
+        models._works = lambda model, key: True
     elif MUTANT == "services_accept_http":
         from yfinder import services
         services.public_url = lambda url: isinstance(url, str) and url.startswith(('http://', 'https://'))

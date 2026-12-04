@@ -28,7 +28,8 @@ from collections import Counter
 import numpy as np
 
 from . import session, sources
-from .config import DEFAULT_MODEL, MODEL_IDS, openai_key
+from . import models
+from .config import openai_key
 
 MAX_PROFILES = 5
 MAX_RELATIONS = 6
@@ -1324,7 +1325,7 @@ def run_step(st: dict, s) -> dict | None:
 # ---------------------------------------------------------------------------- reading the findings against the question
 def _model_json(s, prompt: str, schema: dict, name: str, max_tokens: int = 1500) -> dict | None:
     from .agent import client
-    model = s.model if s.model in MODEL_IDS else DEFAULT_MODEL
+    model = models.current()
     r = client().responses.create(model=model, input=prompt, reasoning={"effort": "low"}, max_output_tokens=max_tokens,
                                   text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}})
     return json.loads(r.output_text or "{}")

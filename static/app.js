@@ -707,7 +707,7 @@
     userMsg(text); $('#q').value = ''; autosize();
     const m = botMsg(); const turn = convTurn(text); m.turn = state.conv.turns.length - 1;
     try {
-      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text, model: state.model }) });
+      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text }) });
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         if (r.status === 401) { askCode(); }
@@ -783,7 +783,7 @@
           const modelId = String(ev.model || '').replace(/^recorded\s*·\s*/, '');
           const c = $('.cnt', m.act);
           c.textContent = ` · ${ev.elapsed}s${tok ? ` · ${tok >= 1000 ? Math.round(tok / 1000) + 'k' : tok} tokens` : ''}${cost != null && tok ? ` · ${cost < 0.01 ? '' : 'about '}${fmtCost(cost)}` : ''}${String(ev.model || '').startsWith('recorded') ? ' · recorded' : ''}`;
-          c.title = tok ? `${(u.input || 0).toLocaleString()} input tokens${u.cached ? ` (${u.cached.toLocaleString()} from cache)` : ''} and ${(u.output || 0).toLocaleString()} output tokens over ${u.steps || '?'} model calls${cost != null ? `; about $${cost.toFixed(3)} at ${modelId} list prices` : ''}` : '';
+          c.title = tok ? `${(u.input || 0).toLocaleString()} input tokens${u.cached ? ` (${u.cached.toLocaleString()} from cache)` : ''} and ${(u.output || 0).toLocaleString()} output tokens over ${u.steps || '?'} model calls${cost != null ? `; about $${cost.toFixed(3)} at list prices` : ''}` : '';
         }
         if (m.choices && m.choices.options && m.choices.options.length) {
           const box = m.seg('choices');
@@ -2099,7 +2099,7 @@
     const head = document.createElement('div'); head.className = 'demo-head';
     const based = demo.program && safeUrl(demo.program_url) ? `<div class="based">Based on <a href="${esc(safeUrl(demo.program_url))}" target="_blank" rel="noopener">${esc(demo.program)}</a>${demo.based_on ? ': ' + esc(demo.based_on) : ''}</div>` : '';
     head.innerHTML = `<div class="field">Demo · ${esc(demo.field)}</div><h3>${esc(demo.title)}</h3><div class="who">${esc(demo.who)}</div>${based}
-      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)} with ${esc(demo.model)}"><span class="seg">${[1, 2, 4, 100].map((v) => `<button data-sp="${v}" class="${v === state.demo.speed ? 'on' : ''}">${v === 100 ? 'Skip' : v + 'x'}</button>`).join('')}</span>
+      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><span class="seg">${[1, 2, 4, 100].map((v) => `<button data-sp="${v}" class="${v === state.demo.speed ? 'on' : ''}">${v === 100 ? 'Skip' : v + 'x'}</button>`).join('')}</span>
         <button class="btn" id="demoStop">Stop</button></div>`;
     msgs.appendChild(head);
     $$('[data-sp]', head).forEach((b) => { b.onclick = () => { if (!state.demo) return; state.demo.speed = +b.dataset.sp; store.set('yf_demo_speed', b.dataset.sp); $$('[data-sp]', head).forEach((x) => x.classList.toggle('on', x === b)); }; });
@@ -2189,10 +2189,6 @@
   // config
   getJSON('api/config').then((c) => {
     state.config = c;
-    const sel = $('#model');
-    sel.innerHTML = c.models.map((m) => `<option value="${esc(m.id)}" title="${esc(m.note)}">${esc(m.name)}</option>`).join('');
-    const saved = store.get('yf_model'); state.model = c.models.some((m) => m.id === saved) ? saved : c.default_model; sel.value = state.model;
-    sel.onchange = () => { state.model = sel.value; store.set('yf_model', sel.value); };
     $('#catQ').placeholder = `Search ${c.catalog.counts?.total || ''} datasets and tools`;
     if (c.access_code && !state.code) askCode();
   }).catch(() => toast('Could not reach the Y-finder server.'));
