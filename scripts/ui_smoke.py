@@ -279,7 +279,7 @@ def refine_checks(browser, base, errors):
         if label == 'phone': page.click('#btnWide')
         card.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-card.png'))
         card.locator('[data-r=edit]').first.click(); check('canopy' in page.locator('#q').input_value(), 'Edit fills question box')
-        card.locator('[data-r=further]').first.click(); card.locator('.refine-version .refine-chip').filter(has_text='Deeper').first.click()
+        card.locator('[data-r=further]').first.click(); card.locator('.refine-version .refine-chip').filter(has_text='Why and how').first.click()
         page.wait_for_function('!YF.state.busy')
         check(refine_requests[-1]['direction'] == 'deeper', 'Refine further creates a branch')
         page.reload(); page.wait_for_selector('.refine-card')

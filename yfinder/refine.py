@@ -15,13 +15,13 @@ from . import catalog, explore, fit, models, sources, vectors
 from .config import LOG_TURNS, RUNTIME_DIR
 
 DIRECTIONS = {
-    'fit': ('Fit the data', 'Find three different ways to ask what the available data can answer.'),
-    'deeper': ('Deeper', 'Ask why or how, or who is most affected.'),
-    'focused': ('Focused', 'Keep one outcome, one main factor and one group.'),
-    'larger': ('Larger', 'Compare more places or study a wider area or longer period.'),
-    'smaller': ('Smaller', 'Study one neighborhood, site or season in finer detail.'),
-    'specific': ('Specific', 'Name the measures, place, years and unit to test.'),
-    'method': ('Method', 'Use an analysis design the data supports, named plainly.'),
+    'fit': ('Match the data', 'Rewrite it so the available data can answer it.'),
+    'deeper': ('Why and how', 'Ask why or how it happens, or who is most affected.'),
+    'focused': ('Narrow the focus', 'Keep one outcome, one main factor and one group.'),
+    'larger': ('Broader extent', 'Compare more places, or study a wider area or a longer period.'),
+    'smaller': ('Finer detail', 'Study one neighborhood, site or season closely.'),
+    'specific': ('Make it measurable', 'Name the measures, place, years and unit to test.'),
+    'method': ('Study design', 'Use an analysis design the data supports, named plainly.'),
     'case': ('Case study', 'Choose one well-covered place or event and explain why it is useful.'),
 }
 CHECK_SECONDS = 20

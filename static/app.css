@@ -53,6 +53,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .refine-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .refine-actions .btn { font-size: 11.5px; padding: 5px 8px; }
 .refine-foot { border-top: 1px solid var(--line); padding-top: 10px; line-height: 1.5; margin-bottom: 0; }
+.refine-status { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 7px 11px; border-radius: 8px;
+  background: var(--soft); color: var(--ink-2); font-size: 12.5px; }
+.refine-status .st { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid var(--navy-2);
+  border-right-color: transparent; animation: spin .8s linear infinite; }
+.refine-status .secs { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.refine-version.checking summary::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 7px;
+  vertical-align: -1px; border-radius: 50%; border: 2px solid var(--muted); border-right-color: transparent;
+  animation: spin .8s linear infinite; }
 .refined-tag { display: block; font-size: 10px; opacity: .75; margin-bottom: 4px; }
 .rough-examples .example { text-align: left; font-size: 12px; }
 .welcome-tour { margin-top: 12px; font-size: 12px; }

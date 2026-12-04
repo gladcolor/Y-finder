@@ -773,19 +773,19 @@
 
   // ------------------------------------------------------------------ progress: the Frame and Data tabs get a check mark
   const REFINE_DIRS = {
-    fit: ['Fit the data', 'Find three different ways to ask what the available data can answer.'],
-    deeper: ['Deeper', 'Ask why or how, or who is most affected.'],
-    focused: ['Focused', 'Keep one outcome, one main factor and one group.'],
-    larger: ['Larger', 'Compare more places or study a wider area or longer period.'],
-    smaller: ['Smaller', 'Study one neighborhood, site or season in finer detail.'],
-    specific: ['Specific', 'Name the measures, place, years and unit to test.'],
-    method: ['Method', 'Use an analysis design the data supports, named plainly.'],
+    fit: ['Match the data', 'Rewrite it so the available data can answer it.'],
+    deeper: ['Why and how', 'Ask why or how it happens, or who is most affected.'],
+    focused: ['Narrow the focus', 'Keep one outcome, one main factor and one group.'],
+    larger: ['Broader extent', 'Compare more places, or study a wider area or a longer period.'],
+    smaller: ['Finer detail', 'Study one neighborhood, site or season closely.'],
+    specific: ['Make it measurable', 'Name the measures, place, years and unit to test.'],
+    method: ['Study design', 'Use an analysis design the data supports, named plainly.'],
     case: ['Case study', 'Choose one well-covered place or event and explain why it is useful.'],
   };
   const REFINE_HEADS = {
-    fit: 'Versions the data can answer', deeper: 'Deeper versions of your question', focused: 'More focused versions',
-    larger: 'Versions at a larger scale', smaller: 'Versions at a smaller scale', specific: 'More specific versions',
-    method: 'Versions built on a method', case: 'Case study versions',
+    fit: 'Versions the data can answer', deeper: 'Versions that ask why and how', focused: 'More focused versions',
+    larger: 'Versions over a broader extent', smaller: 'Versions with finer detail', specific: 'Measurable versions',
+    method: 'Versions built on a study design', case: 'Case study versions',
   };
   const ROUGH_EXAMPLES = [
     'Does green space make people healthier?',
@@ -828,11 +828,20 @@
     $('#welcome').hidden = true;
     const el = document.createElement('div'); el.className = 'msg bot refine-card';
     el.innerHTML = `<div class="refine-heading"><b>${esc(REFINE_HEADS[request.direction] || 'Refined versions of your question')}</b><span class="refine-cost small muted"></span></div>
-      <p class="refine-from">From: “${esc(request.question)}”</p><div class="refine-versions" aria-live="polite"><p class="muted">Finding better questions...</p></div>
+      <p class="refine-from">From: “${esc(request.question)}”</p><div class="refine-versions" aria-live="polite"></div>
+      <p class="refine-status" role="status"><span class="st"></span><span class="lbl">Writing better versions of your question</span><span class="secs"></span></p>
       <p class="refine-foot small muted">Checked against the Y-finder catalog. The full search also looks at live sources.</p>`;
     if (request.draft) $('.refine-from', el).after(directionChips(request.question, true, request.direction));
     msgs.appendChild(el); scrollChat();
-    return { el, request, versions: [], checks: {} };
+    const card = { el, request, versions: [], checks: {}, t0: Date.now() };
+    const tick = () => { const s = $('.refine-status .secs', el); if (s) s.textContent = `${Math.round((Date.now() - card.t0) / 1000)} s`; };
+    tick(); card.timer = setInterval(tick, 1000);
+    return card;
+  }
+  function refineStatus(card, text) {
+    const s = $('.refine-status', card.el); if (!s) return;
+    if (text) { $('.lbl', s).textContent = text; return; }
+    clearInterval(card.timer); s.remove();  // finished, failed or stopped: the line goes
   }
   function renderRefineVersion(card, v, i) {
     const node = document.createElement('section'); node.className = 'refine-version checking'; node.dataset.i = i;
@@ -852,6 +861,7 @@
     if (ev.type === 'refine_candidates') {
       card.id = ev.id; card.versions = ev.versions; const box = $('.refine-versions', card.el); box.innerHTML = '';
       ev.versions.forEach((v, i) => box.appendChild(renderRefineVersion(card, v, i)));
+      refineStatus(card, `Checking ${ev.versions.length === 1 ? 'the version' : `the ${ev.versions.length} versions`} against the catalog`);
     } else if (ev.type === 'refine_check') {
       card.checks[ev.i] = ev; const n = $(`.refine-version[data-i="${ev.i}"]`, card.el); if (!n) return;
       n.className = 'refine-version ' + ev.readiness;
@@ -865,9 +875,11 @@
         return rank(a) - rank(b) || +a.dataset.i - +b.dataset.i;
       }).forEach((x) => box.appendChild(x));
     } else if (ev.type === 'done') {
+      refineStatus(card);
       const c = $('.refine-cost', card.el); c.textContent = `${ev.elapsed} s · ${fmtCost(ev.cost_usd)}`;
       c.title = `Estimated cost: $${(ev.cost_usd || 0).toFixed(4)} · ${ev.model}`;
     } else if (ev.type === 'error') {
+      refineStatus(card);
       const p = document.createElement('p'); p.className = 'err'; p.textContent = ev.message; card.el.appendChild(p);
       $$('.checking summary', card.el).forEach((x) => { x.textContent = 'Check interrupted'; });
     }
@@ -894,13 +906,13 @@
       }
       if (!finished && !t.ev.some((e) => e.type === 'error')) throw new Error('Refinement interrupted. Please try again.');
     } catch (err) { const ev = {type: 'error', message: err.message}; convRecord(t, ev); handleRefine(ev, card); }
-    finally { state.busy = false; $('#btnSend').disabled = false; refineControls(); convSave(); }
+    finally { refineStatus(card); state.busy = false; $('#btnSend').disabled = false; refineControls(); convSave(); }
   }
 
   const TOUR_STEPS = [
     ['Start with a rough idea', 'Type a question, even a vague one, or attach a proposal. Y-finder helps you sharpen it, the way an advisor would.'],
     ['Refine before you search', 'Refine first offers two to four better versions. Each is checked against the catalog, so you see which ones the data can answer.'],
-    ['Refine again after the search', 'Under each answer, pick a direction: fit the data, deeper, more focused, larger, smaller, more specific, a method or a case study. The data found, its fit and its gaps shape the next versions.'],
+    ['Refine again after the search', 'Under each answer, pick a direction: match the data, why and how, narrow the focus, a broader extent, finer detail, make it measurable, a study design or a case study. The data found, its fit and its gaps shape the next versions.'],
     ['Keep going, or switch it off', 'Refine further branches off in a new direction; Search data for this runs the full search. The Refine switch by the question box turns suggestions off at any time.'],
   ];
   let tourStep = 0;
@@ -2217,7 +2229,7 @@
     $('#welcome').hidden = true;
     const quiet = { chip() {}, addText() {}, seg() { return document.createElement('div'); } };
     for (const t of c.turns) {
-      if (t.r) { const card = refineCard(t.r); t.ev.forEach((ev) => handleRefine(ev, card)); continue; }
+      if (t.r) { const card = refineCard(t.r); t.ev.forEach((ev) => handleRefine(ev, card)); refineStatus(card); continue; }
       if (t.q == null) { t.ev.forEach((ev) => handle(ev, quiet)); continue; }
       $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
       userMsg(t.q, t.tag); const m = botMsg(); m.turn = c.turns.indexOf(t);
@@ -2387,6 +2399,7 @@
           const request = {question: st.question, direction: st.direction, draft: st.draft};
           const card = refineCard(request); const t = {r: request, ev: []}; state.conv.turns.push(t);
           for (const ev of st.events) { if (state.demo.stop) break; await pace(ev); convRecord(t, ev); handleRefine(ev, card); }
+          refineStatus(card);
           if (Number.isInteger(st.chosen)) { const n = $(`.refine-version[data-i="${st.chosen}"]`, card.el); n?.classList.add('chosen'); n?.scrollIntoView({block:'nearest'}); }
           await wait(2000 / sp());
         } else if (st.type === 'turn') {
