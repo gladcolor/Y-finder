@@ -20,6 +20,21 @@ HARVEST_WEIGHT = 0.5
 MAX_HARVESTED = 3
 WEAK = 0.3
 FILE_TITLE = re.compile(r"[\w.-]*_[\w.-]*")  # no spaces and at least one underscore
+# Half of the university map-library cards are maps drawn before 1950 (fire-insurance atlases, old topographic
+# sheets): first-rate for history, noise for today's data. They count half unless the study is about the past.
+HISTORY = re.compile(r"histor|archiv|sanborn|fire insurance|centur|colonial|\b1[5-8]\d\ds?\b|\b19[0-4]\ds?\b|\b(old|early|past)\b")
+
+
+def about_the_past(phrase: str, scope: dict | None) -> bool:
+    m = re.match(r"\s*(\d{4})", str((scope or {}).get("time_start") or ""))
+    return bool(HISTORY.search(phrase)) or bool(m and int(m.group(1)) < 1950)
+
+
+def old_map(it: dict) -> bool:
+    t = it.get("t1") or it.get("t0")
+    return isinstance(t, (int, float)) and t < 1950
+
+
 NOWHERE = {"", "global", "world", "worldwide", "international", "multiple", "various", "unknown"}
 
 
@@ -181,6 +196,7 @@ class Catalog:
         # Re-score a bounded set of FTS candidates using the same query terms. Existing
         # catalog IDF keeps scores comparable and preserves established curated ranking.
         unseen_idf = math.log(1 + (self.N + 0.5) / 0.5)
+        past = about_the_past(phrase, scope)
         for it in Index().search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100),
                                  bbox=(scope or {}).get("bbox")):
             d = Counter()
@@ -193,6 +209,8 @@ class Catalog:
             if FILE_TITLE.fullmatch(it.get("title") or ""):  # "M_proposal_gdb": often a working file, sometimes a real
                 score *= 0.75                              # town layer ("waterbury_parcels"), so only a light penalty
             score *= place_weight(it, scope)
+            if not past and old_map(it):
+                score *= 0.5
             title = (it.get("title") or "").lower()
             if len(phrase) > 4 and phrase in title:
                 score *= 1.5 if title.startswith(phrase) else 1.2

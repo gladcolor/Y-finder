@@ -453,3 +453,38 @@ def test_working_file_names_score_below_described_layers(tmp_path, monkeypatch):
         dict(sample(), id='hub:named', provider='B', title='Parcel zoning', url='https://example.com/b')])
     score = {c['id']: c['score'] for c in Catalog([]).search('parcel zoning')}
     assert score['hub:named'] > score['hub:file']
+
+
+def test_a_refresh_that_stops_early_keeps_the_cards_it_did_not_reach(tmp_path, monkeypatch):
+    """Hub takes hours: a monthly refresh that hits its time limit must not shrink the catalog."""
+    from yfinder import harvest_sources as hs
+    old = [dict(sample(), id=f'aws:{i}', title=f'Old {i}') for i in range(5)]
+    (tmp_path / 'aws.jsonl').write_text('\n'.join(map(json.dumps, old)) + '\n', encoding='utf-8')
+    monkeypatch.setattr(hs.h, 'normalize', lambda source, record, **kw: record)
+
+    def stops_early(job):
+        job.emit(dict(sample(), id='aws:0', title='Old 0, updated'))
+        job.emit(dict(sample(), id='aws:new', title='New'))
+        raise TimeoutError('Source stopped at configured time limit')
+    monkeypatch.setattr(hs, 'harvest_aws', stops_early, raising=False)
+    hs.Harvester('aws', tmp_path).run()
+    cards = {c['id']: c for c in map(json.loads, (tmp_path / 'aws.jsonl').read_text(encoding='utf-8').splitlines())}
+    assert set(cards) == {f'aws:{i}' for i in range(5)} | {'aws:new'}
+    assert cards['aws:0']['title'] == 'Old 0, updated' and not (tmp_path / 'aws.jsonl.part').exists()
+
+    def finishes(job):
+        job.emit(dict(sample(), id='aws:only', title='Only'))
+    monkeypatch.setattr(hs, 'harvest_aws', finishes, raising=False)
+    hs.Harvester('aws', tmp_path).run()  # a finished refresh replaces the file: retired datasets drop out
+    assert [json.loads(l)['id'] for l in (tmp_path / 'aws.jsonl').read_text(encoding='utf-8').splitlines()] == ['aws:only']
+
+
+def test_old_maps_count_half_unless_the_study_is_about_the_past(tmp_path, monkeypatch):
+    _index(tmp_path, monkeypatch, [
+        dict(sample(), id='ogm:chart', provider='A', title='Rainfall chart of the United States', t0=1880, t1=1880,
+             url='https://example.com/chart'),
+        dict(sample(), id='ogm:stations', provider='B', title='Rainfall stations of the United States', t0=2015, t1=2015,
+             url='https://example.com/stations')])
+    assert Catalog([]).search('rainfall united states')[0]['id'] == 'ogm:stations'
+    assert Catalog([]).search('historical rainfall united states')[0]['id'] == 'ogm:chart'
+    assert Catalog([]).search('rainfall united states', scope={'time_start': '1870', 'time_end': '1900'})[0]['id'] == 'ogm:chart'

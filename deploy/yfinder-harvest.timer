@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Y-finder's public catalogs once a month
+
+[Timer]
+OnCalendar=*-*-01 03:00:00
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

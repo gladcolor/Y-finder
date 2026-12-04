@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import io
 from email.utils import parsedate_to_datetime
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -41,7 +42,12 @@ class Harvester:
                     except (ValueError, KeyError):
                         break
                 f.truncate(end)
-        self.out = self.path.open('a' if resume else 'w', encoding='utf-8')
+        # A resume appends to the source's file. A refresh writes beside it (<source>.jsonl.part) and settles at the
+        # end (_settle): a finished run replaces the old file, one that stopped early keeps the old cards it did not
+        # reach, so a time limit never shrinks the catalog.
+        self.resume = resume
+        self.write_path = self.path if resume else self.directory / (source + '.jsonl.part')
+        self.out = self.write_path.open('a' if resume else 'w', encoding='utf-8')
         self.started = time.monotonic()
         self.elapsed_before = float(self.state.get('seconds', 0)) if resume else 0
         self.deadline = self.started + seconds
@@ -131,6 +137,39 @@ class Harvester:
                     raise
                 time.sleep(2 ** attempt)
 
+    def _settle(self):
+        if self.resume or not self.write_path.exists():
+            return
+        if self.state.get('complete'):
+            os.replace(self.write_path, self.path)
+            return
+        fresh, kept = set(), 0
+        merged = self.directory / (self.source + '.jsonl.merge')
+        with merged.open('w', encoding='utf-8') as out:
+            with self.write_path.open(encoding='utf-8') as f:
+                for line in f:
+                    try:
+                        fresh.add(json.loads(line)['id'])
+                    except (ValueError, KeyError):
+                        continue  # a torn last line
+                    out.write(line if line.endswith('\n') else line + '\n')
+            if self.path.exists():
+                with self.path.open(encoding='utf-8') as f:
+                    for line in f:
+                        try:
+                            cid = json.loads(line)['id']
+                        except (ValueError, KeyError):
+                            continue
+                        if cid not in fresh:
+                            out.write(line if line.endswith('\n') else line + '\n')
+                            self.seen.add(cid)
+                            kept += 1
+        os.replace(merged, self.path)
+        self.write_path.unlink(missing_ok=True)
+        if kept:
+            self.notes.append(f'Stopped early: kept {kept:,} cards from the previous harvest')
+        self.save()
+
     def save(self, **kw):
         with self._emit_lock:
             self._save(**kw)
@@ -204,6 +243,7 @@ class Harvester:
         finally:
             self.save()
             self.out.close()
+            self._settle()
             if self.source == 'cmr':
                 try:
                     self.counts['older_versions'] += h.latest_cmr(self.path)
