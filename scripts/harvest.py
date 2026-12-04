@@ -19,18 +19,22 @@ from yfinder.harvest_sources import Harvester
 from yfinder.catalog_index import build_index
 
 
-ALL = ('stac', 'agol', 'cmr', 'hdx', 'ogm', 'aws', 'gibs', 'hub')  # Hub last: it takes hours
+ALL = ('discovery', 'stac', 'agol', 'cmr', 'hdx', 'ogm', 'aws', 'gibs', 'socrata', 'ckan', 'csw', 'records', 'found', 'hub')  # Hub last
 
 
 def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
     """(sources, since_days, seconds per source) for one night. The 1st of the month refreshes everything in full,
     which is also when datasets deleted at the source drop out. Other nights fetch the last three days of changes
-    from the sources that can list them, refresh AWS in full, and on Sundays STAC and the university libraries."""
+    from the sources that can list them, refresh AWS, index learned cards, discover portals on Saturdays,
+    and refresh STAC, university libraries and approved portals on Sundays."""
     if day.day == 1:
         return [(ALL, None, 36000)]
-    plan = [(('agol', 'cmr', 'hdx', 'hub'), 3, 7200), (('aws',), None, 1800)]
+    plan = [(('agol', 'cmr', 'hdx', 'hub'), 3, 7200), (('aws',), None, 1800), (('found',), None, 60)]
+    if day.weekday() == 5:
+        plan.append((('discovery',), None, 2700))
     if day.weekday() == 6:
         plan.append((('stac', 'ogm', 'gibs'), None, 7200))
+        plan.append((('socrata', 'ckan', 'csw', 'records'), None, 3600))
     return plan
 
 
@@ -54,6 +58,10 @@ def run(directory, sources, resume=False, limit=None, seconds=3600, since_days=N
     failed = []
     since = time.time() - since_days * 86400 if since_days else None
     for source in sources:
+        if source == 'found':
+            from yfinder.found import harvest_found
+            harvest_found(directory)
+            continue
         job = Harvester(source, directory, resume, limit, seconds, since=since)
         job.state['capture_fixture'] = capture
         job.run()
@@ -81,6 +89,9 @@ def main():
             p.error('Unknown source: ' + source)
     embed_only = a.embed and not (sources or a.daily or a.build_index)
     held = lock(directory, '.vectors.lock' if embed_only else '.lock')  # noqa: F841 (released when the process ends)
+    if not embed_only and not (directory / 'news.sqlite').exists():
+        from yfinder.catalog_news import record_run
+        record_run(directory, baseline=True)  # pre-existing catalog cards are not today's additions
     failed = []
     if a.daily:
         for group, since_days, seconds in daily_plan(dt.date.today()):
@@ -91,6 +102,10 @@ def main():
         failed = run(directory, sources, a.resume, a.limit, a.source_seconds, a.since_days, a.capture_fixtures)
     if a.build_index:
         print(build_index(sorted(directory.glob('*.jsonl'))), flush=True)
+    if not embed_only:
+        from yfinder.catalog_news import record_run
+        news = record_run(directory)
+        print(f"This week: {news['week']['new_cards']:,} new cards; {news['week']['new_portals']} new portals", flush=True)
     if a.embed or a.daily:
         from yfinder import vectors
         held_vectors = held if embed_only else lock(directory, '.vectors.lock')  # noqa: F841

@@ -1,0 +1,11 @@
+{
+  "results": [
+    {
+      "domain": "data.example.org",
+      "count": 100
+    },
+    {
+      "domain": "127.0.0.1"
+    }
+  ]
+}

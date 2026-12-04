@@ -25,7 +25,17 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
+    if MUTANT == "found_keeps_question":
+        from yfinder import found
+        _candidate = found.candidate
+
+        def candidate(meta):
+            result = _candidate(meta)
+            if result is not None:
+                result['question'] = meta.get('question')
+            return result
+        found.candidate = candidate
+    elif MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
     elif MUTANT == "deepseek_no_credit_no_fallback":  # every search keeps failing when DeepSeek is out of credit

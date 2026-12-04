@@ -1679,7 +1679,18 @@
 
   // ------------------------------------------------------------------ catalog tab
   let catT = null;
+  async function catNews() {
+    try {
+      const j = await getJSON('api/catalog/news');
+      const w = j.week || {}; const el = $('#catNews');
+      const changed = (w.new_cards || 0) + (w.removed_cards || 0) + (w.new_portals || 0)
+        + (w.portals?.approved?.length || 0) + (w.portals?.rejected?.length || 0);
+      el.hidden = !changed;
+      el.textContent = changed ? `This week: ${(w.new_cards || 0).toLocaleString()} new cards; ${(w.new_portals || 0).toLocaleString()} new portals` : '';
+    } catch (_) { $('#catNews').hidden = true; }
+  }
   async function catSearch() {
+    catNews();
     const q = $('#catQ').value.trim(); const srcF = state.catSource || 'any';
     if (!q && srcF === 'any') { $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${state.config.catalog.counts?.total || ''} cards from curated and public data catalogs. Built ${state.config.catalog.built}.` : ''; return; }
     try {

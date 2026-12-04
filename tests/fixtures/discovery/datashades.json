@@ -1,0 +1,10 @@
+{
+  "portals": [
+    {
+      "Href": "https://data.example.org",
+      "SiteInfo": {
+        "site_title": "Agency"
+      }
+    }
+  ]
+}

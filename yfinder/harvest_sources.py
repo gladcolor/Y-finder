@@ -35,6 +35,11 @@ class Harvester:
         # merges them into the source's file; the other sources ignore it and are refreshed in full.
         self.since = since if source in SINCE_SOURCES else None
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.service_health = {}
+        if source in ('socrata', 'ckan', 'csw', 'records'):
+            health_path = self.directory / 'service-health.json'
+            if health_path.exists():
+                self.service_health = json.loads(health_path.read_text(encoding='utf-8'))
         self.path = self.directory / (source + '.jsonl')
         self.state_path = self.directory / (source + '.state.json')
         self.state = json.loads(self.state_path.read_text(encoding='utf-8')) if resume and self.state_path.exists() else {}
@@ -83,7 +88,8 @@ class Harvester:
             self._local.session = requests.Session()
             self._local.session.headers.update({'User-Agent': USER_AGENT})
             self._sessions.append(self._local.session)
-        for attempt in range(3):
+        attempts = getattr(self, 'request_attempts', 3)
+        for attempt in range(attempts):
             self.check()
             try:
                 current = url
@@ -106,7 +112,7 @@ class Harvester:
                         if pause > self.deadline - time.monotonic():
                             raise ValueError('Host rate limit exceeds remaining source budget')
                         time.sleep(min(pause, 1))
-                    r = self._local.session.get(current, params=params, headers=headers, timeout=(8, 25), stream=True, allow_redirects=False)
+                    r = self._local.session.get(current, params=params, headers=headers, timeout=getattr(self, 'request_timeout', (8, 25)), stream=True, allow_redirects=False)
                     if r.is_redirect:
                         location = urljoin(current, r.headers['Location'])
                         r.close()
@@ -144,14 +150,14 @@ class Harvester:
                     return (bytes(data) if binary else json.loads(data)), dict(r.headers)
                 raise ValueError('Too many redirects')
             except (requests.RequestException, ValueError) as e:
-                if attempt == 2 or isinstance(e, ValueError):
+                if attempt == attempts - 1 or isinstance(e, ValueError):
                     raise
                 time.sleep(2 ** attempt)
 
     def _settle(self):
         if self.resume or not self.write_path.exists():
             return
-        if self.state.get('complete') and not self.since:
+        if self.state.get('complete') and not self.since and not getattr(self, 'preserve_portal_cards', False):
             os.replace(self.write_path, self.path)
             return
         fresh, kept = set(), 0
@@ -222,6 +228,9 @@ class Harvester:
         if not c:
             self.counts['ineligible_or_missing_safe_url_extent'] += 1
             return
+        if self.source in ('socrata', 'ckan', 'csw', 'records'):
+            from .portal_sources import usable_services
+            c['services'] = usable_services(c['services'], self.service_health)
         if c['id'] in self.seen:
             self.counts['duplicate_id'] += 1
             return
@@ -255,6 +264,9 @@ class Harvester:
             self.save()
             self.out.close()
             self._settle()
+            if self.source in ('socrata', 'ckan', 'csw', 'records'):
+                from .portal_sources import commit_progress
+                commit_progress(self)
             if self.source == 'cmr':
                 try:
                     self.counts['older_versions'] += h.latest_cmr(self.path)
@@ -522,3 +534,16 @@ def harvest_srccoop(job):
         except (requests.RequestException, ValueError):
             continue
     job.notes.append('Source Cooperative skipped: no usable public listing API found')
+
+
+def harvest_discovery(job):
+    from .portal_discovery import discover
+    discover(job)
+
+
+def harvest_socrata(job):
+    from .portal_sources import harvest_portals
+    harvest_portals(job)
+
+
+harvest_ckan = harvest_csw = harvest_records = harvest_socrata
