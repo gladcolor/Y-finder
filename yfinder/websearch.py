@@ -1,10 +1,9 @@
 """Web search for the agent and the handbook writer.
 
-Default (when a DeepSeek key is set): DeepSeek's Search and Fetch API, offered to the model as two function tools,
-web_search and read_web_page. Search costs $0.75 per 1,000 successful requests and Fetch the same (no token charge;
+Default: OpenAI's built-in web_search tool. With YFINDER_WEB_SEARCH=deepseek and a DeepSeek key: DeepSeek's Search and
+Fetch API, offered to the model as two function tools, web_search and read_web_page. Search costs $0.75 per 1,000 successful requests and Fetch the same (no token charge;
 empty results and failures are free), against $10 per 1,000 calls plus content tokens for OpenAI's built-in tool.
-The GPT models still do the reasoning. Without a DeepSeek key, or with YFINDER_WEB_SEARCH=openai, OpenAI's built-in
-web_search tool is used as before. When DeepSeek answers "out of credit" (402), OpenAI's tool takes over for
+The GPT models still do the reasoning. Without a DeepSeek key, OpenAI's built-in tool is used. When DeepSeek answers "out of credit" (402), OpenAI's tool takes over for
 YFINDER_DEEPSEEK_RETRY seconds (6 hours by default), from the next model call of the same turn, and then DeepSeek is
 tried again (in case the account was topped up).
 
@@ -44,8 +43,7 @@ def deepseek_key() -> str | None:
 
 
 def provider() -> str:
-    choice = os.environ.get("YFINDER_WEB_SEARCH", "").lower()
-    if choice == "openai" or not deepseek_key() or time.time() < _paused_until:
+    if os.environ.get("YFINDER_WEB_SEARCH", "").lower() != "deepseek" or not deepseek_key() or time.time() < _paused_until:
         return "openai"
     return "deepseek"
 
