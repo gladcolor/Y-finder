@@ -19,13 +19,34 @@ from xml.sax.saxutils import escape
 
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory, stream_with_context
 
-from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, session, watch, websearch
+from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, refine, session, watch, websearch
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
+from .config import REFINE_RATE_PER_HOUR, REFINE_DAILY_CAP
 
 _rate: dict[str, deque] = defaultdict(deque)
 _day = {"date": time.strftime("%Y-%m-%d"), "n": 0}
 _rate_lock = threading.Lock()
+_refine_rate: dict[str, deque] = defaultdict(deque)
+_refine_day = {'date': time.strftime('%Y-%m-%d'), 'n': 0}
+
+
+def _allow_refine():
+    now = time.time()
+    with _rate_lock:
+        today = time.strftime('%Y-%m-%d')
+        if _refine_day['date'] != today:
+            _refine_day.update(date=today, n=0)
+        if _refine_day['n'] >= REFINE_DAILY_CAP:
+            return 'Refinement reached today\'s usage limit. Try again tomorrow.'
+        q = _refine_rate[_client_ip()]
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if len(q) >= REFINE_RATE_PER_HOUR:
+            return 'Many refinements this hour. Please wait a few minutes.'
+        q.append(now)
+        _refine_day['n'] += 1
+    return None
 
 
 _dl_rate: dict[str, deque] = defaultdict(deque)
@@ -231,13 +252,48 @@ def create_app() -> Flask:
         def gen():
             try:
                 yield f"data: {json.dumps({'type': 'session', 'sid': s.sid})}\n\n"
-                for ev in agent.run_turn(s, text, model=model, web=bool(body.get("web", True))):
+                hint = body.get('refine')
+                kwargs = {'refine': hint} if hint is not None else {}
+                for ev in agent.run_turn(s, text, model=model, web=bool(body.get("web", True)), **kwargs):
                     yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
             finally:
                 s.lock.release()
 
         return Response(stream_with_context(gen()), mimetype="text/event-stream",
                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    @app.post('/api/refine')
+    def refine_question():
+        _check_code()
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify(error='Expected a JSON object.'), 400
+        try:
+            q = refine.validate(body.get('question'), body.get('direction', 'fit'))
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        if body.get('sid') is not None and not isinstance(body['sid'], str):
+            return jsonify(error='Invalid session.'), 400
+        s = session.get(body.get('sid'))
+        if not s.refine_lock.acquire(blocking=False):
+            return jsonify(error='Still refining your previous question.'), 409
+        limit = _allow_refine()
+        if limit:
+            s.refine_lock.release()
+            return jsonify(error=limit), 429
+
+        def gen():
+            try:
+                yield 'data: ' + json.dumps(dict(type='session', sid=s.sid)) + '\n\n'
+                for ev in refine.run(s, q, body.get('direction', 'fit'), body.get('draft') is True):
+                    yield 'data: ' + json.dumps(ev, ensure_ascii=False, default=str) + '\n\n'
+            except Exception as e:
+                app.logger.exception('Refinement failed')
+                yield 'data: ' + json.dumps(dict(type='error', message='Could not refine this question. Please try again.')) + '\n\n'
+            finally:
+                s.refine_lock.release()
+        return Response(stream_with_context(gen()), mimetype='text/event-stream',
+                        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
     @app.post("/api/upload")
     def upload():
@@ -550,6 +606,10 @@ def create_app() -> Flask:
         s.next_steps = fs.get("next_steps", [])
         s.prev_response_id, s.model, s.turns = fs.get("prev_response_id"), fs.get("model"), 1
         s.citations = set()
+        # Recordings are trusted server files, unlike browser restore bodies.
+        for rid, result in list(fs.get('refines', {}).items())[-10:]:
+            result['checks'] = {int(i): c for i, c in result['checks'].items()}
+            s.refines[rid] = result
         s.layers = [layer_map.get(l["id"], l) for l in fs.get("layers", [])]
         for p_ in s.picks:  # make the demo's sources count as already seen
             s.seen[p_["ref"]] = p_.get("meta") or {}

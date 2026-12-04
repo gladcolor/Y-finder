@@ -25,7 +25,14 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
+    if MUTANT == 'refine_missing_is_found':
+        from yfinder import refine
+        refine.readiness = lambda needs: 'ready'
+    elif MUTANT == 'refine_browser_hint_trusted':
+        from yfinder import refine
+        _refine_note = refine.chat_note
+        refine.chat_note = lambda s, hint: str(hint) if isinstance(hint, dict) and hint.get('version') else _refine_note(s, hint)
+    elif MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
     elif MUTANT == "deepseek_no_credit_no_fallback":  # every search keeps failing when DeepSeek is out of credit

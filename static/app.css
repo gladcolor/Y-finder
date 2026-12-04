@@ -25,6 +25,69 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 .small { font-size: 12px; }
+.refine-toggle { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 20px; background: var(--soft); padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.refine-toggle i { display: inline-block; width: 23px; height: 13px; border-radius: 9px; background: var(--muted); position: relative; }
+.refine-toggle i::after { content: ''; position: absolute; width: 9px; height: 9px; top: 2px; left: 2px; border-radius: 50%; background: white; }
+.refine-toggle[aria-pressed=true] i { background: var(--navy); }
+.refine-toggle[aria-pressed=true] i::after { left: 12px; }
+.refine-directions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 10px 0 5px; font-size: 11.5px; color: var(--muted); }
+.refine-chip { border: 1px solid var(--card-line); border-radius: 16px; padding: 4px 8px; background: transparent; font-size: 11.5px; color: var(--ink-2); }
+.refine-chip:hover, .refine-chip[aria-pressed=true] { background: var(--soft-2); border-color: var(--navy-2); }
+.refine-row.used { opacity: .4; pointer-events: none; }
+.refine-off .refine-row { display: none; }
+.refine-card { border: 1px solid var(--card-line); border-radius: var(--r); padding: 14px; background: var(--bg); box-shadow: var(--lift-1); overflow-wrap: anywhere; }
+.refine-heading { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+.refine-from { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.refine-version { border-left: 3px solid var(--unknown); padding: 9px 0 9px 11px; margin: 14px 0; font-size: 12px; line-height: 1.5; }
+.refine-version.ready { border-color: var(--good); }
+.refine-version.partial { border-color: var(--partial); }
+.refine-version.gaps { border-color: var(--poor); }
+.refine-version p { margin: 5px 0; }
+.refine-question { font-size: 13px; font-weight: 600; }
+.refine-data { margin: 8px 0; }
+.refine-data summary { cursor: pointer; }
+.refine-version.ready summary { color: var(--good); }
+.refine-version.partial summary { color: var(--partial); }
+.refine-version.gaps summary { color: var(--poor); }
+.refine-data .badge { margin: 2px; }
+.refine-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.refine-actions .btn { font-size: 11.5px; padding: 5px 8px; }
+.refine-foot { border-top: 1px solid var(--line); padding-top: 10px; line-height: 1.5; margin-bottom: 0; }
+.refined-tag { display: block; font-size: 10px; opacity: .75; margin-bottom: 4px; }
+.rough-examples .example { text-align: left; font-size: 12px; }
+.welcome-tour { margin-top: 12px; font-size: 12px; }
+.tour { width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; overflow-y: auto; }
+.tour .dlg-head { gap: 12px; justify-content: space-between; }
+.tour .dlg-head b { font-size: 16px; }
+.tour-picture { border: 1px solid var(--card-line); background: var(--soft); padding: 14px; border-radius: var(--r); min-height: 132px; font-size: 13px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.tour-ask { border: 1px solid var(--line); background: #fff; border-radius: var(--r); padding: 10px 10px 8px 12px; box-shadow: var(--lift-1); }
+.tour-q { font-size: 14px; color: var(--ink); padding-bottom: 8px; }
+.tour-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.tour-bar .grow { flex: 1; }
+.tour-bar .send { width: 26px; height: 26px; }
+.tour-clip { color: var(--ink-2); display: grid; place-items: center; }
+.tour-link { color: var(--navy-2); text-decoration: underline; }
+.tour-picture .refine-version { margin: 0; background: #fff; border-radius: 0 8px 8px 0; padding: 8px 10px; }
+.tour-picture .refine-question { font-weight: 600; }
+.tour-status { margin: 4px 0 0; font-size: 12px; }
+.tour-picture .refine-version.ready .tour-status { color: var(--good); }
+.tour-picture .refine-version.partial .tour-status { color: var(--partial); }
+.tour-picture .refine-actions { margin-top: 8px; }
+.tour-answer { margin: 0; font-size: 13px; line-height: 1.45; }
+.tour-picture .strip { display: flex; gap: 6px; flex-wrap: wrap; }
+.tour-picture .refine-directions { margin: 0; }
+.tour-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 18px 18px; }
+.tour-controls button { font-size: 12px; }
+.refine-version.chosen { background: var(--good-bg); outline: 1px solid var(--good); border-radius: 4px; }
+@media (max-width: 720px) {
+  .ask-bar .refine-toggle { padding: 3px 5px; font-size: 11px; gap: 4px; }
+  #refineFirst { font-size: 11px; white-space: nowrap; padding: 3px; }
+  .refine-card { padding: 11px; }
+  .tour-picture { padding: 11px; min-height: 0; }
+  .tour-controls { gap: 6px; }
+  .tour .dlg-body { padding: 14px; }
+}
 
 /* Desktop: the map starts right of the chat panel, so nothing hides behind it and zooms center in the visible part. */
 #map { position: fixed; top: 0; right: 0; bottom: 0; left: calc(var(--panel-w) + 24px); }

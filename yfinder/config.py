@@ -25,6 +25,8 @@ MAX_STEPS = int(os.environ.get("YFINDER_MAX_STEPS", "14"))          # model call
 MAX_OUTPUT_TOKENS = int(os.environ.get("YFINDER_MAX_OUTPUT_TOKENS", "6000"))
 RATE_PER_HOUR = int(os.environ.get("YFINDER_RATE_PER_HOUR", "40"))  # chat turns per IP per hour
 DAILY_CAP = int(os.environ.get("YFINDER_DAILY_CAP", "600"))         # chat turns per day, all users
+REFINE_RATE_PER_HOUR = int(os.environ.get('YFINDER_REFINE_RATE_PER_HOUR', '80'))
+REFINE_DAILY_CAP = int(os.environ.get('YFINDER_REFINE_DAILY_CAP', '1200'))
 ACCESS_CODE = os.environ.get("YFINDER_ACCESS_CODE", "")             # optional shared code; empty = open
 LOG_TURNS = os.environ.get("YFINDER_LOG_TURNS", "0") == "1"         # write turn logs to runtime/logs
 PUBLIC_BASE = os.environ.get("YFINDER_PUBLIC_BASE", "")             # e.g. https://app.researcharchitect.ai/y-finder/

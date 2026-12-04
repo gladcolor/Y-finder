@@ -43,6 +43,8 @@ class Session:
     browser_tries: int = 0                          # pages handed to Y-finder's browser (previews.MAX_BROWSER)
     explore: object = None                          # the data exploration run (explore.Run), started once previews are ready
     explore_runs: int = 0                           # exploration runs started (explore.MAX_RUNS per session)
+    refines: dict = field(default_factory=dict)       # last ten server-owned refinement results
+    refine_lock: threading.Lock = field(default_factory=threading.Lock)
     plock: threading.Lock = field(default_factory=threading.Lock)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -83,9 +85,9 @@ def _expire(now: float) -> list[Session]:
     gone = []
     if len(_sessions) > MAX_SESSIONS:
         for k in sorted(_sessions, key=lambda k: _sessions[k].last)[: len(_sessions) // 4]:
-            if not _sessions[k].lock.locked():
+            if not _sessions[k].lock.locked() and not _sessions[k].refine_lock.locked():
                 gone.append(_sessions.pop(k))
-    for k in [k for k, s in _sessions.items() if now - s.last > SESSION_TTL and not s.lock.locked()]:
+    for k in [k for k, s in _sessions.items() if now - s.last > SESSION_TTL and not s.lock.locked() and not s.refine_lock.locked()]:
         gone.append(_sessions.pop(k))
     return gone
 

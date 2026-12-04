@@ -73,6 +73,8 @@ A request to see one part of the study area (a neighborhood, a site, an edge of 
 geocode the part and pass its box as view_bbox to search_stac_items. Never call set_scope just to show a map or an image.
 Downloaded files stay on the server only for this conversation's session; say so when you use it. GeoLibre gallery maps are snapshots
 made for display: say so, and point to the original data source for analysis.
+A refined question (marked "[Refined question: ...]") is the new main question: rebuild its graph and scope, and keep
+earlier picks only when they still serve it.
 When a follow-up introduces a new mapped dataset, update recommend_data to include its provenance and fit,
 keeping earlier picks that still serve the study. A map preview alone does not put a source in the Data tab.
 
@@ -1098,7 +1100,7 @@ def _model_cfg(model: str) -> dict:
     return next((m for m in MODELS if m["id"] == model), {"id": model, "effort": "low"})
 
 
-def run_turn(s: Session, text: str, model: str | None = None, web: bool = True):
+def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, refine: dict | None = None):
     """Yield UI events for one user message."""
     t_start = time.time()
     model = model or s.model or DEFAULT_MODEL
@@ -1110,6 +1112,10 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True):
     if not hasattr(s, "citations"):
         s.citations = set()
     content = text.strip()
+    from .refine import chat_note
+    refined = chat_note(s, refine)
+    if refined:
+        content += '\n\n' + refined
     if s.proposal and not s.proposal.get("used"):
         content += (f"\n\n[The user attached '{s.proposal['name']}'. Excerpt:]\n" + s.proposal["text"][:14000])
         s.proposal["used"] = True

@@ -43,3 +43,21 @@ def test_recorder_inlines_public_layer_for_case_with_underscore(tmp_path, monkey
     saved = json.loads((tmp_path / 'catalog_test.json').read_text(encoding='utf-8'))
     assert len(saved['layers']) == 1
     assert next(iter(saved['layers'].values()))['features'][0]['geometry']['coordinates'] == [36, 0]
+
+
+def test_refine_recording_checks_its_choice_and_source_retention():
+    from pathlib import Path
+    path = Path(__file__).resolve().parent.parent / 'static/demos/refine_student.json'
+    d = json.loads(path.read_text(encoding='utf-8'))
+    first, turn, second = d['steps']
+    assert first['type'] == second['type'] == 'refine'
+    i = first['chosen']
+    candidates = next(e for e in first['events'] if e['type'] == 'refine_candidates')
+    checked = next(e for e in first['events'] if e['type'] == 'refine_check' and e['i'] == i)
+    assert checked['readiness'] in ('ready', 'partial')
+    assert turn['message'] == candidates['versions'][i]['question']
+    assert turn['refine'] == dict(id=candidates['id'], i=i)
+    refs = {n['best']['ref'] for n in checked['needs'] if n['found']}
+    picks = next(e['picks'] for e in reversed(turn['events']) if e['type'] == 'recommendations')
+    assert refs & {p['ref'] for p in picks}
+    assert d['refine_validation']['retained']

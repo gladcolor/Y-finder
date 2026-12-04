@@ -208,6 +208,103 @@ def style_checks(page):
     check(colours() == own, f"Reset brings back the layer's own style ({sorted(own)})")
 
 
+def refine_checks(browser, base, errors):
+    """Real UI actions against faked streams, plus a genuinely first-visit tour."""
+    from tests.test_refine import version
+    shots = ROOT / 'runtime' / 'refine_check'
+    shots.mkdir(parents=True, exist_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script("sessionStorage.setItem('yf_demo_speed', '100')")
+    page = ctx.new_page(); page.on('pageerror', lambda e: errors.append('refine: ' + str(e)))
+    page.goto(base); page.wait_for_selector('#tour[open]')
+    check(page.locator('#tour').is_visible(), 'tour appears on a first visit')
+    page.click('#tourSkip'); page.reload(); page.wait_for_selector('#refineToggle')
+    check(not page.locator('#tour').is_visible(), 'Skip closes tour and reload keeps it closed')
+    graph = dict(question='How does canopy relate to heat in Connecticut?', outcome='heat', edges=[{'source':'trees','target':'heat'}],
+                 nodes=[dict(id='trees', label='Tree canopy', role='source', core=True), dict(id='heat', label='Heat', role='sink', core=True)])
+    chat_requests = []; refine_requests = []
+    def stream(route, events):
+        route.fulfill(status=200, content_type='text/event-stream', body=''.join('data: ' + json.dumps(e) + '\n\n' for e in events))
+    def fake_refine(route):
+        req = route.request.post_data_json; refine_requests.append(req)
+        v = version(); v['direction'] = req['direction'] if req['direction'] != 'fit' else 'focused'
+        variants = [dict(v, question=v['question']), dict(v, question='How does canopy vary with summer temperature across Connecticut towns in 2020?'),
+                    dict(v, question='Do Connecticut tracts with more trees have lower summer temperatures in 2020?')]
+        rid = 'smoke-refine-' + str(len(refine_requests))
+        f = dict(overall='good', extent=dict(label='good', reason='Covers area'), time=dict(label='good', reason='Covers 2020'),
+                 resolution=dict(label='good', reason='Tracts'), access=dict(label='open', reason='Open'))
+        best = dict(ref='cur:test', title='Tree canopy and temperature', source='Curated', fit=f, access=f['access'])
+        stream(route, [dict(type='session', sid='refine-smoke-session'), dict(type='refine_candidates', id=rid, versions=variants),
+                       *[dict(type='refine_check', id=rid, i=i, readiness=['ready','partial','gaps'][i],
+                              needs=[dict(measure='Tree canopy', found=i < 2, best=best if i < 2 else None),
+                                     dict(measure='Temperature', found=i == 0, best=best if i == 0 else None)]) for i in (2,0,1)],
+                       dict(type='done', id=rid, elapsed=7, cost_usd=.005, usage={}, model='gpt-6.1-terra')])
+    def fake_chat(route):
+        req = route.request.post_data_json; chat_requests.append(req)
+        if req['message'] == 'No graph please':
+            stream(route, [dict(type='text', delta='The earlier comparison still applies.'), dict(type='done', elapsed=1, usage={})]); return
+        if req['message'] == 'Failed turn please':
+            stream(route, [dict(type='graph', graph=graph), dict(type='error', message='A faked failure.'), dict(type='done', elapsed=1, usage={})]); return
+        stream(route, [dict(type='graph', graph=graph), dict(type='text', delta='Compare canopy and heat at the tract level.'),
+                       dict(type='choices', options=['Use towns', 'Keep tracts']), dict(type='done', elapsed=1, usage={})])
+    page.route('**/api/refine', fake_refine); page.route('**/api/chat', fake_chat)
+    for label, width, height, wide in [('desktop',1440,1000,False), ('wide',1800,1100,True), ('phone',390,844,False)]:
+        # Switch desktop mode before narrowing: the phone's arrows control sheet height.
+        if label == 'phone' and page.locator('body').evaluate("b => b.classList.contains('wide')"):
+            page.click('#btnWide')
+        page.set_viewport_size(dict(width=width, height=height))
+        if page.locator('body').evaluate("b => b.classList.contains('wide')") != wide:
+            page.click('#btnWide')
+        page.evaluate("document.querySelector('#toast').hidden = true; YF.openTour()")
+        for i in range(4):
+            check(page.locator('#tourCount').inner_text() == f'{i+1} of 4', f'{label}: tour step {i+1}')
+            rect = page.locator('#tour').bounding_box()
+            check(rect['x'] >= 0 and rect['y'] >= 0 and rect['x'] + rect['width'] <= width + 1 and rect['y'] + rect['height'] <= height + 1,
+                  f'{label}: tour fits screen')
+            page.screenshot(path=str(shots / f'{label}-tour-{i+1}.png'))
+            if i < 3: page.click('#tourNext')
+        page.locator('#tourRefine').uncheck(); check(page.locator('#refineToggle').get_attribute('aria-pressed') == 'false', 'tour checkbox controls preference')
+        page.locator('#tourRefine').check(); page.click('#tourNext')
+        page.locator('#q').fill('Does green space make people healthier?')
+        check(page.locator('#refineFirst').is_visible(), 'five word draft exposes Refine first')
+        page.click('#refineToggle'); check(not page.locator('#refineFirst').is_visible(), 'off hides Refine first')
+        page.click('#refineToggle'); users = page.locator('.msg.user').count()
+        page.click('#refineFirst'); page.wait_for_function('!YF.state.busy')
+        check(page.locator('.msg.user').count() == users, 'draft refinement adds no user bubble')
+        card = page.locator('.refine-card').last
+        check(card.locator('.refine-version').count() == 3 and card.locator('.ready').count() == 1, 'stream renders and sorts three checked versions')
+        check(page.locator('#q').input_value() == '', 'Refine first empties draft')
+        check(card.locator('.refine-directions').count() == 1, 'draft card offers all directions')
+        card.locator('summary').first.click(); page.evaluate("document.querySelector('#toast').hidden = true")
+        if label == 'phone': page.click('#btnWide')
+        card.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-card.png'))
+        card.locator('[data-r=edit]').first.click(); check('canopy' in page.locator('#q').input_value(), 'Edit fills question box')
+        card.locator('[data-r=further]').first.click(); card.locator('.refine-version .refine-chip').filter(has_text='Deeper').first.click()
+        page.wait_for_function('!YF.state.busy')
+        check(refine_requests[-1]['direction'] == 'deeper', 'Refine further creates a branch')
+        page.reload(); page.wait_for_selector('.refine-card')
+        card = page.locator('.refine-card').first; card.locator('[data-r=search]').first.click(); page.wait_for_function('!YF.state.busy')
+        check(chat_requests[-1].get('refine', {}).get('i') == 0 and set(chat_requests[-1]['refine']) == {'id','i'}, 'reloaded search sends only ID and index')
+        check(page.locator('.refined-tag').count() > 0, 'refined user bubble shows direction tag')
+        page.locator('.refine-row').last.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-row.png'))
+        page.click('#refineToggle'); check(not page.locator('.refine-row').last.is_visible(), 'off hides answer row')
+        page.click('#refineToggle')
+        check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{label}: no horizontal overflow')
+        page.evaluate("YF.send('No graph please')"); page.wait_for_function('!YF.state.busy')
+        check(page.locator('.refine-row').count() == 1, 'turn without graph adds no row')
+        page.reload(); page.wait_for_selector('.refine-row.used')
+        check(page.locator('.refine-row:not(.used)').count() == 0, 'reload preserves used rows after non-graph turn')
+        page.evaluate("YF.send('Failed turn please')"); page.wait_for_function('!YF.state.busy')
+        check(page.locator('.refine-row').count() == 1, 'failed graph turn adds no row')
+        page.click('#btnNew')
+    # Tour replay opens the real recorded refinement demo.
+    page.evaluate('YF.openTour()')
+    for _ in range(3): page.click('#tourNext')
+    page.click('#tourDemo'); page.wait_for_selector('.demo-end', timeout=180_000)
+    check(page.locator('.refine-card').count() == 2 and page.locator('.refine-version.chosen').count() == 1, 'tour plays the refinement demo and highlights its chosen version')
+    ctx.close()
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):   # the cost line has a cent sign; Windows consoles are not always UTF-8
         if hasattr(stream, "reconfigure"):
@@ -224,8 +321,10 @@ def main():
     errors = []
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        refine_checks(b, base, errors)
         ctx = b.new_context(viewport={"width": 1600, "height": 900})
         ctx.add_init_script("try { sessionStorage.setItem('yf_demo_speed', '100'); } catch (e) {}")  # replay at once
+        ctx.add_init_script('window.YF_TEST = true')
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(f"script error: {e}"))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" and not NOISE.search(m.text) else None)
@@ -331,6 +430,7 @@ def main():
         d.close()
 
         phone = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        phone.add_init_script('window.YF_TEST = true')
         pp = phone.new_page()
         pp.on("pageerror", lambda e: errors.append(f"script error (phone): {e}"))
         pp.goto(base)

@@ -1,0 +1,269 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from yfinder import refine
+from yfinder.session import Session
+
+
+def version():
+    return dict(question='How does tree canopy relate to summer temperature in Connecticut tracts in 2020?',
+                direction='focused', change='One outcome and one exposure', why='A shared unit permits a fair comparison.',
+                scope=dict(place='Connecticut', time_start='2020', time_end='2020', resolution_m=None, unit='tract'),
+                needs=[dict(measure='tree canopy', query='tree canopy Connecticut'),
+                       dict(measure='temperature', query='temperature Connecticut')])
+
+
+def test_parse_and_validate():
+    for direction in refine.DIRECTIONS:
+        assert refine.validate('A question about trees?', direction)
+    for q, d in [('short', 'fit'), ('x' * 601, 'fit'), ('valid question', 'bogus'), ([], 'fit')]:
+        with pytest.raises(ValueError):
+            refine.validate(q, d)
+    assert len(refine.parse(json.dumps({'versions': [version()] * 3}))) == 3
+    long, two = version(), version()
+    long['question'] = 'word ' * 46
+    two['question'] = 'Which tracts? Which years?'
+    assert len(refine.parse(json.dumps({'versions': [long, version(), version()]}))) == 2  # a rambling version is dropped
+    with pytest.raises(ValueError):
+        refine.parse(json.dumps({'versions': [long, two, version()]}))  # fewer than two usable versions
+    a_bit_long = version(); a_bit_long['question'] = 'word ' * 33 + '?'
+    assert len(refine.parse(json.dumps({'versions': [a_bit_long, version()]}))) == 2
+
+
+def test_readiness_and_relevance():
+    good = {'found': True, 'best': {'fit': {'overall': 'good', **{k: {'label': 'good'} for k in ('extent', 'time', 'resolution')}}}}
+    partial = {'found': True, 'best': {'fit': {'overall': 'partial'}}}
+    missing = {'found': False, 'best': None}
+    assert refine.readiness([good, good]) == 'ready'
+    assert refine.readiness([good, missing]) == 'partial'
+    assert refine.readiness([good, missing, missing]) == 'gaps'
+    assert refine.readiness([partial, partial]) == 'partial'
+    assert not refine.relevant('adult asthma prevalence', {'title': 'Connecticut tree canopy', 'description': ''})
+    assert refine.relevant('tree canopy', {'title': 'Tree canopy cover'})
+    assert not refine.relevant('motorized travel time to clinic', {'title': 'Accessibility to healthcare (Walking Only)', 'description': 'Walking travel time to clinic'})
+    assert not refine.relevant('asthma prevalence', {'title': 'Asthma mortality'})
+    assert not refine.relevant('onion yield', {'title': 'Cereal yield by country'})
+    assert not refine.relevant('employment rate', {'title': 'GDP per person employed', 'description': 'employment'})
+    assert not refine.relevant('tree canopy cover', {'title': 'Street tree inventory'})
+    assert not refine.relevant('tree canopy cover', {'title': 'Street tree inventory', 'description': 'Tree points used for canopy management.'})
+    assert not refine.relevant('tree canopy cover', {'title': 'Global Forest Canopy Height from GEDI'})
+    assert not refine.relevant('tree cover', {'title': 'Global Canopy Height 2020'})
+    assert not refine.relevant('vegetation cover percentage', {'title': 'MCD12Q2 Land Cover Dynamics Yearly Global'})
+    assert not refine.relevant('population by age', {'title': 'Total Population Counts'})
+    assert not refine.relevant('median household income', {'title': 'Poverty rate'})
+    assert not refine.relevant('population density', {'title': 'Census centers of population'})
+    assert not refine.relevant('gridded population', {'title': 'Accessibility to healthcare', 'description': 'Travel times for the population.'})
+    assert not refine.relevant('modeled land-based travel time', {'title': 'Accessibility (Walking Only)', 'description': 'land-based travel time'})
+    assert not refine.relevant('gridded population', {'title': 'Kenya - Subnational Population Statistics', 'unit': 'county'})
+    assert refine.relevant('gridded population', {'title': 'WorldPop population counts', 'description': '100 m raster population counts', 'res_m': 100})
+
+
+def test_context_and_trusted_hint(monkeypatch):
+    s = Session('test-context')
+    s.graph = dict(question='Original question?', nodes=[dict(id='a', label='Canopy', core=True, coverage='covered')], edges=[])
+    s.scope = {'extent_name': 'Connecticut', 'bbox': [-74, 40, -71, 43]}
+    s.picks = [dict(ref='cur:test', title='Trees', factors=['a'], fit={'overall': 'good'}, meta={'res_m': 30})]
+    monkeypatch.setattr(refine.explore, 'brief', lambda s: 'Preview finding')
+    ctx = refine.context(s, 'Original question?')
+    assert ctx['graph']['nodes'][0]['coverage'] == 'covered'
+    assert ctx['picks'][0]['ref'] == 'cur:test' and ctx['explore'] == 'Preview finding'
+    assert 'graph' not in refine.context(s, 'Unrelated question?')
+    assert not refine.chat_note(s, {'id': 'foreign', 'i': 0, 'question': 'ATTACK'})
+    r = dict(id='owned', question='Original question?', direction='fit', versions=[version()], checks={})
+    refine.remember(s, r)
+    note = refine.chat_note(s, {'id': 'owned', 'i': 0, 'version': {'question': 'ATTACK'}})
+    assert 'ATTACK' not in note and 'Connecticut' in note and 'Original question?' in note
+    assert not refine.chat_note(Session('other'), {'id': 'owned', 'i': 0})
+    for i in range(12):
+        refine.remember(s, dict(r, id=str(i)))
+    assert len(s.refines) == 10 and 'owned' not in s.refines
+
+
+def test_scope_reuse_and_failed_geocode(monkeypatch):
+    s = Session('scope-test'); s.scope = {'extent_name': 'Connecticut', 'bbox': [-74, 40, -71, 43]}
+    monkeypatch.setattr(refine.sources, 'geocode', lambda p: pytest.fail('should reuse'))
+    assert refine.study_scope(s, version()['scope'])['bbox'] == s.scope['bbox']
+    s.scope['extent_name'] = 'Connecticut, United States'
+    assert refine.study_scope(s, version()['scope'])['bbox'] == s.scope['bbox']
+    monkeypatch.setattr(refine.sources, 'geocode', lambda p: None)
+    assert refine.study_scope(Session('empty'), version()['scope'])['bbox'] is None
+
+
+def test_stream_and_checks(monkeypatch):
+    s = Session('events-test')
+    meta = dict(id='cur:canopy', title='Tree canopy temperature', bbox=[-180, -90, 180, 90],
+                t0=2010, t1=2025, unit='tract', access_class='open')
+    cat = SimpleNamespace(search=lambda *a, **k: [meta], get=lambda ref: meta)
+    monkeypatch.setattr(refine.catalog, 'load', lambda: cat)
+    monkeypatch.setattr(refine.sources, 'geocode', lambda p: {'bbox': [-74, 40, -71, 43]})
+    calls = []
+    def create(**kw):
+        calls.append(kw)
+        return SimpleNamespace(output_text=json.dumps({'versions': [version()] * 3}),
+                               usage=SimpleNamespace(input_tokens=100, output_tokens=200, input_tokens_details=None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=create)))
+    monkeypatch.setattr(refine.models, 'current', lambda: 'gpt-6.1-terra')
+    ev = list(refine.run(s, 'Does canopy cool Connecticut?', 'fit', True))
+    assert ev[0]['type'] == 'refine_candidates' and ev[-1]['type'] == 'done'
+    assert len([e for e in ev if e['type'] == 'refine_check']) == 3
+    assert all(e['readiness'] == 'ready' for e in ev if e['type'] == 'refine_check')
+    assert calls[0]['text']['format']['strict'] and 'tools' not in calls[0]
+    assert len(calls) == 1 and len(s.refines) == 1
+
+
+def test_endpoint_validation_limits_and_locks(monkeypatch):
+    from yfinder import app, session
+    client = app.create_app().test_client()
+    for body in [[], {}, {'question': 'x' * 601}, {'question': 'Valid question?', 'direction': 'bad'}]:
+        assert client.post('/api/refine', json=body).status_code == 400
+    monkeypatch.setattr(app, 'ACCESS_CODE', 'secret')
+    assert client.post('/api/refine', json={'question': 'Valid question?'}).status_code == 401
+    monkeypatch.setattr(app, 'ACCESS_CODE', '')
+    monkeypatch.setattr(app, 'REFINE_RATE_PER_HOUR', 1)
+    monkeypatch.setattr(app, 'REFINE_DAILY_CAP', 2)
+    app._refine_rate.clear(); app._refine_day.update(date=app.time.strftime('%Y-%m-%d'), n=0)
+    monkeypatch.setattr(refine, 'run', lambda *a: iter([{'type': 'done', 'elapsed': 0}]))
+    r = client.post('/api/refine', json={'sid': 'endpoint-test', 'question': 'Valid question?'})
+    assert r.status_code == 200 and b'"type": "session"' in r.data
+    assert not session.peek('endpoint-test').refine_lock.locked()
+    assert client.post('/api/refine', json={'question': 'Valid question?'}).status_code == 429
+    assert client.post('/api/refine', json={'question': 'Valid question?'}, headers={'X-Real-IP': 'other'}).status_code == 200
+    assert client.post('/api/refine', json={'question': 'Valid question?'}, headers={'X-Real-IP': 'third'}).status_code == 429
+    s = session.get('busy-refine'); s.refine_lock.acquire()
+    try:
+        assert client.post('/api/refine', json={'sid': s.sid, 'question': 'Valid question?'}).status_code == 409
+    finally:
+        s.refine_lock.release()
+
+
+def test_catalog_partial_gap_unknown(monkeypatch):
+    s = Session('catalog-fixture')
+    meta = dict(id='cur:tree', title='Tree canopy', bbox=[-74, 40, -71, 43], t0=2010, t1=2025, unit='tract')
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [meta], get=lambda r: meta))
+    monkeypatch.setattr(refine.sources, 'geocode', lambda p: None)
+    c = refine.check_version(s, version(), refine.time.monotonic() + 12)
+    assert c['readiness'] == 'partial'
+    assert c['needs'][0]['found'] and not c['needs'][1]['found']
+    assert c['needs'][0]['best']['fit']['extent']['label'] == 'unknown'
+    monkeypatch.setattr(refine, 'relevant', lambda *a: False)
+    assert refine.check_version(s, version(), refine.time.monotonic() + 12)['readiness'] == 'gaps'
+
+
+@pytest.mark.parametrize('count,expected', [(2, 'ready'), (1, 'partial'), (0, 'gaps')])
+def test_readiness_saved_catalog_fixture(monkeypatch, count, expected):
+    from pathlib import Path
+    items = json.loads((Path(__file__).parent / 'fixtures/refine_catalog.json').read_text(encoding='utf-8'))[:count]
+    cat = SimpleNamespace(search=lambda *a, **k: items, get=lambda ref: next((m for m in items if m['id'] == ref), None))
+    monkeypatch.setattr(refine.catalog, 'load', lambda: cat)
+    s = Session('saved-fixture'); s.scope = dict(extent_name='Connecticut', bbox=[-74,40,-71,43])
+    assert refine.check_version(s, version(), refine.time.monotonic() + 12)['readiness'] == expected
+
+
+def test_refine_busy_session_not_evicted():
+    from yfinder import session
+    s = session.get('refine-busy-expiry'); s.last = 0; s.refine_lock.acquire()
+    try:
+        session.sweep()
+        assert session.peek(s.sid) is s
+    finally:
+        s.refine_lock.release(); session.reset(s.sid)
+
+
+def test_failed_refine_logs_usage_and_unlocks(monkeypatch, tmp_path):
+    from yfinder import app, session
+    monkeypatch.setattr(refine, 'LOG_TURNS', True)
+    monkeypatch.setattr(refine, 'RUNTIME_DIR', tmp_path)
+    monkeypatch.setattr(app, '_allow_refine', lambda: None)
+    def fail(s, q, d, draft, usage):
+        usage.update(input=12, output=8)
+        raise ValueError('Malformed structured output')
+        yield
+    monkeypatch.setattr(refine, '_run', fail)
+    r = app.create_app().test_client().post('/api/refine', json=dict(sid='failed-refine', question='Does this question work?'))
+    assert b'"type": "error"' in r.data and b'Malformed structured output' not in r.data
+    assert not session.peek('failed-refine').refine_lock.locked()
+    record = json.loads(next((tmp_path / 'logs').glob('*.jsonl')).read_text())
+    assert record['failed'] and record['usage']['output'] == 8
+
+
+def test_deadline_and_model_failure(monkeypatch):
+    import time
+    def slow(*a):
+        time.sleep(.06)
+        return dict(readiness='ready', needs=[])
+    monkeypatch.setattr(refine, 'CHECK_SECONDS', .01)
+    monkeypatch.setattr(refine, 'check_version', slow)
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [], get=lambda r: None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=lambda **k:
+        SimpleNamespace(output_text=json.dumps({'versions': [version()] * 3}), usage=None))))
+    s = Session('timeout-test')
+    ev = list(refine.run(s, 'A long enough question?', 'focused'))
+    assert [e['type'] for e in ev] == ['refine_candidates', 'refine_check', 'refine_check', 'refine_check', 'done']
+    assert all(e['readiness'] == 'unchecked' for e in ev if e['type'] == 'refine_check')  # out of time is not "gaps"
+    time.sleep(.08)
+    assert all(c['readiness'] == 'unchecked' for c in next(iter(s.refines.values()))['checks'].values())
+
+
+def test_static_toggle_tour_and_history():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    js = (root / 'static/app.js').read_text(encoding='utf-8')
+    html = (root / 'static/index.html').read_text(encoding='utf-8')
+    assert "local.get('yf_refine') !== '0'" in js
+    assert "local.get('yf_tour_seen')" in js and '!window.YF_TEST' in js and '!lastConv' in js and '!wtok' in js
+    assert "if (t.r)" in js and 'handleRefine(ev, card)' in js
+    assert '<dialog id="tour"' in html and 'id="tourRefine" type="checkbox"' in html
+
+
+def test_leads_follow_the_graph_not_the_topic():
+    """Catalog leads come from the question and, after a search, the graph's core factors in the study area;
+    no topic words are special."""
+    ctx = {'question': 'q', 'scope': {'extent_name': 'New Haven, Connecticut'}, 'graph': {'nodes': [
+        {'id': 'canopy', 'label': 'Tree canopy', 'core': True, 'role': 'driver'},
+        {'id': 'heat', 'label': 'Summer heat', 'core': True, 'role': 'outcome'},
+        {'id': 'era', 'label': 'Era', 'core': False, 'role': 'context'}]}}
+    assert refine.seed_queries(ctx) == ['Tree canopy New Haven', 'Summer heat New Haven']
+    assert refine.seed_queries({'question': 'How is forest loss changing the Amazon?'}) == []
+
+
+def test_version_in_another_direction_is_relabelled(monkeypatch):
+    other = version(); other['direction'] = 'deeper'
+    monkeypatch.setattr(refine, 'check_version', lambda *a: dict(readiness='ready', needs=[]))
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [], get=lambda r: None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=lambda **k:
+        SimpleNamespace(output_text=json.dumps({'versions': [version(), other, version()]}), usage=None))))
+    ev = list(refine.run(Session('relabel-test'), 'A long enough question?', 'focused'))
+    assert [v['direction'] for v in ev[0]['versions']] == ['focused'] * 3
+
+
+def test_ready_needs_only_what_the_version_set():
+    good = {'label': 'good'}
+    def f(time='good', res='good', extent='good'):
+        return {'overall': 'good', 'extent': {'label': extent}, 'time': {'label': time}, 'resolution': {'label': res}}
+    need = lambda fit: {'found': True, 'best': {'fit': fit}}
+    tracts = {'time_start': '2020', 'time_end': '2020', 'spatial_resolution_m': None}
+    assert refine.readiness([need(f(res='unknown')), need(f())], tracts) == 'ready'       # reporting units: no cell size
+    assert refine.readiness([need(f(time='unknown')), need(f())], tracts) == 'partial'    # 2020 asked, dates not listed
+    assert refine.readiness([need(f(res='unknown')), need(f())], {**tracts, 'spatial_resolution_m': 30}) == 'partial'
+    assert refine.readiness([need(f(extent='unknown')), need(f())], tracts) == 'partial'  # the place must be confirmed
+    assert good
+
+
+def test_parks_and_green_space_match_parkland():
+    assert refine.relevant('Parkland area', {'title': 'Parks and Open Space'})
+    assert refine.relevant('green space access', {'title': "New York City's Green Spaces and Trees 2015"})
+    assert not refine.relevant('Parkland area', {'title': 'NYC Citi Bike availability'})
+
+
+def test_compound_place_falls_back_to_its_last_part(monkeypatch):
+    asked = []
+    def geocode(name):
+        asked.append(name)
+        return {'bbox': [33.9, -4.7, 41.9, 5.0]} if name == 'Kenya' else None
+    monkeypatch.setattr(refine.sources, 'geocode', geocode)
+    sc = refine.study_scope(Session('place-test'), dict(place='Nairobi and Turkana counties, Kenya', time_start='2020',
+                                                         time_end='2020', resolution_m=None, unit='settlement'))
+    assert asked == ['Nairobi and Turkana counties, Kenya', 'Kenya'] and sc['bbox'] == [33.9, -4.7, 41.9, 5.0]
+
