@@ -14,11 +14,12 @@ import json
 import os
 import sys
 import time
+import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # recordings capture the agent only; previews run live in the app
-from yfinder import agent, fit, session  # noqa: E402
+from yfinder import agent, fit, models, session  # noqa: E402
 from yfinder.config import DATA_DIR  # noqa: E402
 from yfinder.personas import evaluate, record_from_events  # noqa: E402
 from yfinder.session import Session  # noqa: E402
@@ -74,7 +75,8 @@ def slim_layer(fc, budget_bytes=900_000):
 
 
 def record(case, model):
-    s = Session(sid="demo-" + case["id"])
+    # Case IDs can contain underscores; download tracking requires a normal session ID.
+    s = Session(sid=uuid.uuid4().hex)
     s.citations = set()
     steps, layers = [], {}
     t0 = time.time()
@@ -95,6 +97,7 @@ def record(case, model):
                         layers[ev["layer"]["id"]] = slim_layer(json.loads(p.read_text(encoding="utf-8")))
                 events.append(ev)
             st["events"] = events
+            st["tool_calls"] = getattr(s, "last_tool_log", [])
             print(f"  {case['id']}: turn done, {sum(e['type'] == 'tool' and e.get('state') == 'done' for e in events)} tools, "
                   f"{next((e['elapsed'] for e in events if e['type'] == 'done'), '?')}s", flush=True)
         elif st.get("action") == "scope_edit":
@@ -131,11 +134,12 @@ def record(case, model):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
-    ap.add_argument("--model", default="gpt-6.1-terra")
+    ap.add_argument("--model", default=None, help="defaults to the current application model")
     ap.add_argument("--force", action="store_true", help="overwrite the saved demo even if checks fail")
     ap.add_argument("--slim-only", action="store_true", help="only shrink the inlined layers of existing recordings")
     ap.add_argument("--index-only", action="store_true", help="only rebuild index.json and the results table from saved recordings")
     a = ap.parse_args()
+    a.model = a.model or models.current()
     if a.slim_only:
         for p in sorted(os.listdir(OUT)):
             if p.endswith(".json") and p != "index.json":
@@ -170,7 +174,7 @@ def main():
         bad = "; ".join(f"{k} ({v['detail']})" for k, v in ev["checks"].items() if not v["pass"]) or "none"
         report.append(f"| {c['id']} | {ev['passed']}/{ev['total']} | {d['seconds']} | {bad} | {d['recorded']} {d['model']} |")
     report[3:5] = ["| Case | Checks passed | Seconds | Failed checks | Recorded |", "|---|---|---|---|---|"]
-    open(os.path.join(ROOT, "docs", "demo_case_results.md"), "w", encoding="utf-8").write("\n".join(report) + "\n")
+    open(os.path.join(ROOT, "docs", "demo_case_results.md"), "w", encoding="utf-8", newline="\n").write("\n".join(report) + "\n")
     index = []
     for c in json.load(open(os.path.join(DATA_DIR, "demo_cases.json"), encoding="utf-8"))["cases"]:
         p = os.path.join(OUT, c["id"] + ".json")
@@ -179,7 +183,7 @@ def main():
             # program details come from demo_cases.json, so they can be corrected without re-recording
             index.append({**{k: d[k] for k in ("id", "title", "field", "who", "shows", "recorded", "model")},
                           **{k: c[k] for k in ("group", "theme", "program", "program_url", "based_on") if c.get(k)}})
-    json.dump({"cases": index}, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"cases": index}, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
     print("index:", [c["id"] for c in index])
 
 

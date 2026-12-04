@@ -60,6 +60,34 @@ def test_static_tiles_do_not_claim_a_study_date():
     assert '/default/' in t['tiles'][0] and not t.get('date')
 
 
+@pytest.mark.parametrize('date,expected', [('2023-09-01', '2023-09-01'),
+                                        ('2010-01-01', '2020-01-01'), (None, '2023-09-30')])
+def test_catalog_map_date_preserves_study_window(monkeypatch, date, expected):
+    from yfinder import agent
+    from yfinder.session import Session
+    card = dict(id='gibs:test', title='Dated imagery', services=[svc(
+        'wmts', url='https://example.org/{time}/{z}/{y}/{x}.png',
+        time_start='2020-01-01', time_end='2024-12-31')])
+    monkeypatch.setattr(agent.catalog_mod, 'load', lambda: type('Catalog', (), {'get': lambda self, ref: card})())
+    s = Session(sid='test-map-date')
+    s.scope = dict(bbox=[7, 46, 9, 47], time_start='2023-08-01', time_end='2023-09-30')
+    before = dict(s.scope)
+    _, events, _ = agent.h_map_catalog_layer(s, dict(ref=card['id'], date=date))
+    layer = next(e['layer'] for e in events if e['type'] == 'layer')
+    assert layer['date'] == expected
+    assert '/' + expected + '/' in layer['tiles'][0]
+    assert s.scope == before
+
+
+def test_catalog_map_rejects_invalid_date_before_drawing(monkeypatch):
+    from yfinder import agent
+    from yfinder.session import Session
+    s = Session(sid='test-map-date')
+    with pytest.raises(agent.ToolError, match='YYYY-MM-DD'):
+        agent.h_map_catalog_layer(s, {'ref': 'gibs:test', 'date': '2023-02-31'})
+    assert not s.layers
+
+
 def test_preference():
     from yfinder import services
     entries = [svc('wms', layer='x'), svc('file'), svc('wfs', layer='x'), svc('oapif')]
@@ -216,3 +244,48 @@ def test_map_button_files_use_download_rate_limit(monkeypatch):
     client = app_module.create_app().test_client()
     response = client.post('/api/map_layer', json={'ref': card['id']})
     assert response.status_code == 429
+def test_catalog_search_preserves_dataset_description(monkeypatch):
+    from yfinder import agent
+    from yfinder.session import Session
+    item = dict(id='stac:country/water_3', title='water_3', source='STAC', kind='dataset',
+                description='Wet and dry observations from satellite imagery across Australia.')
+    class Catalog:
+        def search(self, *args, **kwargs):
+            return [item]
+        def get(self, ref):
+            return item
+    monkeypatch.setattr(agent.catalog_mod, 'load', lambda: Catalog())
+    result, _, _ = agent.h_search_catalog(Session(sid='search-description'), {'query': 'water Australia'})
+    assert result['results'][0]['description'] == item['description']
+
+
+def test_catalog_file_mapping_forwards_layer_choice(monkeypatch):
+    from yfinder import agent, downloads
+    from yfinder.session import Session
+    card = dict(id='hdx:boundaries', title='Administrative boundaries', services=[svc('file')])
+    monkeypatch.setattr(agent.catalog_mod, 'load', lambda: {'hdx:boundaries': card})
+    calls = []
+    def add(s, url, title, **kwargs):
+        calls.append(kwargs)
+        return dict(layers=[], bytes=100, format='shp', file='boundaries.zip', notes=[])
+    monkeypatch.setattr(downloads, 'add', add)
+    agent.h_map_catalog_layer(Session(sid='catalog-layer-choice'), dict(ref=card['id'], layer='admin1'))
+    assert calls == [dict(select_layer='admin1', require_selection=True)]
+    agent.h_map_catalog_layer(Session(sid='catalog-layer-inspect'), dict(ref=card['id'], layer=None))
+    agent.h_map_catalog_layer(Session(sid='catalog-legacy-button'), dict(ref=card['id']))
+    assert calls[1:] == [dict(select_layer=None, require_selection=True),
+                         dict(select_layer=None, require_selection=False)]
+
+
+def test_explicit_imagery_date_cannot_be_silently_ignored(monkeypatch):
+    from yfinder import agent
+    from yfinder.session import Session
+    card = dict(id='ogm:static-wms', title='Unspecified-time imagery', services=[svc('wms', layer='image')])
+    monkeypatch.setattr(agent.catalog_mod, 'load', lambda: {card['id']: card})
+    s = Session(sid='explicit-date-static-service')
+    s.scope = dict(bbox=[140, -38, 145, -35], time_start='1986', time_end='2022')
+    with pytest.raises(agent.ToolError, match='date support'):
+        agent.h_map_catalog_layer(s, dict(ref=card['id'], date='2022-11-01'))
+    assert not s.layers and s.scope['time_end'] == '2022'
+
+

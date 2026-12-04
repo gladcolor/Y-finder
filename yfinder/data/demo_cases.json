@@ -2252,6 +2252,458 @@
      "slr"
     ]
    }
+  },
+  {
+   "id": "catalog_kenya",
+   "title": "Which Kenyan counties have the biggest gaps in clinic access?",
+   "field": "Health geography",
+   "theme": "health",
+   "who": "Amina (fictional), Kenyan public-health graduate student.",
+   "program": "Open Healthsites and OCHA COD",
+   "program_url": "https://data.humdata.org/dataset/kenya-healthsites",
+   "based_on": "Open Healthsites facility locations and OCHA administrative boundaries on HDX, with Malaria Atlas Project travel times to care for 2019.",
+   "group": "catalogs",
+   "shows": [
+    "Clinics and all 47 counties from HDX on the map",
+    "Travel time to care from the Malaria Atlas Project",
+    "Population to rank counties by people out of reach",
+    "Only the county layer of a multi-layer file drawn"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which counties in Kenya had the largest gaps in access to clinics in 2019, so we can prioritise outreach visits?"
+    },
+    {
+     "type": "turn",
+     "message": "Can you show the clinics and all 47 county polygons? I need a complete boundary file for the outreach analysis."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     -0.1,
+     37.9
+    ],
+    "scope_time_includes": "2019-06",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "hdx:kenya-healthsites"
+    ],
+    "picks_any_2": [
+     "hdx:cod-ab-ken"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_sindh",
+   "title": "Who was exposed to the Sindh floods?",
+   "field": "Disaster demography",
+   "theme": "society",
+   "who": "Sana (fictional), population researcher in Pakistan.",
+   "program": "UNOSAT flood maps on HDX",
+   "program_url": "https://data.humdata.org/dataset/satellite-detected-water-extents-between-01-and-29-august-2022-over-pakistan",
+   "based_on": "The 2022 Pakistan floods: UNOSAT's satellite-detected water extents for August 2022 and OCHA boundaries on HDX, with WorldPop population.",
+   "group": "catalogs",
+   "shows": [
+    "UNOSAT's August 2022 flood extent from HDX on the map",
+    "UNOSAT's own exposure estimate, cited",
+    "Population and boundaries for district totals",
+    "Sentinel-2 scenes from the end of August"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "How many people in Sindh, Pakistan, may have been exposed to the August 2022 floods, so we can plan relief supplies?"
+    },
+    {
+     "type": "turn",
+     "message": "Can I see what it looked like from space around 30 August 2022?"
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     26.2,
+     68.8
+    ],
+    "scope_time_includes": "2022-08",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "hdx:satellite-detected-water-extents-between-01-and-29-august-2022-over-pakistan"
+    ],
+    "picks_any_2": [
+     "stac:worldpop-stac-api/PAK",
+     "hdx:worldpop-population-counts-2015-2030-pak",
+     "hdx:cod-ab-pak"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_nyc",
+   "title": "Who lived near affordable-housing zones in 2015?",
+   "field": "Urban policy history",
+   "theme": "history",
+   "who": "Leah (fictional), urban-history doctoral student.",
+   "program": "NYC Inclusionary Housing",
+   "program_url": "https://www.nyc.gov/site/hpd/services-and-information/inclusionary-housing.page",
+   "based_on": "NYC DCP Inclusionary Housing Designated Areas in 2015, archived by NYU alongside 2010 Population in Manhattan and Brooklyn.",
+   "group": "catalogs",
+   "shows": [
+    "NYU library layers: 2015 housing areas and 2010 population",
+    "A 2010 baseline kept apart from 2015 zoning",
+    "Census blocks and boroughs from ArcGIS Hub",
+    "\"Near\" left for the researcher to define"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "How many people lived near inclusionary housing areas in Manhattan and Brooklyn in 2015? I need a 2010 population baseline for a historical policy study."
+    },
+    {
+     "type": "turn",
+     "message": "Can you show the housing areas alongside the 2010 population, just for Manhattan and Brooklyn?"
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     40.72,
+     -73.96
+    ],
+    "scope_time_includes": "2015-06",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "ogm:edu.nyu/nyu-2451-33987"
+    ],
+    "picks_any_2": [
+     "ogm:edu.nyu/nyu-2451-34205"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_wellington",
+   "title": "Can Wellington residents evacuate uphill?",
+   "field": "Emergency planning",
+   "theme": "society",
+   "who": "Wiremu (fictional), coastal-risk planning student.",
+   "program": "Greater Wellington and LINZ",
+   "program_url": "https://data.linz.govt.nz/",
+   "based_on": "Greater Wellington Regional Council's tsunami evacuation zones on ArcGIS Hub and Toitū Te Whenua LINZ 1 m LiDAR elevation from the New Zealand Elevation STAC catalog.",
+   "group": "catalogs",
+   "shows": [
+    "Tsunami evacuation zones from the regional council",
+    "1 m LiDAR elevation from LINZ's STAC catalog",
+    "Census and deprivation by small area",
+    "A screening shortlist, not a route ranking"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which coastal neighbourhoods in Wellington, New Zealand, need closer study of walking routes to high ground for tsunami evacuation in 2026?"
+    },
+    {
+     "type": "turn",
+     "message": "Show me the areas at risk on the map."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     -41.29,
+     174.78
+    ],
+    "scope_time_includes": "2026-06",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "agol:2b0a0e2316c84db8815707e0bc64009d",
+     "hub:bef044f4f10a4c6a969fdc06b7e5ea49"
+    ],
+    "picks_any_2": [
+     "stac:nz-elevation/01JE4ZZWAG19KPKRHYJJP02HC9"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_murray",
+   "title": "Which Murray wetlands held water most often?",
+   "field": "Wetland ecology",
+   "theme": "environment",
+   "who": "Ruby (fictional), Australian freshwater ecology student.",
+   "program": "Murray–Darling Basin Authority LiDAR and Landsat",
+   "program_url": "https://www.mdba.gov.au/",
+   "based_on": "The 2022 Murray River floods around Echuca: Landsat water observations, JRC water history and the Murray–Darling Basin Authority's 1 m LiDAR elevation on ArcGIS Hub, with NASA GIBS imagery for 1 November 2022.",
+   "group": "catalogs",
+   "shows": [
+    "Landsat and JRC water history since the 1980s",
+    "1 m floodplain LiDAR from the Basin Authority",
+    "A daily NASA image of the 2022 flood",
+    "Share of wet observations to rank wetlands"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which floodplain wetlands near Echuca on the Murray River in Australia held water most often between 1986 and 2022? I need repeated water observations and detailed terrain to choose restoration sites."
+    },
+    {
+     "type": "turn",
+     "message": "Show me a daily satellite overview of the whole floodplain on 1 November 2022."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     -36.13,
+     144.75
+    ],
+    "scope_time_includes": "2022-11",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "stac:digital-earth-au/ga_ls_wo_3",
+     "hub:fba37b25c34d49b2bcb6172ce4672b4c"
+    ],
+    "picks_any_2": [
+     "gibs:MODIS_Terra_CorrectedReflectance_TrueColor"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_aletsch",
+   "title": "How can we measure Aletsch glacier retreat?",
+   "field": "Glaciology",
+   "theme": "environment",
+   "who": "Lukas (fictional), Swiss cryosphere graduate student.",
+   "program": "swisstopo SWISSIMAGE and swissALTI3D",
+   "program_url": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d",
+   "based_on": "Swiss glacier monitoring: swisstopo's SWISSIMAGE orthophotos and swissALTI3D terrain from the Swiss federal STAC catalog, with Swiss glacier outlines on ArcGIS Hub.",
+   "group": "catalogs",
+   "shows": [
+    "Swiss federal imagery and terrain from STAC",
+    "Glacier outlines from ArcGIS Hub, dated 2017",
+    "Sentinel-2 flagged as too coarse for margins",
+    "A baseline year asked for, not assumed silently"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "How could I measure ice-margin retreat at the Great Aletsch Glacier in Switzerland in late summer 2023? I need terrain and imagery to plan a field survey."
+    },
+    {
+     "type": "turn",
+     "message": "Show me the glacier outlines on the map so I can plan the survey."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     46.46,
+     8.08
+    ],
+    "scope_time_includes": "2023-09",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "stac:datageoadminch/ch.swisstopo.swissalti3d"
+    ],
+    "picks_any_2": [
+     "stac:datageoadminch/ch.swisstopo.swissimage-dop10"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_xingu",
+   "title": "Which Xingu territories were affected by fire?",
+   "field": "Forest disturbance ecology",
+   "theme": "environment",
+   "who": "Beatriz (fictional), Brazilian forest ecology student.",
+   "program": "FUNAI territories and MapBiomas Fire",
+   "program_url": "https://brasil.mapbiomas.org/en/mapbiomas-fogo/",
+   "based_on": "The September 2020 Amazon fire season: FUNAI Indigenous territory boundaries on ArcGIS Hub, MapBiomas Fire burned areas, and NASA GIBS true colour and aerosol imagery for 15 September 2020.",
+   "group": "catalogs",
+   "shows": [
+    "Indigenous territories from ArcGIS Hub",
+    "MapBiomas burned areas for the fire season",
+    "NASA true colour and aerosol images for one day",
+    "Smoke and haze kept apart in the answer"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which indigenous territories in the Xingu region of Brazil were affected by fire and smoke in September 2020, so we can plan a forest-recovery survey?"
+    },
+    {
+     "type": "turn",
+     "message": "Show me the indigenous territory boundaries and a daily satellite overview of smoke on 15 September 2020."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     -11.5,
+     -53.3
+    ],
+    "scope_time_includes": "2020-09",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "hub:797d93f9c7a84fe08aea9f026d84ced0",
+     "hub:6f5b9d723dde4b8fb33ec97ebc134dab",
+     "hub:cf9f9dbe83a64755a384ef4c19a6c940",
+     "cmr:C2548143166-FEDEO"
+    ],
+    "picks_any_2": [
+     "gibs:MODIS_Terra_CorrectedReflectance_TrueColor"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_ghana",
+   "title": "Did dry spells affect crops around Tamale?",
+   "field": "Agricultural drought",
+   "theme": "environment",
+   "who": "Abena (fictional), Ghanaian agronomy student.",
+   "program": "GRID3 settlements and NASA GIBS",
+   "program_url": "https://grid3.org/",
+   "based_on": "Northern Ghana's 2023 rainy season: GRID3 settlement extents on HDX, CHIRPS rainfall, ESA WorldCereal cropland, Sentinel-2 and the NASA GIBS vegetation index for 1 September 2023.",
+   "group": "catalogs",
+   "shows": [
+    "GRID3 settlement outlines on the map",
+    "NASA vegetation index for 1 September 2023",
+    "Rainfall and cropland to tell dry spells from crop calendars",
+    "No villages named before the analysis"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which rural settlements around Tamale, Ghana, had poor crop growth during the May-September 2023 rainy season? I want to choose villages for a survey of rainfall shortages on rain-fed farms."
+    },
+    {
+     "type": "turn",
+     "message": "Show me the settlement outlines and a map of vegetation greenness around 1 September 2023."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     9.4,
+     -0.84
+    ],
+    "scope_time_includes": "2023-09",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "aws:deafrica-chirps",
+     "hdx:grid3-gha-settlement-extents-v3-0",
+     "ogm:org.humdata/hdx-eb99843a-5757-487f-a18c-7f77e70fdb3e"
+    ],
+    "picks_any_2": [
+     "gibs:MODIS_Terra_L3_NDVI_16Day",
+     "gibs:MODIS_Terra_L3_EVI_16Day"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_bogota",
+   "title": "Where are gaps in Bogota cycling connections?",
+   "field": "Cycling access",
+   "theme": "society",
+   "who": "Camilo (fictional), Colombian transport research student.",
+   "program": "IDU and Secretaría Distrital de Movilidad",
+   "program_url": "https://www.movilidadbogota.gov.co/",
+   "based_on": "Bogotá's official layers on ArcGIS Hub: the Instituto de Desarrollo Urbano's cycling infrastructure and the Secretaría Distrital de Movilidad's street network.",
+   "group": "catalogs",
+   "shows": [
+    "Cycling infrastructure and street network from ArcGIS Hub",
+    "Previews capped at 2,000 features, said plainly",
+    "Street-level photos to check junctions",
+    "Gaps left as candidates to check on site"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Where are gaps in the bicycle network relative to the street network in Bogota, Colombia, in 2026? I want to choose junctions for a cycling-access survey."
+    },
+    {
+     "type": "turn",
+     "message": "Show me the bicycle network and streets on the map."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     4.65,
+     -74.1
+    ],
+    "scope_time_includes": "2026-06",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "hub:9606eec4f26248faab2155ee60a2d542",
+     "hub:ee2e27f2009546edb3328fad927b709a"
+    ],
+    "picks_any_2": [
+     "hub:9c2a8f411e804431a2870173348dc534"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
+  },
+  {
+   "id": "catalog_cox",
+   "title": "Where could refugee-camp access bottlenecks arise?",
+   "field": "Humanitarian logistics",
+   "theme": "society",
+   "who": "Farhana (fictional), humanitarian logistics research student.",
+   "program": "Rohingya Coordination Platform on HDX",
+   "program_url": "https://data.humdata.org/dataset/outline-of-camps-sites-of-rohingya-refugees-in-cox-s-bazar-bangladesh",
+   "based_on": "Camp outlines of Rohingya refugees in Cox's Bazar (April 2023) and the existing and planned access-road network (January 2019) from the Rohingya Coordination Platform on HDX, with HeiGIT road-surface data.",
+   "group": "catalogs",
+   "shows": [
+    "Camp outlines and access roads from HDX on the map",
+    "A 2019 road layer with planned roads flagged",
+    "Road surface and passability from HeiGIT",
+    "Rainfall indicators for the field season"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Where might road access bottlenecks affect aid deliveries to the Rohingya refugee camps near Cox's Bazar, Bangladesh, in April 2023? I am planning a logistics field assessment."
+    },
+    {
+     "type": "turn",
+     "message": "Show me the camps and access roads on the map."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 7,
+    "scope_contains": [
+     21.2,
+     92.16
+    ],
+    "scope_time_includes": "2023-04",
+    "picks_min": 2,
+    "no_unverified": true,
+    "picks_any": [
+     "hdx:outline-of-camps-sites-of-rohingya-refugees-in-cox-s-bazar-bangladesh",
+     "ogm:org.humdata/hdx-1a67eb3b-57d8-4062-b562-049ad62a85fd"
+    ],
+    "picks_any_2": [
+     "hdx:cox-s-bazar-existing-and-planned-access-road-network-of-all-rohingya-refugee-camps"
+    ],
+    "tool_used": "map_catalog_layer"
+   }
   }
  ]
 }

@@ -67,3 +67,20 @@ def test_every_demo_check_is_a_known_check():
         assert set(case["checks"]) <= known, (cid, set(case["checks"]) - known)
         evaluate({"graph": None, "scope": None, "picks": [], "methods": [], "tools": [], "errors": [], "text": "",
                   "choices": [], "elapsed": 0}, case["checks"])  # must not raise
+
+
+@pytest.mark.parametrize("path", [p for p in DEMOS if CASES[p.stem].get('group') == 'catalogs'],
+                         ids=lambda p: p.stem)
+def test_public_catalog_demo_has_harvested_data_on_the_map(path):
+    d = json.loads(path.read_text(encoding='utf-8'))
+    prefixes = ('hub:', 'agol:', 'ogm:', 'hdx:', 'cmr:', 'gibs:', 'stac:', 'aws:')
+    picks = [p for p in d['final_state']['picks'] if p['ref'].startswith(prefixes)]
+    assert len({p['ref'] for p in picks}) >= 2, 'needs two distinct harvested datasets'
+    layers = [e['layer'] for s in d['steps'] for e in s.get('events', []) if e['type'] == 'layer']
+    matched = [l for l in layers if any(l['title'].startswith(p['title']) for p in picks)]
+    assert matched, 'a scope outline alone is not a harvested data preview'
+    assert any(l['kind'] == 'raster' or d['layers'][l['id']]['features'] for l in matched)
+    # A layer left in final_state after a tracking error would otherwise disappear on replay.
+    for layer in d['final_state']['layers']:
+        if layer['kind'] == 'geojson':
+            assert layer['id'] in d['layers'], 'final vector layer missing from the replay'

@@ -487,7 +487,8 @@ def sample_path(sid: str, name: str) -> Path | None:
     return p if p.is_file() else None
 
 
-def add(s, url: str, title: str | None = None, max_bytes: int | None = None) -> dict:
+def add(s, url: str, title: str | None = None, max_bytes: int | None = None,
+        select_layer: str | None = None, require_selection: bool = False) -> dict:
     """Download url for session s, turn it into map layers and record it. Caller holds the session lock."""
     url = (url or "").strip()
     if not url.lower().startswith("https://"):
@@ -526,8 +527,20 @@ def add(s, url: str, title: str | None = None, max_bytes: int | None = None) -> 
         raw_path.unlink(missing_ok=True)
         raise DownloadError(f"The file could not be read ({type(e).__name__})")
     host = urlparse(info["final_url"]).hostname or ""
+    available = [stem for stem, _ in parts]
+    if select_layer:
+        selected = [part for part in parts if part[0].casefold() == select_layer.casefold()]
+        if not selected:
+            raw_path.unlink(missing_ok=True)
+            raise DownloadError('No layer named ' + select_layer + '. Available layers: ' + ', '.join(available))
+    elif require_selection and len(parts) > 1:
+        raw_path.unlink(missing_ok=True)
+        raise DownloadError('This file has multiple layers. Call again with layer set to the one that fits the question: '
+                            + ', '.join(available))
+    else:
+        selected = parts
     layers, notes = [], []
-    for k, (stem, feats) in enumerate(parts[:MAX_LAYERS_PER_FILE]):
+    for k, (stem, feats) in enumerate(selected[:MAX_LAYERS_PER_FILE]):
         fc, note, total = vector.slim(feats, s.scope.get("bbox"))
         lt = (title or stem) if len(parts) == 1 else f"{title or info['name']}: {stem}"
         if fc is None:

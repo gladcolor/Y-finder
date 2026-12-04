@@ -700,6 +700,196 @@
    "program": "Sea level rise and coastal home prices (Yale School of Management)",
    "program_url": "https://insights.som.yale.edu/insights/study-rising-seas-arent-causing-coastal-property-values-to-decline",
    "based_on": "A Yale School of Management study tested whether rising seas lower coastal property values"
+  },
+  {
+   "id": "catalog_kenya",
+   "title": "Which Kenyan counties have the biggest gaps in clinic access?",
+   "field": "Health geography",
+   "who": "Amina (fictional), Kenyan public-health graduate student.",
+   "shows": [
+    "Clinics and all 47 counties from HDX on the map",
+    "Travel time to care from the Malaria Atlas Project",
+    "Population to rank counties by people out of reach",
+    "Only the county layer of a multi-layer file drawn"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "health",
+   "program": "Open Healthsites and OCHA COD",
+   "program_url": "https://data.humdata.org/dataset/kenya-healthsites",
+   "based_on": "Open Healthsites facility locations and OCHA administrative boundaries on HDX, with Malaria Atlas Project travel times to care for 2019."
+  },
+  {
+   "id": "catalog_sindh",
+   "title": "Who was exposed to the Sindh floods?",
+   "field": "Disaster demography",
+   "who": "Sana (fictional), population researcher in Pakistan.",
+   "shows": [
+    "UNOSAT's August 2022 flood extent from HDX on the map",
+    "UNOSAT's own exposure estimate, cited",
+    "Population and boundaries for district totals",
+    "Sentinel-2 scenes from the end of August"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "society",
+   "program": "UNOSAT flood maps on HDX",
+   "program_url": "https://data.humdata.org/dataset/satellite-detected-water-extents-between-01-and-29-august-2022-over-pakistan",
+   "based_on": "The 2022 Pakistan floods: UNOSAT's satellite-detected water extents for August 2022 and OCHA boundaries on HDX, with WorldPop population."
+  },
+  {
+   "id": "catalog_nyc",
+   "title": "Who lived near affordable-housing zones in 2015?",
+   "field": "Urban policy history",
+   "who": "Leah (fictional), urban-history doctoral student.",
+   "shows": [
+    "NYU library layers: 2015 housing areas and 2010 population",
+    "A 2010 baseline kept apart from 2015 zoning",
+    "Census blocks and boroughs from ArcGIS Hub",
+    "\"Near\" left for the researcher to define"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "history",
+   "program": "NYC Inclusionary Housing",
+   "program_url": "https://www.nyc.gov/site/hpd/services-and-information/inclusionary-housing.page",
+   "based_on": "NYC DCP Inclusionary Housing Designated Areas in 2015, archived by NYU alongside 2010 Population in Manhattan and Brooklyn."
+  },
+  {
+   "id": "catalog_wellington",
+   "title": "Can Wellington residents evacuate uphill?",
+   "field": "Emergency planning",
+   "who": "Wiremu (fictional), coastal-risk planning student.",
+   "shows": [
+    "Tsunami evacuation zones from the regional council",
+    "1 m LiDAR elevation from LINZ's STAC catalog",
+    "Census and deprivation by small area",
+    "A screening shortlist, not a route ranking"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "society",
+   "program": "Greater Wellington and LINZ",
+   "program_url": "https://data.linz.govt.nz/",
+   "based_on": "Greater Wellington Regional Council's tsunami evacuation zones on ArcGIS Hub and Toitū Te Whenua LINZ 1 m LiDAR elevation from the New Zealand Elevation STAC catalog."
+  },
+  {
+   "id": "catalog_murray",
+   "title": "Which Murray wetlands held water most often?",
+   "field": "Wetland ecology",
+   "who": "Ruby (fictional), Australian freshwater ecology student.",
+   "shows": [
+    "Landsat and JRC water history since the 1980s",
+    "1 m floodplain LiDAR from the Basin Authority",
+    "A daily NASA image of the 2022 flood",
+    "Share of wet observations to rank wetlands"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "environment",
+   "program": "Murray–Darling Basin Authority LiDAR and Landsat",
+   "program_url": "https://www.mdba.gov.au/",
+   "based_on": "The 2022 Murray River floods around Echuca: Landsat water observations, JRC water history and the Murray–Darling Basin Authority's 1 m LiDAR elevation on ArcGIS Hub, with NASA GIBS imagery for 1 November 2022."
+  },
+  {
+   "id": "catalog_aletsch",
+   "title": "How can we measure Aletsch glacier retreat?",
+   "field": "Glaciology",
+   "who": "Lukas (fictional), Swiss cryosphere graduate student.",
+   "shows": [
+    "Swiss federal imagery and terrain from STAC",
+    "Glacier outlines from ArcGIS Hub, dated 2017",
+    "Sentinel-2 flagged as too coarse for margins",
+    "A baseline year asked for, not assumed silently"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "environment",
+   "program": "swisstopo SWISSIMAGE and swissALTI3D",
+   "program_url": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d",
+   "based_on": "Swiss glacier monitoring: swisstopo's SWISSIMAGE orthophotos and swissALTI3D terrain from the Swiss federal STAC catalog, with Swiss glacier outlines on ArcGIS Hub."
+  },
+  {
+   "id": "catalog_xingu",
+   "title": "Which Xingu territories were affected by fire?",
+   "field": "Forest disturbance ecology",
+   "who": "Beatriz (fictional), Brazilian forest ecology student.",
+   "shows": [
+    "Indigenous territories from ArcGIS Hub",
+    "MapBiomas burned areas for the fire season",
+    "NASA true colour and aerosol images for one day",
+    "Smoke and haze kept apart in the answer"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "environment",
+   "program": "FUNAI territories and MapBiomas Fire",
+   "program_url": "https://brasil.mapbiomas.org/en/mapbiomas-fogo/",
+   "based_on": "The September 2020 Amazon fire season: FUNAI Indigenous territory boundaries on ArcGIS Hub, MapBiomas Fire burned areas, and NASA GIBS true colour and aerosol imagery for 15 September 2020."
+  },
+  {
+   "id": "catalog_ghana",
+   "title": "Did dry spells affect crops around Tamale?",
+   "field": "Agricultural drought",
+   "who": "Abena (fictional), Ghanaian agronomy student.",
+   "shows": [
+    "GRID3 settlement outlines on the map",
+    "NASA vegetation index for 1 September 2023",
+    "Rainfall and cropland to tell dry spells from crop calendars",
+    "No villages named before the analysis"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "environment",
+   "program": "GRID3 settlements and NASA GIBS",
+   "program_url": "https://grid3.org/",
+   "based_on": "Northern Ghana's 2023 rainy season: GRID3 settlement extents on HDX, CHIRPS rainfall, ESA WorldCereal cropland, Sentinel-2 and the NASA GIBS vegetation index for 1 September 2023."
+  },
+  {
+   "id": "catalog_bogota",
+   "title": "Where are gaps in Bogota cycling connections?",
+   "field": "Cycling access",
+   "who": "Camilo (fictional), Colombian transport research student.",
+   "shows": [
+    "Cycling infrastructure and street network from ArcGIS Hub",
+    "Previews capped at 2,000 features, said plainly",
+    "Street-level photos to check junctions",
+    "Gaps left as candidates to check on site"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "society",
+   "program": "IDU and Secretaría Distrital de Movilidad",
+   "program_url": "https://www.movilidadbogota.gov.co/",
+   "based_on": "Bogotá's official layers on ArcGIS Hub: the Instituto de Desarrollo Urbano's cycling infrastructure and the Secretaría Distrital de Movilidad's street network."
+  },
+  {
+   "id": "catalog_cox",
+   "title": "Where could refugee-camp access bottlenecks arise?",
+   "field": "Humanitarian logistics",
+   "who": "Farhana (fictional), humanitarian logistics research student.",
+   "shows": [
+    "Camp outlines and access roads from HDX on the map",
+    "A 2019 road layer with planned roads flagged",
+    "Road surface and passability from HeiGIT",
+    "Rainfall indicators for the field season"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "society",
+   "program": "Rohingya Coordination Platform on HDX",
+   "program_url": "https://data.humdata.org/dataset/outline-of-camps-sites-of-rohingya-refugees-in-cox-s-bazar-bangladesh",
+   "based_on": "Camp outlines of Rohingya refugees in Cox's Bazar (April 2023) and the existing and planned access-road network (January 2019) from the Rohingya Coordination Platform on HDX, with HeiGIT road-surface data."
   }
  ]
 }

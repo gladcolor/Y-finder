@@ -2042,8 +2042,8 @@
   async function loadDemos() {
     try {
       const j = await getJSON('static/demos/index.json?v=' + (window.YF_VERSION || '')); if (!j.cases || !j.cases.length) return;
-      const words = (c) => [c.title, c.field, c.program, c.who, c.based_on, ...(c.shows || [])].join(' ').toLowerCase();
-      const card = (c) => `<button class="demo-card" data-id="${esc(c.id)}" data-theme="${esc(c.theme || '')}" data-text="${esc(words(c))}" title="${esc(c.who + (c.program ? '\nBased on: ' + c.program : '') + '\nShows: ' + c.shows.join('; '))}">
+      const words = (c) => [c.title, c.field, c.program, c.who, c.based_on, c.group === 'catalogs' ? 'Public catalogs' : '', ...(c.shows || [])].join(' ').toLowerCase();
+      const card = (c) => `<button class="demo-card" data-id="${esc(c.id)}" data-theme="${esc(c.theme || '')}" data-group="${esc(c.group || '')}" data-text="${esc(words(c))}" title="${esc(c.who + (c.program ? '\nBased on: ' + c.program : '') + '\nShows: ' + c.shows.join('; '))}">
         <div class="field">${esc(c.program ? c.program : c.field)}</div><div class="title">${esc(c.title)}</div></button>`;
       const yaleAll = j.cases.filter((c) => c.group === 'yale');
       // six Yale research cases from different fields up front; the other Yale cases and the general demos stay one click away
@@ -2051,7 +2051,7 @@
       // a long list gets theme chips and a search box (words from the title, field, program, person and what it shows)
       const themes = DEMO_THEMES.filter(([k]) => rest.some((c) => c.theme === k));
       const finder = rest.length > 9 ? `<div class="demo-find"><div class="demo-chips" role="group" aria-label="Show demos by theme">
-          <button type="button" data-t="" aria-pressed="true">All ${rest.length}</button>${themes.map(([k, label]) => `<button type="button" data-t="${k}" aria-pressed="false">${label} ${rest.filter((c) => c.theme === k).length}</button>`).join('')}</div>
+          <button type="button" data-t="" aria-pressed="true">All ${rest.length}</button>${rest.some((c) => c.group === 'catalogs') ? `<button type="button" data-t="catalogs" aria-pressed="false">Public catalogs ${rest.filter((c) => c.group === 'catalogs').length}</button>` : ''}${themes.map(([k, label]) => `<button type="button" data-t="${k}" aria-pressed="false">${label} ${rest.filter((c) => c.theme === k).length}</button>`).join('')}</div>
           <input type="search" id="demoQ" placeholder="Find a demo: place, field or data" aria-label="Find a demo by place, field or data"></div>` : '';
       $('#demos').innerHTML = yale.length
         ? `<div class="demo-grid">${yale.map(card).join('')}</div>${rest.length ? `<details class="more-demos"><summary>More demos (${rest.length})</summary>${finder}<div class="demo-grid" id="moreGrid">${rest.map(card).join('')}</div><p class="demo-none" hidden>No demo matches. Try another word or theme.</p></details>` : ''}`
@@ -2064,7 +2064,7 @@
           const q = $('#demoQ').value.toLowerCase().split(/\s+/).filter(Boolean);
           let n = 0;
           $$('#moreGrid .demo-card').forEach((b) => {
-            const show = (!theme || b.dataset.theme === theme) && q.every((w) => b.dataset.text.includes(w));
+            const show = (!theme || (theme === 'catalogs' ? b.dataset.group === 'catalogs' : b.dataset.theme === theme)) && q.every((w) => b.dataset.text.includes(w));
             b.hidden = !show; n += show;
           });
           $('.more-demos .demo-none').hidden = n > 0;

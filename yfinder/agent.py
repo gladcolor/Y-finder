@@ -47,8 +47,12 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    gallery maps "gl:" and web services "gls:"; it also holds public catalogs collected ahead of time: STAC
    collections, ArcGIS Online and Hub layers from governments and agencies, NASA Earthdata, HDX, university map
    libraries (OpenGeoMetadata) and AWS Open Data). For local layers such as zoning, parcels, permits, transit or
-   wetlands, call search_catalog with topic words after set_scope: the study area brings up the layers published
-   there. A result with a service_url can be drawn with map_feature_service. Use live sources when they can add something:
+   wetlands, call search_catalog after set_scope with short topic queries and the specific place names, including
+   boroughs or local names. The study box helps ranking but does not replace locality words. Search one factor at a
+   time, initially without committing to a sensor or product. If results miss the required date, place or administrative
+   level, retry shorter terms or narrow source to a relevant catalog seen in the results; do not settle for a similarly
+   named layer. Read descriptions, especially for collections with abbreviated titles. A result with a service_url
+   can be drawn with map_feature_service. Use live sources when they can add something:
    search_stac_items for imagery over the study area and dates, search_yale_dataverse and
    search_yale_geoblacklight for Yale holdings and historical maps, search_arcgis_online and search_datagov for
    local and government layers, and web_search for anything else. Many factors are measured by non-spatial data:
@@ -63,17 +67,21 @@ Work in three projections (tri-projection), in order, and keep the user in the l
 Put useful data on the map: the study area appears after geocode; add one or two previews when they help
 (map_stac_preview for an imagery item, map_census_boundaries for reporting units, map_osm_features for
 local features such as water or parks, map_feature_service for an ArcGIS layer you found, map_catalog_layer for
-a card marked "map": true in search_catalog (GeoLibre, ArcGIS, WMS, WFS, OGC API Features, data files or NASA GIBS imagery by date), download_data for a direct link to a
+a card marked "map": true in search_catalog (GeoLibre, ArcGIS, WMS, WFS, OGC API Features, data files or NASA GIBS imagery by date; pass date for a requested image date without changing the study window), download_data for a direct link to a
 GeoJSON, CSV with coordinates, KML/KMZ or zipped shapefile file, from a search result or the user).
 A request to see one part of the study area (a neighborhood, a site, an edge of a city) is a view, not a new study:
 geocode the part and pass its box as view_bbox to search_stac_items. Never call set_scope just to show a map or an image.
 Downloaded files stay on the server only for this conversation's session; say so when you use it. GeoLibre gallery maps are snapshots
 made for display: say so, and point to the original data source for analysis.
+When a follow-up introduces a new mapped dataset, update recommend_data to include its provenance and fit,
+keeping earlier picks that still serve the study. A map preview alone does not put a source in the Data tab.
 
 Rules:
 - Recommend only datasets returned by a tool in this conversation. Use the exact id from search_catalog
   (for example "cur:planet" or "pc:naip") or the exact ref/url from a live search. Never invent names, URLs,
   resolutions or dates.
+- When a result is deprecated, search its publisher's catalog for the current equivalent before recommending it;
+  keep a retired version only when the historical study specifically needs that version.
 - When a licensed source fits better, say how to get access (the route on its card: a library license, a data
   request or a paid account).
 - Be brief: at most 90 words in total. One plain sentence with the main answer, then at most three bullets of
@@ -140,7 +148,7 @@ TOOLS = [
                     "description": "scope elements you chose as defaults because the user did not state them"},
         "rationale": {"type": "string", "description": "one sentence on why this scope fits the question"}}),
     _tool("search_catalog", "Search the Y-finder catalog: hand-curated cards (some with Yale access routes), Planetary Computer and Earth Engine datasets, Earth Engine community datasets, GeoLibre gallery maps (gl:) and GeoLibre web services (gls:), tools and methods, plus an optional public metadata index (STAC, ArcGIS Online/Hub, NASA Earthdata, HDX, OpenGeoMetadata and AWS Open Data). Results include a fit label against the current scope; \"map\": true means map_catalog_layer can draw it.", {
-        "query": {"type": "string", "description": "a few keywords, e.g. 'tree canopy lidar'"},
+        "query": {"type": "string", "description": "one factor and specific locality, e.g. 'tree canopy New Haven'; try local-language terms when useful"},
         "kind": {"type": "string", "enum": ["any", "dataset", "tool", "method"]},
         "access": {"type": "string", "enum": ["any", "open", "yale", "request", "paid", "unknown"]},
         "source": {"type": "string", "description": "any, Curated, STAC, ArcGIS Online, ArcGIS Hub, NASA Earthdata, HDX, OpenGeoMetadata, AWS Open Data, or an existing catalog source"},
@@ -171,7 +179,9 @@ TOOLS = [
         "url": {"type": "string", "description": "service URL from a search result, e.g. https://.../FeatureServer/0"},
         "title": S}),
     _tool("map_catalog_layer", "Draw any catalog card marked \"map\": true: GeoLibre maps and services, ArcGIS layers, WMS, WFS, OGC API Features, data files and NASA GIBS imagery by date. Large vector layers are cut to the study area and kept for this session.", {
-        "ref": {"type": "string", "description": "catalog id from search_catalog, e.g. gl:us-adult-asthma-copd-by-county or gls:nlcd-2021-wms"}}),
+        "ref": {"type": "string", "description": "catalog id from search_catalog, e.g. gl:us-adult-asthma-copd-by-county or gls:nlcd-2021-wms"},
+        "date": {"type": ["string", "null"], "description": "For dated imagery such as NASA GIBS, requested YYYY-MM-DD (clamped to source availability); null uses the study end date. Does not change scope."},
+        "layer": {"type": ["string", "null"], "description": "For a multi-layer data file, exact layer name. Null first lists available layers without drawing them; then choose the level or geometry that fits the question."}}),
     _tool("download_data", "Download a public data file to the Y-finder server for this conversation and draw it on the map: GeoJSON, CSV with latitude/longitude columns, KML/KMZ, or a zipped shapefile (any coordinate system), up to 50 MB. Needs a direct https file link, not a web page. Large layers are cut to the study area. The file is deleted when the session ends.", {
         "url": {"type": "string", "description": "direct https link to the file"},
         "title": {"type": "string", "description": "short layer name, e.g. 'New Haven tree inventory'"}}),
@@ -334,9 +344,10 @@ def h_search_catalog(s: Session, a: dict):
     compact = []
     for r in res:
         c = {k: r.get(k) for k in ("id", "title", "source", "access", "region", "time", "resolution", "unit") if r.get(k)}
+        if r.get("description"):
+            c["description"] = r["description"][:240]
         if r.get("kind") != "dataset":
             c["kind"] = r["kind"]
-            c["description"] = (r.get("description") or "")[:140]
         if r.get("fit"):
             c["fit"] = fit.short(r["fit"])
         if r.get("stac_collection"):
@@ -587,6 +598,14 @@ def mappable(meta: dict | None) -> bool:
 
 def h_map_catalog_layer(s: Session, a: dict):
     """Layers collected in GeoLibre: a gallery map's own layers, or one of its web services as tiles."""
+    date = a.get("date")
+    if date is not None:
+        try:
+            if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                raise ValueError
+            dt.date.fromisoformat(date)
+        except ValueError:
+            raise ToolError("Use a valid imagery date in YYYY-MM-DD format")
     ref = str(a.get("ref") or "").strip()
     it = catalog_mod.load().get(ref)
     if not it or not mappable(it):
@@ -594,7 +613,8 @@ def h_map_catalog_layer(s: Session, a: dict):
                         "curated cards with a map service) can be drawn this way")
     s.seen[ref] = it
     if not it.get("service") and not it.get("geolibre") and catalog_mod.drawable_service(it):
-        return _map_public_service(s, it)
+        # Strict chat calls include layer (null means inspect). Older Map buttons omit it.
+        return _map_public_service(s, it, date=date, layer=a.get("layer"), require_selection="layer" in a)
     sb = s.scope.get("bbox")
     if it.get("service"):
         sv = it["service"]
@@ -653,7 +673,8 @@ def h_map_catalog_layer(s: Session, a: dict):
             ev, f"{n} layer{'s' if n != 1 else ''} from {it['title']}")
 
 
-def _map_public_service(s: Session, it: dict):
+def _map_public_service(s: Session, it: dict, date: str | None = None, layer: str | None = None,
+                        require_selection: bool = False):
     from . import services
     sv = services.choose(it)
     if not sv:
@@ -665,14 +686,18 @@ def _map_public_service(s: Session, it: dict):
         downloads.track(s, [e['layer'] for e in events if e['type'] == 'layer'], title)
         return result, events, label
     if kind == 'file':
-        return h_download_data(s, {'url': sv['url'], 'title': title})
+        return h_download_data(s, {'url': sv['url'], 'title': title,
+                                   'select_layer': layer, 'require_selection': require_selection})
     try:
         if kind in ('wfs', 'oapif'):
             fc = services.fetch_features(sv, s.scope.get('bbox'))
             result, events, label = _vector(s, fc, title, it.get('provider') or kind.upper())
             downloads.track(s, [e['layer'] for e in events if e['type'] == 'layer'], title)
             return result, events, label
-        t = services.raster(sv, s.scope)
+        t = services.raster(sv, {**s.scope, "time_end": date} if date else s.scope)
+        if date and not t.get('date'):
+            raise ValueError('This service does not declare date support; choose a dated imagery service '
+                             'instead of showing an image with an unspecified time')
     except ValueError as e:
         raise ToolError(str(e)) from e
     if t.get('date'):
@@ -691,7 +716,8 @@ def _map_public_service(s: Session, it: dict):
 def h_download_data(s: Session, a: dict):
     """A public file, downloaded for this session only, turned into map layers."""
     try:
-        r = downloads.add(s, a.get("url") or "", (a.get("title") or "").strip()[:100] or None)
+        selection = {k: a[k] for k in ('select_layer', 'require_selection') if k in a}
+        r = downloads.add(s, a.get("url") or "", (a.get("title") or "").strip()[:100] or None, **selection)
     except downloads.DownloadError as e:
         raise ToolError(str(e))
     for l in r["layers"]:

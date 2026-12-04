@@ -1,6 +1,6 @@
 # Demo case results
 
-Table updated 2026-11-09 17:19; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
+Table updated 2026-12-04 16:49; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
 
 | Case | Checks passed | Seconds | Failed checks | Recorded |
 |---|---|---|---|---|
@@ -42,3 +42,13 @@ Table updated 2026-11-09 17:19; each row gives its recording date and model. Che
 | yale_herbarium | 7/7 | 29 | none | 2026-11-09 gpt-6.1-terra |
 | yale_xingu | 7/7 | 37 | none | 2026-11-09 gpt-6.1-terra |
 | yale_coastal | 7/7 | 40 | none | 2026-11-09 gpt-6.1-terra |
+| catalog_kenya | 8/8 | 105 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_sindh | 8/8 | 129 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_nyc | 8/8 | 51 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_wellington | 8/8 | 70 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_murray | 8/8 | 92 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_aletsch | 8/8 | 92 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_xingu | 8/8 | 123 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_ghana | 8/8 | 85 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_bogota | 8/8 | 88 | none | 2026-12-04 gpt-6.1-terra |
+| catalog_cox | 8/8 | 69 | none | 2026-12-04 gpt-6.1-terra |

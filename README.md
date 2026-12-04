@@ -48,7 +48,7 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 |---|---|---|
 | Unit and API tests, no model calls | 401 pass | `tests/` |
 | Injected faults ("test the tests") | 33 of 33 caught | `scripts/mutation_check.py` |
-| Demo cases from real Yale programs | 38 cases, each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md` |
+| Demo cases from real research programs | 48 cases: 38 based on Yale programs and 10 whose best data come from the public catalogs (asked as plain questions; Y-finder finds the catalog data itself). Each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md`, `docs/demo_catalog_review.md` |
 | Fictional users (10 personas) | 190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes | `docs/persona_results.md` |
 | Independent code review (Codex CLI) | 15 findings, all fixed with regression tests | `handoff.md` |
 | The page in a real browser | welcome, a demo replay, votes, the data guide, a reload, a phone screen | `scripts/ui_smoke.py` |

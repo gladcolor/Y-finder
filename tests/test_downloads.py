@@ -72,6 +72,26 @@ def _shp_zip(epsg=None, n=3):
 
 
 # ---------------------------------------------------------------------------- fetching safely
+def test_catalog_multilayer_file_requires_one_explicit_layer(web, monkeypatch):
+    s = session.Session(sid='a' * 32)
+    s.scope = {'bbox': NEW_HAVEN}
+    web['https://data.example/admin.zip'] = Resp(_shp_zip(), headers={'Content-Type': 'application/zip'})
+    parts = [('admin0', _fc((-72.93, 41.31))['features']),
+             ('admin1', _fc((-72.94, 41.32), (-72.92, 41.30))['features']),
+             ('adminpoints', _fc((-72.93, 41.31))['features'])]
+    monkeypatch.setattr(downloads, 'read_layers', lambda *args: parts)
+    with pytest.raises(downloads.DownloadError, match='admin0.*admin1.*adminpoints'):
+        downloads.add(s, 'https://data.example/admin.zip', require_selection=True)
+    assert not s.downloads and not s.layers
+    r = downloads.add(s, 'https://data.example/admin.zip', select_layer='admin1', require_selection=True)
+    assert len(r['layers']) == 1 and r['layers'][0]['n'] == 2
+    assert 'admin1' in r['layers'][0]['title']
+    with pytest.raises(downloads.DownloadError, match='No layer named'):
+        downloads.add(s, 'https://data.example/admin.zip', select_layer='county')
+    # The ordinary download tool retains its existing multi-layer behavior.
+    assert len(downloads.add(s, 'https://data.example/admin.zip')['layers']) == 3
+
+
 def test_fetch_checks_every_redirect_and_the_size(web, tmp_path):
     web["https://data.example/a.geojson"] = Resp(status=302, headers={"Location": "https://10.0.0.5/secret"})
     with pytest.raises(downloads.DownloadError, match="public https"):

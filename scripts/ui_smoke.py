@@ -233,6 +233,23 @@ def main():
         page.goto(base)
         page.wait_for_selector("#demos .demo-card")
         check(page.locator(".welcome-foot a[href='design']").count() == 1, "welcome links to the design notes")
+        index = page.request.get(base + "static/demos/index.json").json()["cases"]
+        public = [c for c in index if c.get("group") == "catalogs"]
+        if public:
+            page.locator("details.more-demos summary").click()
+            chip = page.get_by_role("button", name=re.compile(r"^Public catalogs"))
+            check(chip.count() == 1, "More demos offers Public catalogs")
+            if chip.count():
+                chip.click()
+                ids = page.locator("#moreGrid .demo-card:visible").evaluate_all("bs => bs.map(b => b.dataset.id)")
+                check(set(ids) == {c["id"] for c in public}, "Public catalogs shows exactly the harvested cases")
+                page.locator("#demoQ").fill(public[0]["title"])
+                check(page.locator("#moreGrid .demo-card:visible").count() == 1, "catalog filter combines with text search")
+                page.locator("#demoQ").fill("no-demo-with-this-name")
+                check(page.locator(".demo-none").is_visible(), "catalog search explains an empty result")
+                page.locator("#demoQ").fill("")
+                page.locator('.demo-chips button[data-t=""]').click()
+            page.locator("details.more-demos summary").click()
         card = page.locator(f"#demos .demo-card[data-id='{a.demo}']").first if a.demo else page.locator("#demos .demo-card").first
         if not card.is_visible():   # a demo that sits under "More demos"
             page.locator("details.more-demos summary").first.click()
