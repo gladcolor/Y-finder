@@ -23,7 +23,7 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 
 - **Tri-projection:** real world -> influence graph -> scope -> data. Shown as a graph, an editable scope card and check marks on the tabs.
 - **Honest fit labels:** every dataset is checked by rules (not by the AI) for area, time window, detail and access, with plain reasons. Example: 10 m satellite imagery is a poor fit for small mosquito habitats.
-- **Real catalogs:** about 3,100 cards (hand-curated cards, some with Yale access routes, Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in GeoLibre, World Bank indicators) plus live search of Yale and Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (Socrata, including Connecticut Open Data), Planetary Computer STAC and the web (DeepSeek Search and Fetch).
+- **Real catalogs:** about 604,000 cards. 3,126 are hand-curated or built from Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in GeoLibre and World Bank indicators. About 600,000 more were collected ahead of time from public catalogs: 153 STAC catalogs listed on STAC Index, ArcGIS Online (authoritative and Living Atlas layers) and ArcGIS Hub open data, NASA Earthdata, HDX, 54 university map libraries (OpenGeoMetadata) and AWS Open Data. Only their metadata is kept, in a SQLite full-text and spatial index (`scripts/harvest.py`). Plus live search of Yale and Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (Socrata, including Connecticut Open Data), Planetary Computer STAC and the web (DeepSeek Search and Fetch).
 - **Maps and tables:** factors measured by statistics, surveys or records get tables, marked with a Table badge; tables with place codes or town names are joined to boundaries.
 - **Previews:** every recommended dataset is drawn from its online service, or a small slice for the study area is downloaded (up to 100 MB, kept for the session only) and shown on the map or as a table preview with a trend line and CSV. Sources that need a person to download are tried by Y-finder's own headless browser, which never signs in, fills forms, accepts terms or passes robot checks.
 - **Insights while you look:** once previews are on the map, Y-finder explores them in the background, following the graph: the outcome's data first (spread, highest and lowest places, clustering by Moran's I; for points, where they concentrate, which records match the question, and whether the preview is an even sample over time), then each link into the outcome where both ends have data (Spearman rank correlation after a map join), then the other core factors. Findings appear one by one in the Insights tab with a small chart and Show on map; tested links are labelled in the graph; the AI model reads the findings against the question at the end. Pause and Stop sit on the map and in the tab.
@@ -46,8 +46,8 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 
 | What | Result | Where |
 |---|---|---|
-| Unit and API tests, no model calls | 311 pass | `tests/` |
-| Injected faults ("test the tests") | 30 of 30 caught | `scripts/mutation_check.py` |
+| Unit and API tests, no model calls | 345 pass | `tests/` |
+| Injected faults ("test the tests") | 31 of 31 caught | `scripts/mutation_check.py` |
 | Demo cases from real Yale programs | 38 cases, each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md` |
 | Fictional users (10 personas) | 190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes | `docs/persona_results.md` |
 | Independent code review (Codex CLI) | 15 findings, all fixed with regression tests | `handoff.md` |

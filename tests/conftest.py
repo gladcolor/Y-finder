@@ -12,6 +12,7 @@ os.environ.setdefault("YFINDER_LINKCHECK", "0")  # recommend_data does not open 
 os.environ.setdefault("YFINDER_TABLE_SPANS", "0")  # nor asks open data portals for a table's years
 os.environ.setdefault("YFINDER_EXPLORE_MODEL", "0")  # exploration never calls the model in tests
 os.environ.setdefault("YFINDER_EXPLORE_NAMES", "0")  # nor the reverse geocoder
+os.environ.setdefault("YFINDER_CATALOG_INDEX", os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite"))  # tests never read the 1 GB harvested index; those that need one build their own
 MUTANT = os.environ.get("YF_MUTANT")
 
 if MUTANT:
@@ -20,7 +21,10 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "resolution_always_good":
+    if MUTANT == "harvest_unsafe_urls":
+        from yfinder import harvest
+        harvest.url = lambda value: value
+    elif MUTANT == "resolution_always_good":
         fit.check_resolution = _good
     elif MUTANT == "extent_ignored":
         fit.check_extent = _good

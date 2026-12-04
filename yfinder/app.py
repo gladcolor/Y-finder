@@ -203,7 +203,7 @@ def create_app() -> Flask:
     @app.get("/api/config")
     def config():
         cat = catalog.load()
-        return jsonify(models=MODELS, default_model=DEFAULT_MODEL, catalog=cat.meta,
+        return jsonify(models=MODELS, default_model=DEFAULT_MODEL, catalog=cat.metadata(),
                        access_code=bool(ACCESS_CODE), handbooks=handbooks.count(),
                        handbook_ondemand=handbooks.can_generate(), watch_email=watch.smtp_ready(),
                        watch_consent=watch.CONSENT_TEXT, prices=PRICES)
@@ -279,12 +279,12 @@ def create_app() -> Flask:
         kind = request.args.get("kind", "any")
         access = request.args.get("access", "any")
         source = request.args.get("source", "any")
-        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated") else "any"
+        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated", "STAC", "ArcGIS Online", "ArcGIS Hub", "NASA Earthdata", "HDX", "OpenGeoMetadata", "AWS Open Data", "World Bank") else "any"
         s = session.peek(request.args.get("sid", "")) if request.args.get("sid") else None
         limit = min(int(request.args.get("limit", 30) or 30), 60)
         cat = catalog.load()
         if not q.strip() and source != "any":  # browse one source, e.g. everything collected in GeoLibre
-            items = [it for it in cat.items if source.lower() in (it.get("source") or "").lower()]
+            items = cat.browse(source, kind=kind, access=access)
             size = {}
             for it in items:
                 size[it.get("source")] = size.get(it.get("source"), 0) + 1
@@ -294,7 +294,7 @@ def create_app() -> Flask:
             sc = s.scope if s and s.scope else None
             return jsonify(results=[catalog.card(it, fit.assess(it, sc) if sc else None) for it in items[:limit]])
         res = cat.search(q, kind=kind if kind in ("any", "dataset", "tool", "method") else "any",
-                         access=access if access in ("any", "open", "yale") else "any",
+                         access=access if access in ("any", "open", "yale", "request", "paid", "unknown") else "any",
                          limit=limit, scope=s.scope if s else None, source=source)
         return jsonify(results=res)
 

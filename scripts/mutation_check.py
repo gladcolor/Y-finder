@@ -17,7 +17,7 @@ MUTANTS = ["resolution_always_good", "extent_ignored", "time_ignored", "overall_
            "acs_always_income", "socrata_first_rows", "dataverse_no_join",
            "geocode_takes_first_answer", "us_box_spans_globe", "tables_without_years",
            "already_card_without_layer", "acs_ignores_age", "feedback_keeps_everything", "rate_limit_trusts_any_header",
-           "gl_style_any_color"]
+           "gl_style_any_color", "harvest_unsafe_urls"]
 
 
 def run(mutant=None):
@@ -25,7 +25,7 @@ def run(mutant=None):
     env.pop("YF_MUTANT", None)
     if mutant:
         env["YF_MUTANT"] = mutant
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests"], cwd=ROOT, env=env, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests", "-p", "no:cacheprovider"], cwd=ROOT, env=env, capture_output=True, text=True)
     last = (r.stdout.strip().splitlines() or [""])[-1]
     return r.returncode, last
 

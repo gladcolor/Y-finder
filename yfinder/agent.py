@@ -44,7 +44,11 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    a plant) is the place itself: keep a box around it with a margin of about a kilometre, not its district.
 3. Scope -> data. For each core factor, search. Start with search_catalog (hand-curated cards, some with Yale access
    routes, Planetary Computer, Earth Engine and its community catalog, and the layers collected in GeoLibre:
-   gallery maps "gl:" and web services "gls:"). Use live sources when they can add something:
+   gallery maps "gl:" and web services "gls:"; it also holds public catalogs collected ahead of time: STAC
+   collections, ArcGIS Online and Hub layers from governments and agencies, NASA Earthdata, HDX, university map
+   libraries (OpenGeoMetadata) and AWS Open Data). For local layers such as zoning, parcels, permits, transit or
+   wetlands, call search_catalog with topic words after set_scope: the study area brings up the layers published
+   there. A result with a service_url can be drawn with map_feature_service. Use live sources when they can add something:
    search_stac_items for imagery over the study area and dates, search_yale_dataverse and
    search_yale_geoblacklight for Yale holdings and historical maps, search_arcgis_online and search_datagov for
    local and government layers, and web_search for anything else. Many factors are measured by non-spatial data:
@@ -135,10 +139,11 @@ TOOLS = [
         "assumed": {"type": "array", "items": {"type": "string", "enum": ["extent", "time", "resolution", "unit", "frequency"]},
                     "description": "scope elements you chose as defaults because the user did not state them"},
         "rationale": {"type": "string", "description": "one sentence on why this scope fits the question"}}),
-    _tool("search_catalog", "Search the Y-finder catalog: hand-curated cards (some with Yale access routes), Planetary Computer and Earth Engine datasets, Earth Engine community datasets, GeoLibre gallery maps (gl:) and GeoLibre web services (gls:), tools and methods. Results include a fit label against the current scope; \"map\": true means map_catalog_layer can draw it.", {
+    _tool("search_catalog", "Search the Y-finder catalog: hand-curated cards (some with Yale access routes), Planetary Computer and Earth Engine datasets, Earth Engine community datasets, GeoLibre gallery maps (gl:) and GeoLibre web services (gls:), tools and methods, plus an optional public metadata index (STAC, ArcGIS Online/Hub, NASA Earthdata, HDX, OpenGeoMetadata and AWS Open Data). Results include a fit label against the current scope; \"map\": true means map_catalog_layer can draw it.", {
         "query": {"type": "string", "description": "a few keywords, e.g. 'tree canopy lidar'"},
         "kind": {"type": "string", "enum": ["any", "dataset", "tool", "method"]},
-        "access": {"type": "string", "enum": ["any", "open", "yale"]},
+        "access": {"type": "string", "enum": ["any", "open", "yale", "request", "paid", "unknown"]},
+        "source": {"type": "string", "description": "any, Curated, STAC, ArcGIS Online, ArcGIS Hub, NASA Earthdata, HDX, OpenGeoMetadata, AWS Open Data, or an existing catalog source"},
         "limit": {"type": "integer", "description": "1 to 12"}}),
     _tool("search_stac_items", "Search Planetary Computer for imagery items over the study area. Draws footprints on the map. Common collections: sentinel-2-l2a, landsat-c2-l2, naip, sentinel-1-rtc, 3dep-lidar-dsm, esa-worldcover.", {
         "collection": S,
@@ -323,7 +328,7 @@ def h_set_scope(s: Session, a: dict):
 def h_search_catalog(s: Session, a: dict):
     cat = catalog_mod.load()
     res = cat.search(a["query"], kind=a.get("kind", "any"), access=a.get("access", "any"),
-                     limit=max(1, min(int(a.get("limit") or 8), 12)), scope=s.scope)
+                     limit=max(1, min(int(a.get("limit") or 8), 12)), scope=s.scope, source=a.get('source', 'any'))
     for r in res:
         s.seen[r["id"]] = cat.get(r["id"])
     compact = []
@@ -336,6 +341,8 @@ def h_search_catalog(s: Session, a: dict):
             c["fit"] = fit.short(r["fit"])
         if r.get("stac_collection"):
             c["stac_collection"] = r["stac_collection"]
+        if r.get("service_url"):
+            c["service_url"] = r["service_url"]
         if r.get("map"):
             c["map"] = True
         compact.append(c)

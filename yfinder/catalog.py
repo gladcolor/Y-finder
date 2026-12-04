@@ -9,6 +9,37 @@ from collections import Counter
 
 from . import fit
 from .config import DATA_DIR
+from .catalog_index import Index, dedup_keys
+
+# Harvested cards (yfinder/catalog_index.py: STAC, ArcGIS, NASA, HDX, university and AWS catalogs) are scored with the
+# catalog's own BM25 and weighted down, so curated and long-standing cards stay first when they match well. Harvested
+# cards then compete for a few places in each list: at most MAX_HARVESTED, one per series (a provider publishes
+# "Wetlands" or "Land Surface Temperature v1, v2, v3" many times over), and only near the study area when the card
+# says where it is.
+HARVEST_WEIGHT = 0.5
+MAX_HARVESTED = 3
+WEAK = 0.3
+FILE_TITLE = re.compile(r"[\w.-]*_[\w.-]*")  # no spaces and at least one underscore
+NOWHERE = {"", "global", "world", "worldwide", "international", "multiple", "various", "unknown"}
+
+
+def series_key(it: dict) -> str:
+    """Provider plus the first three title words: versions and siblings of one product share it."""
+    words = re.findall(r"[a-z0-9]+", (it.get("title") or "").lower())[:3]
+    return (it.get("provider") or "").lower().strip() + "|" + " ".join(words)
+
+
+def place_weight(it: dict, scope: dict | None) -> float:
+    """Harvested cards with no extent: keep one whose region names the study place, weight down one that names
+    another place, and weight down the rest a little (the fit check cannot see where they are)."""
+    if not scope or not scope.get("bbox") or it.get("bbox"):
+        return 1.0
+    region = (it.get("region") or "").lower().strip()
+    if region in NOWHERE:
+        return 0.75
+    place = (scope.get("extent_name") or "").lower()
+    names = [w for w in re.split(r"[,;/]+", region) if w.strip()]
+    return 1.0 if any(n.strip() in place for n in names) else 0.35
 
 STOP = set("""a an and are as at be by for from has have how i in into is it its me my of on or our over
 that the their them these this those to was we what when where which who why will with would can could do does
@@ -117,9 +148,7 @@ class Catalog:
             it = self.items[i]
             if kind != "any" and it.get("kind", "dataset") != kind:
                 continue
-            if access == "open" and it.get("access_class") != "open":
-                continue
-            if access == "yale" and it.get("access_class") != "yale":
+            if access != "any" and it.get("access_class") != access:
                 continue
             if source != "any" and source.lower() not in (it.get("source") or "").lower():
                 continue
@@ -149,11 +178,91 @@ class Catalog:
             if f:
                 s *= {"good": 1.15, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
             out.append((s, it, f))
+        # Re-score a bounded set of FTS candidates using the same query terms. Existing
+        # catalog IDF keeps scores comparable and preserves established curated ranking.
+        unseen_idf = math.log(1 + (self.N + 0.5) / 0.5)
+        for it in Index().search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100),
+                                 bbox=(scope or {}).get("bbox")):
+            d = Counter()
+            for field, weight in FIELD_WEIGHTS:
+                for tok in tokens(str(it.get(field, ""))):
+                    d[tok] += weight
+            dl = sum(d.values())
+            score = sum(w * self.idf.get(t, unseen_idf) * d[t] * (k1 + 1) /
+                        (d[t] + k1 * (1 - b + b * dl / max(self.avgdl, 1))) for t, w in q.items() if d[t]) * HARVEST_WEIGHT
+            if FILE_TITLE.fullmatch(it.get("title") or ""):  # "M_proposal_gdb": often a working file, sometimes a real
+                score *= 0.75                              # town layer ("waterbury_parcels"), so only a light penalty
+            score *= place_weight(it, scope)
+            title = (it.get("title") or "").lower()
+            if len(phrase) > 4 and phrase in title:
+                score *= 1.5 if title.startswith(phrase) else 1.2
+            f = fit.assess(it, scope) if scope else None
+            if f:
+                score *= {"good": 1.15, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+            out.append((score, it, f))
         out.sort(key=lambda x: -x[0])
-        return [dict(card(it, f), score=round(s, 2)) for s, it, f in out[:limit]]
+        result, seen_urls, seen_titles = [], set(), set()
+        # Prefer an existing card's metadata when two catalogs describe the same dataset.
+        base_urls, base_titles = set(), set()
+        for _, it, _ in out:
+            if it["id"] in self.by_id:
+                u, t = dedup_keys(it)
+                if u:
+                    base_urls.add(u)
+                base_titles.add(t)
+        # A search limited to one harvested source browses that source: no cap there. Elsewhere harvested cards take
+        # at most MAX_HARVESTED places while good long-standing matches remain; weak ones (under WEAK of the best
+        # score, such as a World Bank table that shares one word) give their places to further harvested cards.
+        cap = limit if source != "any" else MAX_HARVESTED
+        top = out[0][0] if out else 0
+        n_harvested, series, extra, weak = 0, set(), [], []
+        for score, it, f in out:
+            u, t = dedup_keys(it)
+            harvested = it["id"] not in self.by_id
+            if harvested and ((u and u in base_urls) or t in base_titles):
+                continue
+            if (u and u in seen_urls) or t in seen_titles:
+                continue
+            if harvested:
+                k = series_key(it)
+                if source == "any" and k in series:
+                    continue
+                series.add(k)
+                if n_harvested >= cap:
+                    extra.append((score, it, f))
+                    continue
+                n_harvested += 1
+            elif score < WEAK * top:
+                weak.append((score, it, f))
+                continue
+            if u:
+                seen_urls.add(u)
+            seen_titles.add(t)
+            result.append(dict(card(it, f), score=round(score, 2)))
+            if len(result) >= limit:
+                return result
+        for score, it, f in extra + weak:
+            result.append(dict(card(it, f), score=round(score, 2)))
+            if len(result) >= limit:
+                break
+        return result
 
     def get(self, cid: str) -> dict | None:
-        return self.by_id.get(cid)
+        return self.by_id.get(cid) or Index().get(cid)
+
+    def metadata(self):
+        counts = Index().counts()
+        meta = dict(self.meta)
+        meta['counts'] = dict(meta.get('counts', {}))
+        meta['counts']['total'] = len(self.items) + sum(counts.values())
+        meta['harvest_sources'] = counts
+        return meta
+
+    def browse(self, source, kind='any', access='any', limit=150):
+        items = [it for it in self.items if source.lower() in (it.get('source') or '').lower()
+                 and (kind == 'any' or it.get('kind', 'dataset') == kind)
+                 and (access == 'any' or it.get('access_class') == access)]
+        return (items + Index().search([], source=source, kind=kind, access=access, limit=limit))[:limit]
 
 
 def fmt_res(m) -> str:
@@ -170,6 +279,8 @@ def card(it: dict, f: dict | None = None) -> dict:
         "access": it.get("access"), "access_class": it.get("access_class"), "url": it.get("url"),
     }
     if c["kind"] == "dataset":
+        if it.get('service_url'):
+            c['service_url'] = it['service_url']
         c.update({"region": it.get("region"), "time": it.get("time"), "resolution": fmt_res(it.get("res_m")),
                   "unit": it.get("unit"), "type": it.get("type")})
         if it.get("thumbnail"):

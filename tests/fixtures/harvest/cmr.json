@@ -1,0 +1,120 @@
+{
+  "meta": {
+    "revision-id": 5,
+    "deleted": false,
+    "format": "application/iso19115+xml",
+    "provider-id": "SCIOPS",
+    "has-combine": false,
+    "user-id": "mmorahan",
+    "has-formats": false,
+    "has-spatial-subsetting": false,
+    "native-id": "NGA004",
+    "has-transforms": false,
+    "has-variables": false,
+    "concept-id": "C2108388506-SCIOPS",
+    "revision-date": "2022-03-14T15:46:46.895Z",
+    "has-temporal-subsetting": false,
+    "concept-type": "collection"
+  },
+  "umm": {
+    "DataLanguage": "eng",
+    "AncillaryKeywords": [
+      "EARTH SCIENCE > LAND SURFACE > GEOMORPHIC LANDFORMS/PROCESSES",
+      "EARTH SCIENCE > LAND SURFACE > FROZEN GROUND",
+      "EARTH SCIENCE > LAND SURFACE > SOILS"
+    ],
+    "CollectionCitations": [
+      {
+        "Title": "Calibrated Hydrothermal Parameters, Barrow, Alaska, 2013",
+        "Version": "1.0"
+      }
+    ],
+    "SpatialExtent": {
+      "GranuleSpatialRepresentation": "NO_SPATIAL"
+    },
+    "CollectionProgress": "NOT PROVIDED",
+    "ScienceKeywords": [
+      {
+        "Category": "EARTH SCIENCE",
+        "Topic": "Not provided",
+        "Term": "Not provided"
+      }
+    ],
+    "TemporalExtents": [
+      {
+        "RangeDateTimes": [
+          {
+            "BeginningDateTime": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "ProcessingLevel": {
+      "Id": "Not provided"
+    },
+    "DOI": {
+      "MissingReason": "Unknown",
+      "Explanation": "It is unknown if this record has a DOI."
+    },
+    "ShortName": "\n                  NGA004\n                ",
+    "EntryTitle": "Calibrated Hydrothermal Parameters, Barrow, Alaska, 2013",
+    "RelatedUrls": [
+      {
+        "URLContentType": "DistributionURL",
+        "Type": "GET DATA",
+        "URL": "https://doi.org/10.5440/1167674",
+        "GetData": {
+          "Format": "Not provided",
+          "MimeType": "text/html",
+          "Size": 0.0,
+          "Unit": "KB"
+        }
+      },
+      {
+        "URLContentType": "DistributionURL",
+        "Type": "GET DATA",
+        "URL": "ftp://ngee.ornl.gov/data/outgoing/fine-scale_modeling/CalibratedParameters.xlsx",
+        "GetData": {
+          "Format": "Not provided",
+          "MimeType": "text/html",
+          "Size": 0.0,
+          "Unit": "KB"
+        }
+      }
+    ],
+    "ContactGroups": [
+      {
+        "Roles": [
+          "User Services"
+        ],
+        "GroupName": "Next-Generation Ecosystem Experiments (NGEE) Arctic Project, Oak Ridge National Laboratory"
+      }
+    ],
+    "DataDates": [
+      {
+        "Date": "2022-03-14T08:00:05.126Z",
+        "Type": "CREATE"
+      }
+    ],
+    "Abstract": "A model-observation-experiment process (ModEx) is used to generate three 1D models of characteristic micro-topographical land-formations, which are capable of simulating present active layer thickness (ALT) from current climate conditions. Each column was used in a coupled calibration to identify moss, peat and mineral soil hydrothermal properties to be used in up-scaled simulations. Observational soil temperature data from a tundra site located near Barrow, AK (Area C) is used to calibrate thermal properties of moss, peat, and sandy loam soil to be used in the multiphysics Advanced Terrestrial Simulator (ATS) models. Simulation results are a list of calibrated hydrothermal parameters for moss, peat, and mineral soil hydrothermal parameters. Dataset DOI: 10.5440/1167674; https://doi.org/10.5440/1167674The Next-Generation Ecosystem Experiments: Arctic (NGEE Arctic), was a 10-year research effort (2012-2022) to reduce uncertainty in Earth System Models by developing a predictive understanding of carbon-rich Arctic ecosystems and feedbacks to climate. NGEE Arctic was supported by the Department of Energy’s Office of Biological and Environmental Research.The NGEE Arctic project had two field research sites: 1) located within the Arctic polygonal tundra coastal region on the Barrow Environmental Observatory (BEO) and the North Slope near Utqiagvik (Barrow), Alaska and 2) multiple areas on the discontinuous permafrost region of the Seward Peninsula north of Nome, Alaska.Through observations, experiments, and synthesis with existing datasets, NGEE Arctic provided an enhanced knowledge base for multi-scale modeling and contributed to improved process representation at global pan-Arctic scales within the Department of Energy’s Earth system Model (the Energy Exascale Earth System Model, or E3SM), and specifically within the E3SM Land Model component (ELM).",
+    "Version": "1.0",
+    "DataCenters": [
+      {
+        "Roles": [
+          "ARCHIVER"
+        ],
+        "ShortName": "Not provided"
+      }
+    ],
+    "Platforms": [
+      {
+        "ShortName": "Not provided"
+      }
+    ],
+    "MetadataSpecification": {
+      "URL": "https://cdn.earthdata.nasa.gov/umm/collection/v1.18.7",
+      "Name": "UMM-C",
+      "Version": "1.18.7"
+    }
+  }
+}

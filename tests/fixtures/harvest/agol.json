@@ -1,0 +1,71 @@
+{
+  "id": "c270ecbc60ea4ca48a436f3e736527d0",
+  "owner": "Brent_Rolf",
+  "created": 1389907861000,
+  "modified": 1389928791000,
+  "guid": null,
+  "name": "airport_districts_and_spheres",
+  "title": "airport_districts_and_spheres",
+  "type": "Feature Service",
+  "typeKeywords": [
+    "ArcGIS Server",
+    "Data",
+    "Feature Access",
+    "Feature Service",
+    "Service",
+    "Hosted Service"
+  ],
+  "description": "This service shows the boundaries of Airport Districts within San Bernardino County, California",
+  "tags": [
+    "LAFCO",
+    " Airport",
+    " airport districts",
+    " sphere"
+  ],
+  "snippet": "Airport Districts and Spheres of Influence",
+  "thumbnail": "thumbnail/thumbnail.png",
+  "documentation": null,
+  "extent": [
+    [
+      -117.80290601976318,
+      33.8711777403346
+    ],
+    [
+      -114.05961814378975,
+      35.76618651249564
+    ]
+  ],
+  "categories": [],
+  "spatialReference": "NAD_1983_StatePlane_California_V_FIPS_0405_Feet",
+  "accessInformation": null,
+  "classification": null,
+  "licenseInfo": "<font size='3'><span style='font-family: Arial, sans-serif; line-height: 115%;'>Every reasonable effort has\r\nbeen made to ensure the accuracy of this map.</span><span style='font-family: Arial, sans-serif; line-height: 115%;'> </span><br />\r\n\r\n<span style='line-height: 115%; font-family: Arial, sans-serif;'>San Bernardino County makes no warranty,\r\nrepresentation or guaranty of the content, sequence, accuracy, timeliness or\r\ncompleteness of the data provided herein. \r\nThe user of this map should not rely solely on the data provided herein\r\nfor any reason.  San Bernardino County\r\nshall assume no liability for any errors, omissions, or inaccuracies in the\r\ninformation provided regardless of how caused. San Bernardino County shall\r\nassume no liability for any decisions made or actions taken or not taken by the\r\ndata furnished on this map.</span></font>",
+  "culture": "en-us",
+  "properties": null,
+  "advancedSettings": null,
+  "url": "https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/airport_districts_and_spheres/FeatureServer",
+  "proxyFilter": null,
+  "access": "public",
+  "size": -1,
+  "subInfo": 0,
+  "appCategories": [],
+  "industries": [],
+  "languages": [],
+  "largeThumbnail": null,
+  "banner": null,
+  "screenshots": [],
+  "listed": false,
+  "numComments": 0,
+  "numRatings": 0,
+  "avgRating": 0,
+  "numViews": 13203,
+  "contentStatus": "public_authoritative",
+  "orgId": "aA3snZwJfFkVyDuP",
+  "scoreCompleteness": 85,
+  "groupDesignations": null,
+  "apiToken1ExpirationDate": -1,
+  "apiToken2ExpirationDate": -1,
+  "lastViewed": 1796353200000,
+  "source": "County of San Bernardino",
+  "licenseConstraintId": "custom"
+}

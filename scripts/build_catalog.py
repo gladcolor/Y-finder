@@ -186,7 +186,7 @@ def harvest_gee() -> list[dict]:
                 "id": "gee:" + gid, "kind": "dataset", "title": c.get("title", gid),
                 "provider": ", ".join(p.get("name", "") for p in c.get("providers", [])[:2]),
                 "description": clip(c.get("description")), "keywords": " ".join(c.get("keywords", [])),
-                "source": "Earth Engine", "access": "Open (Earth Engine account; YCGS supports GEE)", "access_class": "open",
+                "source": "Earth Engine", "access": "Open (Earth Engine account)", "access_class": "open",
                 "url": "https://developers.google.com/earth-engine/datasets/catalog/" + gid.replace("/", "_"),
                 "region": region_label(bbox), "bbox": bbox, "t0": t0, "t1": t1,
                 "time": f"{t0 or '?'} to {t1 or 'present'}", "res_m": res, "res_source": res_src,

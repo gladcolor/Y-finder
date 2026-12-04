@@ -1,0 +1,93 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "id": "scenes",
+  "title": "AerialDataset drone scenes",
+  "description": "Original drone observations with retained photogrammetry outputs. Locations may be generalized or withheld; points are scene locations, not footprints. Reconstructed geometry is not independent survey ground truth.",
+  "license": "other",
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://aerialdataset.com/stac/collections/scenes",
+      "type": "application/json"
+    },
+    {
+      "rel": "root",
+      "href": "https://aerialdataset.com/stac",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "https://aerialdataset.com/stac",
+      "type": "application/json"
+    },
+    {
+      "rel": "items",
+      "href": "https://aerialdataset.com/stac/collections/scenes/items",
+      "type": "application/geo+json",
+      "title": "Paginated scene features"
+    },
+    {
+      "rel": "license",
+      "href": "https://aerialdataset.com/licensing",
+      "type": "text/html",
+      "title": "Commercial licensing"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-1",
+      "type": "application/json",
+      "title": "Scene catalog 1"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-2",
+      "type": "application/json",
+      "title": "Scene catalog 2"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-3",
+      "type": "application/json",
+      "title": "Scene catalog 3"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-4",
+      "type": "application/json",
+      "title": "Scene catalog 4"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-5",
+      "type": "application/json",
+      "title": "Scene catalog 5"
+    },
+    {
+      "rel": "child",
+      "href": "https://aerialdataset.com/stac/catalogs/scenes-6",
+      "type": "application/json",
+      "title": "Scene catalog 6"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180,
+          -90,
+          180,
+          90
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2016-06-29T10:47:04.0000000Z",
+          "2026-12-02T10:02:17.0000000Z"
+        ]
+      ]
+    }
+  }
+}
