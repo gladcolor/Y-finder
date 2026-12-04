@@ -454,7 +454,8 @@
   const ICON = {
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
-    zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+    zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>',
+    style: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.8 1.6-1.6 0-.7-.4-1.1-.4-1.8 0-.9.7-1.5 1.6-1.5h1.9A4.4 4.4 0 0 0 21 11.7C21 6.9 17 3 12 3Z"/><circle cx="7.6" cy="11" r="1.1" fill="currentColor"/><circle cx="10.4" cy="7.2" r="1.1" fill="currentColor"/><circle cx="15" cy="7.4" r="1.1" fill="currentColor"/></svg>',
     dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   };
@@ -614,14 +615,16 @@
       // the glyph is the style button: it opens the style editor under the row
       return `<div class="lrow${e.visible ? '' : ' off'}" data-id="${esc(d.id)}"><button class="lsty" type="button" data-act="sty" title="Change style" aria-label="Change style of ${esc(name)}" aria-expanded="${open}"${e.sty ? '' : ' disabled'}>${layerGlyph(e)}</button>
         <div class="lmain" title="${esc(name)}${d.source ? '\n' + esc(d.source) : ''}"><div class="nm">${esc(name)}${d.session_only ? '<span class="tag" title="Downloaded to the server for this session; deleted when it ends">session</span>' : ''}</div>${sub ? `<div class="ls">${esc(sub)}</div>` : ''}</div>
-        <div class="lact"><button data-act="vis" title="${e.visible ? 'Hide' : 'Show'}" aria-label="${e.visible ? 'Hide' : 'Show'} layer">${e.visible ? ICON.eye : ICON.eyeOff}</button><button data-act="zoom" title="Zoom to layer" aria-label="Zoom to layer">${ICON.zoom}</button>${dl}<button data-act="rm" title="Remove" aria-label="Remove layer">${ICON.x}</button></div></div>${open ? `<div class="lsty-ed" data-for="${esc(d.id)}" role="group" aria-label="Style of ${esc(name)}">${styleEditor(e)}</div>` : ''}`;
+        <div class="lact">${e.sty ? `<button data-act="sty2" title="Change style and symbology" aria-label="Change style of ${esc(name)}" aria-expanded="${open}">${ICON.style}</button>` : '<span class="lgap" aria-hidden="true"></span>'}<button data-act="vis" title="${e.visible ? 'Hide' : 'Show'}" aria-label="${e.visible ? 'Hide' : 'Show'} layer">${e.visible ? ICON.eye : ICON.eyeOff}</button><button data-act="zoom" title="Zoom to layer" aria-label="Zoom to layer">${ICON.zoom}</button>${dl}<button data-act="rm" title="Remove" aria-label="Remove layer">${ICON.x}</button></div></div>${open ? `<div class="lsty-ed" data-for="${esc(d.id)}" role="group" aria-label="Style of ${esc(name)}">${styleEditor(e)}</div>` : ''}`;
     }).join('');
     $$('.lrow', list).forEach((row) => {
       const id = row.dataset.id;
       row.querySelector('[data-act=zoom]').onclick = () => fit(state.layers.get(id)?.d.bbox);
       row.querySelector('[data-act=vis]').onclick = () => toggleLayer(id);
       row.querySelector('[data-act=rm]').onclick = () => removeLayer(id);
-      row.querySelector('[data-act=sty]').onclick = () => { state.styleOpen = state.styleOpen === id ? null : id; renderLayerList(); };
+      const toggleStyle = () => { state.styleOpen = state.styleOpen === id ? null : id; renderLayerList(); };
+      row.querySelector('[data-act=sty]').onclick = toggleStyle;
+      const sty2 = row.querySelector('[data-act=sty2]'); if (sty2) sty2.onclick = toggleStyle; // the palette button opens the same editor
     });
     $$('.lsty-ed', list).forEach((box) => { const e = state.layers.get(box.dataset.for); if (e && e.sty) wireStyleEditor(box, e); });
     if (state.gisMode) loadGeoLibre();
