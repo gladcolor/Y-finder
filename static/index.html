@@ -68,6 +68,9 @@
         </div>
         <h3 class="sec-h">Or try</h3>
         <div id="examples" class="examples"></div>
+        <h3 class="sec-h">Start rough, then refine</h3>
+        <div id="roughExamples" class="examples rough-examples"></div>
+        <button type="button" class="linkbtn welcome-tour" id="takeTour">Take the tour</button>
         <p class="small muted welcome-foot">Built by <a href="https://www.huanning.me/" target="_blank" rel="noopener">Huan Ning</a>. <a href="design" target="_blank" rel="noopener">How it was built, tested and what it costs</a></p>
       </div>
       <div id="msgs" class="msgs" aria-live="polite"></div>
@@ -169,6 +172,7 @@
         <svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
       <span class="grow"></span>
+      <button type="button" id="refineFirst" class="linkbtn" hidden>Refine first</button>
       <button id="btnSend" type="submit" class="send" title="Send (Enter)">
         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
@@ -236,6 +240,14 @@
   <div id="dlgBody" class="dlg-body md"></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
+<dialog id="tour" class="dlg tour" aria-labelledby="tourTitle">
+  <div class="dlg-head"><b id="tourTitle"></b><span id="tourCount" class="muted small"></span></div>
+  <div class="dlg-body"><div id="tourPicture" class="tour-picture" aria-hidden="true"></div><p id="tourText"></p>
+    <label id="tourPreference" hidden><input id="tourRefine" type="checkbox"> Offer question refinements</label></div>
+  <div class="tour-controls"><button type="button" id="tourSkip" class="linkbtn">Skip tour</button><span class="grow"></span>
+    <button type="button" id="tourBack" class="btn ghost">Back</button><button type="button" id="tourDemo" class="btn ghost" hidden>Watch the refine demo</button>
+    <button type="button" id="tourNext" class="btn primary">Next</button></div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>

@@ -1,0 +1,4 @@
+[
+  {"id":"fixture:canopy","title":"Tree canopy cover","description":"Percent tree canopy cover per tract","source":"Fixture","bbox":[-74,40,-71,43],"t0":2010,"t1":2025,"unit":"tract","access_class":"open"},
+  {"id":"fixture:temperature","title":"Summer temperature","description":"Mean summer temperature per tract","source":"Fixture","bbox":[-74,40,-71,43],"t0":2010,"t1":2025,"unit":"tract","access_class":"open"}
+]

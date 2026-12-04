@@ -41,6 +41,13 @@ if MUTANT:
     elif MUTANT == "cog_accepts_browser_url":
         from yfinder import cog
         cog.request_args_allowed = lambda args: True
+    elif MUTANT == 'refine_missing_is_found':
+        from yfinder import refine
+        refine.readiness = lambda needs, scope=None: 'ready'
+    elif MUTANT == 'refine_browser_hint_trusted':
+        from yfinder import refine
+        _refine_note = refine.chat_note
+        refine.chat_note = lambda s, hint: str(hint) if isinstance(hint, dict) and hint.get('version') else _refine_note(s, hint)
     elif MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex

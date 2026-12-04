@@ -732,9 +732,10 @@
   // ------------------------------------------------------------------ chat
   const msgs = $('#msgs');
   function scrollChat() { const t = $('#tab-chat'); t.scrollTop = t.scrollHeight; }
-  function userMsg(text) {
+  function userMsg(text, tag) {
     $('#welcome').hidden = true;
     const d = document.createElement('div'); d.className = 'msg user'; d.textContent = text; msgs.appendChild(d); scrollChat();
+    if (tag) { const t = document.createElement('small'); t.className = 'refined-tag'; t.textContent = tag; d.prepend(t); }
   }
   // A bot message is: one collapsible status line, a row of result pills, the answer text, quick replies, sources.
   function botMsg() {
@@ -771,21 +772,180 @@
   }
 
   // ------------------------------------------------------------------ progress: the Frame and Data tabs get a check mark
+  const REFINE_DIRS = {
+    fit: ['Fit the data', 'Find three different ways to ask what the available data can answer.'],
+    deeper: ['Deeper', 'Ask why or how, or who is most affected.'],
+    focused: ['Focused', 'Keep one outcome, one main factor and one group.'],
+    larger: ['Larger', 'Compare more places or study a wider area or longer period.'],
+    smaller: ['Smaller', 'Study one neighborhood, site or season in finer detail.'],
+    specific: ['Specific', 'Name the measures, place, years and unit to test.'],
+    method: ['Method', 'Use an analysis design the data supports, named plainly.'],
+    case: ['Case study', 'Choose one well-covered place or event and explain why it is useful.'],
+  };
+  const REFINE_HEADS = {
+    fit: 'Versions the data can answer', deeper: 'Deeper versions of your question', focused: 'More focused versions',
+    larger: 'Versions at a larger scale', smaller: 'Versions at a smaller scale', specific: 'More specific versions',
+    method: 'Versions built on a method', case: 'Case study versions',
+  };
+  const ROUGH_EXAMPLES = [
+    'Does green space make people healthier?',
+    'Why does flooding affect some places more than others in Bangladesh?',
+    'Are clinics too far from people in Kenya?',
+    'How is forest loss changing the Amazon?',
+  ];
+  state.refineOn = local.get('yf_refine') !== '0';
+  const refineToggle = document.createElement('button');
+  refineToggle.id = 'refineToggle'; refineToggle.type = 'button'; refineToggle.className = 'refine-toggle';
+  refineToggle.innerHTML = '<i aria-hidden="true"></i>Refine'; $('#btnAttach').after(refineToggle);
+  function refineControls() {
+    const on = state.refineOn;
+    document.body.classList.toggle('refine-off', !on);
+    refineToggle.setAttribute('aria-pressed', String(on));
+    refineToggle.title = `Refine suggestions are ${on ? 'on' : 'off'}: Y-finder ${on ? 'offers' : 'can offer'} better versions of your question, checked against the data. Click to turn ${on ? 'off' : 'on'}.`;
+    $('#refineFirst').hidden = !on || state.busy || $('#q').value.trim().split(/\s+/).filter(Boolean).length < 5;
+    $('#tourRefine').checked = on;
+  }
+  function setRefine(on) {
+    state.refineOn = on; local.set('yf_refine', on ? '1' : '0'); refineControls();
+    if (!on) toast('Refine suggestions are off. Use the Refine switch beside Attach to turn them back on.');
+  }
+  refineToggle.onclick = () => setRefine(!state.refineOn);
+  $('#q').addEventListener('input', refineControls);
+  $('#refineFirst').onclick = () => startRefine($('#q').value, 'fit', true);
+  refineControls();
+
+  function directionChips(question, draft, selected) {
+    const row = document.createElement('div'); row.className = 'refine-directions';
+    const label = document.createElement('span'); label.textContent = 'Refine the question:'; row.appendChild(label);
+    Object.entries(REFINE_DIRS).forEach(([key, [title, tip]]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = title; b.title = tip;
+      b.className = 'refine-chip'; if (selected === key) b.setAttribute('aria-pressed', 'true');
+      b.onclick = () => { if (!row.classList.contains('used')) startRefine(question, key, draft); }; row.appendChild(b);
+    });
+    return row;
+  }
+  function refineCard(request) {
+    $('#welcome').hidden = true;
+    const el = document.createElement('div'); el.className = 'msg bot refine-card';
+    el.innerHTML = `<div class="refine-heading"><b>${esc(REFINE_HEADS[request.direction] || 'Refined versions of your question')}</b><span class="refine-cost small muted"></span></div>
+      <p class="refine-from">From: “${esc(request.question)}”</p><div class="refine-versions" aria-live="polite"><p class="muted">Finding better questions...</p></div>
+      <p class="refine-foot small muted">Checked against the Y-finder catalog. The full search also looks at live sources.</p>`;
+    if (request.draft) $('.refine-from', el).after(directionChips(request.question, true, request.direction));
+    msgs.appendChild(el); scrollChat();
+    return { el, request, versions: [], checks: {} };
+  }
+  function renderRefineVersion(card, v, i) {
+    const node = document.createElement('section'); node.className = 'refine-version checking'; node.dataset.i = i;
+    node.innerHTML = `<b class="refine-question">${esc(v.question)}</b><p>${esc(v.change)}</p><p>Why it is better: ${esc(v.why)}</p>
+      <details class="refine-data"><summary>Checking data...</summary><div></div></details><div class="refine-actions">
+      <button type="button" class="btn ghost" data-r="search">Search data for this</button><button type="button" class="btn ghost" data-r="further">Refine further</button><button type="button" class="linkbtn" data-r="edit">Edit</button></div>`;
+    $('[data-r=search]', node).onclick = () => send(v.question, { id: card.id, i }, `Refined · ${REFINE_DIRS[v.direction]?.[0] || v.direction}`);
+    $('[data-r=further]', node).onclick = () => {
+      let row = $('.refine-directions', node); if (row) { row.hidden = !row.hidden; return; }
+      row = directionChips(v.question, false); node.appendChild(row); scrollChat();
+    };
+    $('[data-r=edit]', node).onclick = () => { $('#q').value = v.question; switchTab('chat'); autosize(); refineControls(); $('#q').focus(); };
+    return node;
+  }
+  function handleRefine(ev, card) {
+    if (ev.type === 'session') { state.sid = ev.sid; store.set('yf_sid', ev.sid); }
+    if (ev.type === 'refine_candidates') {
+      card.id = ev.id; card.versions = ev.versions; const box = $('.refine-versions', card.el); box.innerHTML = '';
+      ev.versions.forEach((v, i) => box.appendChild(renderRefineVersion(card, v, i)));
+    } else if (ev.type === 'refine_check') {
+      card.checks[ev.i] = ev; const n = $(`.refine-version[data-i="${ev.i}"]`, card.el); if (!n) return;
+      n.className = 'refine-version ' + ev.readiness;
+      const found = ev.needs.filter((x) => x.found).length;
+      const label = { ready: 'Ready', partial: 'Partial', gaps: 'Gaps' }[ev.readiness];
+      $('summary', n).textContent = label ? `${label}: data found for ${found} of ${ev.needs.length} needs` : 'Data not checked in time';
+      $('.refine-data div', n).innerHTML = ev.needs.map((x) => `<p><b>${esc(x.measure)}</b>: ${x.best ? `${safeUrl(x.best.url) ? `<a href="${esc(safeUrl(x.best.url))}" target="_blank" rel="noopener">${esc(x.best.title)}</a>` : esc(x.best.title)} · ${esc(x.best.source || '')} ${fitBadges(x.best.fit)}` : esc(x.note || 'No relevant source found')}</p>`).join('');
+      const box = $('.refine-versions', card.el);
+      [...box.children].sort((a, b) => {
+        const rank = (x) => ({ready: 0, partial: 1, gaps: 2}[card.checks[+x.dataset.i]?.readiness] ?? 3);
+        return rank(a) - rank(b) || +a.dataset.i - +b.dataset.i;
+      }).forEach((x) => box.appendChild(x));
+    } else if (ev.type === 'done') {
+      const c = $('.refine-cost', card.el); c.textContent = `${ev.elapsed} s · ${fmtCost(ev.cost_usd)}`;
+      c.title = `Estimated cost: $${(ev.cost_usd || 0).toFixed(4)} · ${ev.model}`;
+    } else if (ev.type === 'error') {
+      const p = document.createElement('p'); p.className = 'err'; p.textContent = ev.message; card.el.appendChild(p);
+      $$('.checking summary', card.el).forEach((x) => { x.textContent = 'Check interrupted'; });
+    }
+    scrollChat();
+  }
+  async function startRefine(question, direction = 'fit', draft = false) {
+    question = question.trim(); if (state.busy || !question) return;
+    state.busy = true; $('#btnSend').disabled = true; $('#q').value = ''; autosize(); refineControls(); switchTab('chat');
+    if (state.restoring) await state.restoring;
+    const request = { question, direction, draft }; if (!state.conv) convStart(question);
+    const t = { r: request, ev: [] }; state.conv.turns.push(t); const card = refineCard(request);
+    try {
+      const r = await fetch('api/refine', { method: 'POST', headers: headers(), body: JSON.stringify({sid: state.sid, ...request}) });
+      if (!r.ok) { if (r.status === 401) askCode(); throw new Error((await r.json()).error || r.statusText); }
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', finished = false;
+      for (;;) {
+        const {value, done} = await reader.read(); if (done) break; buf += dec.decode(value, {stream: true});
+        let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          for (const line of chunk.split('\n')) if (line.startsWith('data: ')) {
+            const ev = JSON.parse(line.slice(6)); convRecord(t, ev); handleRefine(ev, card); if (ev.type === 'done') finished = true;
+          }
+        }
+      }
+      if (!finished && !t.ev.some((e) => e.type === 'error')) throw new Error('Refinement interrupted. Please try again.');
+    } catch (err) { const ev = {type: 'error', message: err.message}; convRecord(t, ev); handleRefine(ev, card); }
+    finally { state.busy = false; $('#btnSend').disabled = false; refineControls(); convSave(); }
+  }
+
+  const TOUR_STEPS = [
+    ['Start with a rough idea', 'Type a question, even a vague one, or attach a proposal. Y-finder helps you sharpen it, the way an advisor would.'],
+    ['Refine before you search', 'Refine first offers three better versions. Each is checked against the catalog, so you see which ones the data can answer.'],
+    ['Refine again after the search', 'Under each answer, pick a direction: deeper, more focused, larger, smaller, more specific, a method or a case study. The data found, its fit and its gaps shape the next versions.'],
+    ['Keep going, or switch it off', 'Refine further branches off in a new direction; Search data for this runs the full search. The Refine switch by the question box turns suggestions off at any time.'],
+  ];
+  let tourStep = 0;
+  function showTourStep() {
+    $('#tourTitle').textContent = TOUR_STEPS[tourStep][0]; $('#tourText').textContent = TOUR_STEPS[tourStep][1];
+    $('#tourCount').textContent = `${tourStep + 1} of 4`; $('#tourBack').hidden = !tourStep;
+    $('#tourNext').textContent = tourStep === 3 ? 'Start' : 'Next'; $('#tourDemo').hidden = tourStep !== 3;
+    $('#tourPreference').hidden = tourStep !== 3; $('#tourRefine').checked = state.refineOn;
+    const pic = $('#tourPicture');
+    const ask = (extra) => `<div class="tour-ask"><div class="tour-q">Does green space make people healthier?</div><div class="tour-bar">${extra}<span class="send"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>`;
+    const ver = (cls, q, status) => `<section class="refine-version ${cls}"><b class="refine-question">${q}</b><p class="tour-status">${status}</p></section>`;
+    const v1 = 'Across New York City census tracts in 2020, did adult obesity differ between tracts with more and less tree canopy?';
+    pic.innerHTML = tourStep === 0 ? ask('<span class="tour-clip"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="refine-toggle" aria-pressed="true"><i></i>Refine</span><span class="grow"></span>') :
+      tourStep === 1 ? ask('<span class="grow"></span><span class="tour-link">Refine first</span>') +
+        ver('ready', v1, 'Ready: data found for 2 of 2 needs') +
+        ver('partial', 'How did the link between tree canopy and adult asthma differ between New York City and New Haven tracts in 2020?', 'Partial: data found for 1 of 2 needs') :
+      tourStep === 2 ? '<p class="tour-answer">Tract canopy and CDC PLACES health estimates fit the scope; hospital visits by tract are not public.</p><div class="strip"><span class="rpill"><b>Graph</b> 9 factors</span><span class="rpill"><b>Data</b> 5 of 7 fit</span></div>' :
+        `<section class="refine-version ready"><b class="refine-question">${v1}</b><div class="refine-actions"><span class="btn ghost">Search data for this</span><span class="btn ghost">Refine further</span><span class="linkbtn">Edit</span></div></section>`;
+    if (tourStep === 2) { const row = directionChips('', false); $$('button', row).forEach((b) => { b.disabled = true; b.tabIndex = -1; }); pic.appendChild(row); }
+  }
+  function openTour() { if (state.busy) return; $('#dlg').close(); tourStep = 0; showTourStep(); $('#tour').showModal(); }
+  function closeTour() { local.set('yf_tour_seen', '1'); $('#tour').close(); }
+  $('#tour').addEventListener('cancel', () => local.set('yf_tour_seen', '1'));
+  $('#tourSkip').onclick = closeTour; $('#tourBack').onclick = () => { tourStep--; showTourStep(); };
+  $('#tourNext').onclick = () => { if (tourStep === 3) closeTour(); else { tourStep++; showTourStep(); } };
+  $('#tourDemo').onclick = () => { closeTour(); playDemo('refine_student'); };
+  $('#tourRefine').onchange = () => setRefine($('#tourRefine').checked); $('#takeTour').onclick = openTour;
+
   const STEPS = ['frame', 'scope', 'data', 'map'];
   function step(name, status) {
     const tab = { frame: 'frame', scope: 'frame', data: 'data' }[name]; if (!tab) return;
     $(`.tabs button[data-tab="${tab}"]`).classList.toggle('done', status === 'done');
   }
 
-  async function send(text) {
+  async function send(text, refineHint, tag) {
     text = (text || '').trim(); if (!text || state.busy) return;
     state.busy = true; $('#btnSend').disabled = true; switchTab('chat');
+    refineControls(); $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
     if (state.restoring) await state.restoring;
     if (!state.graph) step('frame', 'active');
-    userMsg(text); $('#q').value = ''; autosize();
+    userMsg(text, tag); $('#q').value = ''; autosize();
     const m = botMsg(); const turn = convTurn(text); m.turn = state.conv.turns.length - 1;
+    if (tag) turn.tag = tag;
     try {
-      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text }) });
+      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text, ...(refineHint ? {refine: refineHint} : {}) }) });
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         if (r.status === 401) { askCode(); }
@@ -804,8 +964,10 @@
     } catch (err) {
       m.seg('md').innerHTML = `<p style="color:var(--poor)">${esc(err.message || err)}</p>`;
       convRecord(turn, { type: 'error', message: String(err.message || err) });
+      m.failed = true; $('.refine-row', m.el)?.remove();
     } finally {
       m.thinking.remove(); state.busy = false; $('#btnSend').disabled = false; scrollChat(); convSave();
+      refineControls();
       if (m.recs) watchPreviews(false);
     }
   }
@@ -821,7 +983,7 @@
         m.lastChip.appendChild(ul);
       } break;
       case 'choices': m.choices = ev; break;
-      case 'graph': state.graph = ev.graph; renderGraph(); step('frame', 'done');
+      case 'graph': m.graphQuestion = ev.graph.question; state.graph = ev.graph; renderGraph(); step('frame', 'done');
         if (m.pill) m.pill('graph', `<b>Graph</b> ${ev.graph.nodes.length} factors`, () => switchTab('frame')); break;
       case 'scope': state.scope = ev.scope; renderScope(); step('scope', 'done'); if (m.pill) {
         const s = ev.scope; const t0 = String(s.time_start || '').slice(0, 7), t1 = String(s.time_end || '').slice(0, 7);
@@ -866,6 +1028,10 @@
         if (m.choices && m.choices.options && m.choices.options.length) {
           const box = m.seg('choices');
           m.choices.options.forEach((o) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { box.classList.add('used'); send(o); }; box.appendChild(b); });
+        }
+        if (m.graphQuestion && !m.failed && m.el) {
+          $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
+          const row = directionChips(m.graphQuestion, false); row.classList.add('refine-row'); m.tail.appendChild(row);
         }
         m.model = String(ev.model || '').replace(/^recorded\s*·\s*/, '') || undefined; // the model that answered, for the feedback row
         if (!m.fb && state.conv && !m.failed) feedbackRow(m); // a failed turn is not an answer to rate
@@ -2051,8 +2217,10 @@
     $('#welcome').hidden = true;
     const quiet = { chip() {}, addText() {}, seg() { return document.createElement('div'); } };
     for (const t of c.turns) {
+      if (t.r) { const card = refineCard(t.r); t.ev.forEach((ev) => handleRefine(ev, card)); continue; }
       if (t.q == null) { t.ev.forEach((ev) => handle(ev, quiet)); continue; }
-      userMsg(t.q); const m = botMsg(); m.turn = c.turns.indexOf(t);
+      $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
+      userMsg(t.q, t.tag); const m = botMsg(); m.turn = c.turns.indexOf(t);
       t.ev.forEach((ev) => handle(ev, m));
       if (!t.ev.some((e) => e.type === 'done')) { $('.st', m.act).className = 'st ok'; $('.lbl', m.act).textContent = 'Interrupted'; }
     }
@@ -2214,7 +2382,15 @@
         if (st.type === 'upload') {
           $('#attachInfo').hidden = false; $('#attachInfo').innerHTML = `Attached <b>${esc(st.name)}</b> (${esc(st.words)} words).`;
           demoNote(`${demo.who.split(' (')[0]} attaches a proposal (${st.words} words). Y-finder reads it with the next message.`); await wait(2200 / sp());
+        } else if (st.type === 'refine') {
+          switchTab('chat'); demoNote(st.note || 'Start with a rough idea and compare questions the catalog can support.');
+          const request = {question: st.question, direction: st.direction, draft: st.draft};
+          const card = refineCard(request); const t = {r: request, ev: []}; state.conv.turns.push(t);
+          for (const ev of st.events) { if (state.demo.stop) break; await pace(ev); convRecord(t, ev); handleRefine(ev, card); }
+          if (Number.isInteger(st.chosen)) { const n = $(`.refine-version[data-i="${st.chosen}"]`, card.el); n?.classList.add('chosen'); n?.scrollIntoView({block:'nearest'}); }
+          await wait(2000 / sp());
         } else if (st.type === 'turn') {
+          if (st.note) demoNote(st.note);
           switchTab('chat'); userMsg(st.message); await wait(500 / sp());
           const m = botMsg(); const t = convTurn(st.message); m.turn = state.conv.turns.length - 1;
           for (const ev of st.events) {
@@ -2270,6 +2446,7 @@
 
 **Privacy.** Do not paste protected or confidential data. Questions are sent to an OpenAI model to generate answers, and web searches go to ${state.config && state.config.web_search === 'deepseek' ? "DeepSeek's search service" : "OpenAI's web search"}. Your conversations are saved in this browser only; delete them from the conversation list. Data files you or Y-finder download are kept on the server only for your session (about 6 hours after your last action) and then deleted, along with their map layers.`);
     $('#dlg').showModal();
+    const tourButton = document.createElement('button'); tourButton.className = 'btn ghost'; tourButton.textContent = 'Take the tour'; tourButton.onclick = openTour; $('#dlgBody').appendChild(tourButton);
   };
   function askCode() {
     const c = prompt('This Y-finder server needs an access code:'); if (c) { state.code = c; store.set('yf_code', c); }
@@ -2278,6 +2455,8 @@
   // examples
   $('#examples').innerHTML = EXAMPLES.map(([label, q], i) => `<button class="example" data-i="${i}" title="${esc(q)}">${esc(label)}</button>`).join('');
   $$('.example').forEach((b) => { b.onclick = () => send(EXAMPLES[+b.dataset.i][1]); });
+  $('#roughExamples').innerHTML = ROUGH_EXAMPLES.map((q, i) => `<button class="example rough-example" data-i="${i}">${esc(q)}</button>`).join('');
+  $$('.rough-example').forEach((b) => { b.onclick = () => state.refineOn ? startRefine(ROUGH_EXAMPLES[+b.dataset.i], 'fit', true) : send(ROUGH_EXAMPLES[+b.dataset.i]); });
 
   // config
   getJSON('api/config').then((c) => {
@@ -2296,5 +2475,8 @@
     $('#welcome').hidden = true; msgs.innerHTML = '<div class="muted small">Restored your last session. Earlier messages are not shown.</div>';
   }).catch(() => { state.sid = ''; store.set('yf_sid', ''); });
 
-  window.YF = { state, send, map, addLayer, removeLayer, toggleLayer }; // for debugging and browser tests
+  const opening = new URLSearchParams(location.search);
+  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
+  if (opening.has('demo')) playDemo(opening.get('demo'));
+  window.YF = { state, send, map, addLayer, removeLayer, toggleLayer, startRefine, openTour }; // for debugging and browser tests
 })();

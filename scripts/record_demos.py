@@ -19,7 +19,7 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # recordings capture the agent only; previews run live in the app
-from yfinder import agent, fit, models, session  # noqa: E402
+from yfinder import agent, fit, models, refine, session  # noqa: E402
 from yfinder.config import DATA_DIR  # noqa: E402
 from yfinder.personas import evaluate, record_from_events  # noqa: E402
 from yfinder.session import Session  # noqa: E402
@@ -79,6 +79,8 @@ def record(case, model):
     s = Session(sid=uuid.uuid4().hex)
     s.citations = set()
     steps, layers = [], {}
+    selected = None
+    refine_validation = None
     t0 = time.time()
     for st in case["steps"]:
         st = dict(st)
@@ -86,9 +88,32 @@ def record(case, model):
             text = open(os.path.join(DATA_DIR, st.pop("text_file")), encoding="utf-8").read()
             s.proposal = {"name": st["name"], "text": text, "used": False}
             st["words"] = len(text.split())
+        elif st['type'] == 'refine':
+            q = st.get('question') or (s.graph or {}).get('question')
+            st['question'] = q
+            st['events'] = list(refine.run(s, q, st.get('direction', 'fit'), st.get('draft', False)))
+            if st.get('choose'):
+                r = s.refines[st['events'][0]['id']]
+                candidates = sorted(range(len(r['versions'])), key=lambda i:
+                                    ({'ready': 0, 'partial': 1, 'gaps': 2}[r['checks'][i]['readiness']],
+                                     -sum(n['found'] for n in r['checks'][i]['needs']), i))
+                i = candidates[0]
+                if r['checks'][i]['readiness'] == 'gaps':
+                    raise ValueError('The refine demo has no supported version to choose.')
+                st['chosen'] = i
+                selected = dict(id=r['id'], i=i, question=r['versions'][i]['question'],
+                                sources=[n['best']['ref'] for n in r['checks'][i]['needs'] if n['found']],
+                                readiness=r['checks'][i]['readiness'])
         elif st["type"] == "turn":
+            kwargs = {}
+            if st.get('choose'):
+                if selected is None:
+                    raise ValueError('No refined version selected.')
+                st['message'] = selected['question']
+                st['refine'] = {k: selected[k] for k in ('id', 'i')}
+                kwargs['refine'] = st['refine']
             events = []
-            for ev in agent.run_turn(s, st["message"], model=model):
+            for ev in agent.run_turn(s, st["message"], model=model, **kwargs):
                 if ev["type"] in ("status", "session"):
                     continue
                 if ev["type"] == "layer" and ev["layer"].get("kind") == "geojson":
@@ -98,6 +123,11 @@ def record(case, model):
                 events.append(ev)
             st["events"] = events
             st["tool_calls"] = getattr(s, "last_tool_log", [])
+            if selected and st.get('choose'):
+                kept = sorted(set(selected['sources']) & {p['ref'] for p in s.picks})
+                refine_validation = dict(readiness=selected['readiness'], proposed_sources=selected['sources'], retained=kept)
+                if not kept:
+                    raise ValueError('The full search did not retain a source from the refinement check.')
             print(f"  {case['id']}: turn done, {sum(e['type'] == 'tool' and e.get('state') == 'done' for e in events)} tools, "
                   f"{next((e['elapsed'] for e in events if e['type'] == 'done'), '?')}s", flush=True)
         elif st.get("action") == "scope_edit":
@@ -122,6 +152,9 @@ def record(case, model):
     demo.update({k: case[k] for k in ("group", "theme", "program", "program_url", "based_on") if case.get(k)})  # Yale research cases name their real program
     demo.update({"recorded": dt.date.today().isoformat(), "model": model, "seconds": round(time.time() - t0),
                  "steps": steps, "layers": layers, "final_state": final, "eval": rec["eval"]})
+    if refine_validation:
+        demo['refine_validation'] = refine_validation
+        final['refines'] = s.refines
     path = os.path.join(OUT, case["id"] + ".json")
     if not rec["eval"]["all"] and os.path.exists(path) and not FORCE:
         # keep the previous good recording; save the failed one beside it for inspection

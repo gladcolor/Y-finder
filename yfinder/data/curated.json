@@ -120,7 +120,7 @@
    "title": "CDC PLACES local health estimates",
    "provider": "CDC",
    "description": "Model-based estimates of asthma, diabetes, obesity, mental distress and 30+ other measures for tracts and ZCTAs.",
-   "keywords": "health outcomes asthma diabetes obesity chronic disease prevalence tract public health",
+   "keywords": "health outcomes asthma diabetes obesity chronic disease prevalence tract public health general health self-rated poor health depression mental distress physical distress high blood pressure cholesterol coronary heart disease stroke COPD cancer arthritis kidney disease physical inactivity smoking binge drinking sleep health insurance disability loneliness food insecurity",
    "access": "Open",
    "access_class": "open",
    "url": "https://www.cdc.gov/places/",

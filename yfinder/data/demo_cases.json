@@ -2704,6 +2704,21 @@
     ],
     "tool_used": "map_catalog_layer"
    }
+  },
+  {
+   "id": "refine_student",
+   "title": "From a rough idea to a question with data",
+   "field": "Health and access",
+   "who": "A student starting a study of clinic access in Kenya",
+   "shows": ["Refine before searching", "Choose a supported question", "Refine again using the found data"],
+   "group": "refine",
+   "theme": "Health",
+   "steps": [
+    {"type": "refine", "question": "Are clinics too far from people in Kenya?", "direction": "fit", "draft": true, "choose": "best", "note": "Start rough. Compare three questions and check what the catalog can support."},
+    {"type": "turn", "choose": "refined", "note": "Choose the best supported version. The full search verifies its scope and data leads."},
+    {"type": "refine", "direction": "specific", "draft": false, "note": "Now refine again. The found data, its detail and its gaps shape the next questions."}
+   ],
+   "checks": {"graph_min_nodes": 7, "picks_min": 2, "no_unverified": true}
   }
  ]
 }
