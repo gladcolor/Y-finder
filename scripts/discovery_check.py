@@ -19,8 +19,9 @@ from harvest import lock
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--seconds', type=int, default=240)
-    parser.add_argument('--probes', type=int, default=24)
+    parser.add_argument('--seconds', type=int, default=2700)
+    parser.add_argument('--probes', type=int, default=300)
+    parser.add_argument('--harvest-seconds', type=int, default=2700)
     args = parser.parse_args()
     directory = RUNTIME_DIR / 'harvest'
     held = lock(directory)  # noqa: F841
@@ -30,10 +31,9 @@ def main():
     hs.harvest_discovery = lambda job: pd.discover(job, max_probes=args.probes)
     discovery = Harvester('discovery', directory, seconds=args.seconds)
     discovery.run()
-    ps.PER_PORTAL = 100
     families = {}
     for family in ps.FAMILIES:
-        job = Harvester(family, directory, limit=2000, seconds=60)
+        job = Harvester(family, directory, limit=ps.PER_FAMILY, seconds=args.harvest_seconds)
         job.run()
         families[family] = dict(cards=len(job.seen), counts=dict(job.counts), notes=job.notes, complete=job.state.get('complete'))
     news = record_run(directory)

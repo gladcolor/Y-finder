@@ -31,7 +31,7 @@ def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
         return [(ALL, None, 36000)]
     plan = [(('agol', 'cmr', 'hdx', 'hub'), 3, 7200), (('aws',), None, 1800), (('found',), None, 60)]
     if day.weekday() == 5:
-        plan.append((('discovery',), None, 3600))
+        plan.append((('discovery',), None, 2700))
     if day.weekday() == 6:
         plan.append((('stac', 'ogm', 'gibs'), None, 7200))
         plan.append((('socrata', 'ckan', 'csw', 'records'), None, 3600))

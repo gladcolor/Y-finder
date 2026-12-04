@@ -178,8 +178,9 @@ def test_dead_web_links_are_marked_unverified(monkeypatch):
         res, _ev, _label = agent.h_recommend_data(s, {"picks": [dict(blank, ref="https://broken.example.org/data"),
                                                                   dict(blank, ref="https://works.example.org/data")],
                                                         "methods": [], "next_steps": []})
-        by = {p["ref"]: p for p in s.picks}
+        by = {p["ref"]: p for p in s.picks}  # marked before the answer returns, not by a background check
         assert by["https://broken.example.org/data"]["verified"] == "unverified" and by["https://works.example.org/data"]["verified"] == "web"
         assert "broken.example.org" in res["dead_links"] and "works.example.org" not in res["dead_links"]
+        agent.wait_link_checks()
     finally:
         session.reset(s.sid)

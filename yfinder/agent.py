@@ -11,6 +11,7 @@ import math
 import re
 import time
 import traceback
+import threading
 
 from openai import OpenAI
 
@@ -807,11 +808,15 @@ def _ui_picks(s: Session) -> list[dict]:
     return out
 
 
+_link_evidence = threading.local()
+
+
 def _link_dead(url: str) -> bool:
     """True only when a link clearly does not open: no such host, refused connection, broken TLS, 404 or 410.
     Sites that block scripts (403, 405, 429), redirect, or answer slowly count as working. Redirects are not followed."""
     import requests
     from urllib.parse import urlparse
+    _link_evidence.positive = False
     try:
         host = urlparse(url).hostname
     except ValueError:
@@ -821,6 +826,7 @@ def _link_dead(url: str) -> bool:
     try:
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Y-finder link check)"}, timeout=(5, 8), stream=True, allow_redirects=False)
         code = r.status_code
+        _link_evidence.positive = 200 <= code < 300
         r.close()
         return code in (404, 410)
     except requests.Timeout:
@@ -829,19 +835,59 @@ def _link_dead(url: str) -> bool:
         return True
 
 
-def _check_web_links(picks: list[dict]) -> list[str]:
-    """Links found by web search are opened once; the dead ones are marked unverified so they never count as data."""
+def _check_web_links(picks: list[dict], kinds: tuple = ("web",)) -> list[str]:
+    """Links found by web search are opened once; the dead ones are marked unverified so they never count as data.
+    A link that answered 2xx is marked link_checked, so the found-card writer reuses the answer instead of asking again."""
     import concurrent.futures as cf
     import os
-    web = [p for p in picks if p["verified"] == "web" and str(p.get("url") or "").startswith(("http://", "https://"))]
+    web = [p for p in picks if p["verified"] in kinds and str(p.get("url") or "").startswith(("http://", "https://"))]
     if not web or os.environ.get("YFINDER_LINKCHECK", "1") == "0":
         return []
+    def check(p):
+        _link_evidence.positive = False
+        dead = _link_dead(p['url'])
+        p['link_checked'] = not dead and _link_evidence.positive
+        return dead
     with cf.ThreadPoolExecutor(min(8, len(web))) as ex:
-        dead = [p for p, d in zip(web, ex.map(lambda p: _link_dead(p["url"]), web)) if d]
+        dead = [p for p, d in zip(web, ex.map(check, web)) if d]
     for p in dead:
         p["verified"] = "unverified"
         p["link_dead"] = True
     return [p["ref"] for p in dead]
+
+
+_link_slots = threading.BoundedSemaphore(4)
+_link_workers = set()
+_link_workers_lock = threading.Lock()
+
+
+def wait_link_checks():
+    """Drain background checks for deterministic shutdown/testing, never on the request path."""
+    with _link_workers_lock:
+        workers = list(_link_workers)
+    for worker in workers:
+        worker.join()
+
+
+def _start_link_checks(picks, catalog):
+    """After the answer: open the links of live-search picks (web links were opened already), then write found cards."""
+    if not picks or not _link_slots.acquire(blocking=False):
+        return
+    def work():
+        try:
+            _check_web_links([p for p in picks if "link_checked" not in p], kinds=("search",))
+            from . import found
+            found.learn(picks, catalog)
+        except Exception:
+            pass  # best-effort metadata learning must not interrupt an answer
+        finally:
+            _link_slots.release()
+            with _link_workers_lock:
+                _link_workers.discard(threading.current_thread())
+    worker = threading.Thread(target=work, name='dataset-links', daemon=True)
+    with _link_workers_lock:
+        _link_workers.add(worker)
+    worker.start()
 
 
 def h_recommend_data(s: Session, a: dict):
@@ -880,9 +926,8 @@ def h_recommend_data(s: Session, a: dict):
             "stac_collection": (meta.get("stac") or {}).get("collection") or "", "map": mappable(meta),
             "data_type": "table" if (meta.get("data_type") == "table" or p.get("data_type") == "table") else "spatial",
             "t0": meta.get("t0"), "t1": meta.get("t1"), "bbox": fit.dataset_bbox(meta), "meta": meta})
-    dead = _check_web_links(new)
-    from . import found
-    found.learn(new, catalog_mod.load())
+    dead = _check_web_links(new)  # web links: a dead one never counts as data, and the model is told to replace it
+    _start_link_checks(new, catalog_mod.load())  # live-search links and found cards: after the answer, never waited for
     refs = {p["ref"] for p in new}
     s.picks = [p for p in s.picks if p["ref"] not in refs] + new
     s.picks = s.picks[-25:]

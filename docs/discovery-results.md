@@ -1,112 +1,154 @@
-# Source discovery and learning
+# Source discovery, round 2
 
-Implementation and local validation, 2026-12-04. Work is restricted to the `discover` worktree. No commit, push, deployment, key-file access, sign-in or language-model call was performed.
+Verified on 2026-12-04 in the `discover` worktree. No commit, push, deployment, key-file access, sign-in, terms acceptance, embedding or language-model call was performed. Protected files and ranking constants were not edited.
 
-## Files
+## Changes
 
-New production modules:
+- `recommend_data` returns without waiting for public-link checks or disk writes. Four bounded background workers call the existing checker once, record positive 2xx evidence, and pass only those picks to Found storage. Redirects, blocked responses and timeouts cannot become learned cards. The existing allowlist, URL restrictions, catalog exclusion, storage locks and caps remain. A blocked fake check proves the recommendation returns before the check is released.
+- CKAN uses a spatial `package_search` filter covering SHP, GeoJSON, KML/KMZ, GPKG, GeoTIFF/COG, WMS/WFS/WMTS, ArcGIS REST, spatial extras, and CSV with a declared latitude/longitude pair. The same response supplies the filtered portal count. Normalization still rejects records without spatial evidence.
+- Socrata enumerates map assets and datasets, selects declared geometry/location schemas, and caches the selected inventory for one day. Its Discovery API has no geometry-column filter: local schema selection is explicit, rather than treating keyword hits or all tables as spatial. Discovery scans at most 10,000 assets per portal; a capped count is a lower bound. A partial count below 20 remains a candidate. Sample extents use bounded, cached `$select=extent(column) as extent` queries, including `Location::point` and declared parent datasets for maps. Failed aggregate queries leave extent unknown. [SODA extent documentation](https://dev.socrata.com/docs/functions/extent).
+- CSW retains `numberOfRecordsMatched`; Records retains `numberMatched` when supplied. Known counts must establish at least 20 spatial records. Approval still requires three distinct usable records, 60% usable spatial records, and extent/format-or-service/license/recency gates of 50%/50%/50%/20%. WMS protocol declarations count as spatial-format evidence; generic labels such as “WMS” or “Visningstjänst (WMS)” do not become layer identifiers.
+- Saturdays allow 300 probes and 2,700 seconds, using four concurrent probes through the existing safe, rate-limited transport. Oldest weekly cohorts rotate across families; national/regional labels and known spatial counts have priority within a cohort. Untested portals precede already covered families.
+- Each harvest run scans at most 1,000 records per portal and 12,500 per family. Persisted page cursors and fair portal rotation advance later runs. Socrata harvests raw catalog offsets beyond the bounded discovery inventory and rejects nonspatial rows during normalization. Cursors commit after output settles; interrupted pages replay safely. Complete continuation sweeps retain earlier pages. CSW stops at its reported total even if its final `nextRecord` is nonzero.
+- Explicit test/removal placeholders and catalog HTML pages masquerading as files are excluded. Recent, definitive 404/410 service evidence suppresses those exact URLs for seven days; blocked or timed-out responses are not negative proof.
 
-- `yfinder/portal_sources.py`: Socrata, CKAN, CSW (ISO and Dublin Core), and OGC API Records metadata normalization and bounded pagination.
-- `yfinder/portal_discovery.py`: maintained registry adapters, persisted portal decisions, sampling and quality gates.
-- `yfinder/found.py`: accepted-dataset learning, positive public-link checks, privacy allowlist and bounded atomic storage.
-- `yfinder/catalog_news.py`: SQLite inventory diffs, portal transitions and rolling day/week news.
+## Before and after
 
-Integration changes: `yfinder/harvest.py`, `yfinder/harvest_sources.py`, `yfinder/agent.py`, `yfinder/app.py`, `scripts/harvest.py`, `static/app.js`, `static/index.html`, `deploy/yfinder-harvest.service`.
+| Measurement | Distinct portals checked | Approved | Rejected | Checked candidates | Approval among decided portals |
+|---|---:|---:|---:|---:|---:|
+| First round | 80 | 2 | 65 | 13 | 2/67 = 3.0% |
+| Final audited round 2 | 300 | 25 | 210 | 65 | 25/235 = 10.6% |
 
-Checks: `scripts/discovery_check.py`, `tests/test_discovery.py`, the saved fixtures under `tests/fixtures/discovery/`, `tests/conftest.py`, and `scripts/mutation_check.py`. The implementation plan is in `docs/superpowers/plans/2026-12-04-discovery.md`.
+The batches differ, so this is not a controlled rate comparison. The full current registry has 1,882 portals: 25 approved, 210 rejected and 1,647 candidates, including 1,582 unprobed entries.
 
-The fixtures are small representative saved wire-format examples. Live registry responses, actual portal decisions and harvested card metadata are separately recorded under the git-ignored runtime path below.
+| Family | Distinct checked | Approved | Rejected | Candidates / retry |
+|---|---|---|---|---|
+| socrata | 126 | 19 | 106 | 1 |
+| ckan | 150 | 3 | 89 | 58 |
+| csw | 17 | 3 | 11 | 3 |
+| records | 7 | 0 | 4 | 3 |
+| Total | 300 | 25 | 210 | 65 |
 
-## Behavior and limits
+Discovery was resumed while fixes were made. The three measured stages took 711.91 seconds (11.87 minutes), below the 45-minute budget. There were 324 persisted probe decisions covering 300 distinct portals; a few interrupted in-flight probes are not included in that count. Twenty-four repeats exposed the family-rotation bug, which was fixed before completing distinct coverage. Additional approval audits refreshed metadata without adding to distinct coverage; their timings and changes are saved separately. Earlier exploratory runs are excluded from these measurements.
 
-Portal decisions are in `RUNTIME_DIR/harvest/portals.json`, including family, endpoint, originating registry, counts, reason, discovery time and last check. Each ordinary Saturday run probes up to 80 portals, oldest checked first and interleaved across families. New candidates beyond that batch remain queued. Up to 10,000 portals are retained.
-
-A sample scans at most 20 metadata records. Approval requires a safe HTTPS endpoint, at least three distinct usable geospatial records, at least 60% geospatial records in the sample, and these fractions among usable geospatial records: 50% with extent, 50% with a spatial format or drawable service, 50% with a stated license, and 20% updated within two years. Unknown metadata stays unknown. Unreachable portals remain candidates for retry. Valid samples that fail the bar are rejected with the failed gates. HTTP endpoints are not approved because `sources.safe_url` requires HTTPS.
-
-Metadata-only connectors use the existing safe transport, redirect validation, response-byte limits, retry/backoff and request spacing. Normal operation scans at most 1,000 records per approved portal per run. Failed or capped family refreshes merge old cards rather than deleting them. Records pagination cannot escape the named collection and pagination cycles stop the connector. Only supported HTTPS drawable endpoints enter `services`; a Records API's own metadata GeoJSON is excluded.
-
-Accepted live-search and web datasets are learned only after a positive public HTTP response. Catalog cards and unverified/dead links are excluded. Only title, provider, URL, validated services, declared extent and years are copied, along with fixed catalog bookkeeping fields. Questions, factors, session data, explanations and user identifiers are never copied. Queries are limited to public dataset identifier parameters; arbitrary search queries and token-bearing URLs are excluded. `found.jsonl` uses a thread lock, a cross-process advisory lock, atomic replacement, URL deduplication, a 10,000-card cap and a 20 MiB cap. It is an ordinary input to the nightly index rebuild.
-
-Saturday discovery and Sunday approved-family harvesting are under the harvest lock. Found cards are included nightly. The existing first-of-month full group also includes discovery and all new families. No embedding was performed during local checks.
-
-News uses ID differences between settled files, with an initial baseline of pre-existing cards. It preserves rolling events across multiple runs, counts additions/removals per family and portal decisions with reasons, and expires them after a week. `GET /api/catalog/news` recomputes rolling windows on read, so stale news disappears even without a new run. The Catalog tab shows one short line only when there are changes.
-
-## Live results
-
-Command, using the task's Python executable:
+The first two measured stages used these commands, with the configured Python executable and `YFINDER_RUNTIME_DIR=runtime/discovery-round2-measured`:
 
 ```powershell
-$env:YFINDER_RUNTIME_DIR = Join-Path (Get-Location) 'runtime/discovery-verified'
-& '../codex_harvest/venv/Scripts/python.exe' scripts/discovery_check.py --seconds 240 --probes 80
+& '../codex_harvest/venv/Scripts/python.exe' scripts/discovery_check.py --seconds 2700 --probes 300 --harvest-seconds 1800
+# Interrupted after 191 persisted decisions to load the paging fix, then resumed:
+& '../codex_harvest/venv/Scripts/python.exe' scripts/discovery_check.py --seconds 2264 --probes 109 --harvest-seconds 1800
 ```
 
-Discovery completed in 150.52 seconds, below its 240-second budget. The CSW harvest completed in 12.17 seconds. This exercise imposed a stricter 100-record cap per portal and 2,000-card cap per family, far below 50,000 cards overall. Each family had a 60-second budget. The runner never embeds or invokes a model.
+The remaining 24 distinct checks, approval audits, normal-cap continuation passes and corrections are reproducible from the saved runtime helper scripts `runtime/finalize_discovery.py` and `runtime/apply_card_audit.py`, with per-stage JSON evidence. Those helpers are validation artifacts, not scheduled production jobs.
 
-| Registry tried | Result | Newly registered portals |
-|---|---|---:|
-| [Socrata domains](https://api.us.socrata.com/api/catalog/v1/domains) | HTTP 404, recorded as unavailable | 0 |
-| [Socrata catalog fallback](https://api.us.socrata.com/api/catalog/v1) | Scanned 10,000 metadata entries and derived 126 domains | 126 |
-| [CKAN Ecosystem Insights](https://raw.githubusercontent.com/dathere/pose-ckanext-metadata/main/dashboard-data/dashboard.json) | 1,319 active portal URLs after deduplication/filtering | 1,319 |
-| [Datashades portal API](https://datashades.info/api/portal/list) | 937 distinct portal URLs; 524 overlapped the CKAN inventory | 413 |
-| [QGIS MetaSearch connections](https://github.com/qgis/QGIS/blob/master/python/plugins/MetaSearch/resources/connections-default.xml) | 17 national/international CSW catalogs and one Records collection | 18 |
-| [OGC Records implementation inventory](https://github.com/opengeospatial/ogcapi-records/blob/master/implementations.md) | Six named Records collections | 6 |
-| **Total** | **1,882 registered portals** | **1,882** |
+## Harvested cards
 
-80 portals were checked: 28 Socrata, 28 CKAN, 17 CSW and 7 Records. 59 yielded samples that were normalized and scored. Nine failed the safe URL requirement before probing; 12 API probes failed and remained candidates. Final registry status: **2 approved, 65 rejected, 1,815 candidates**. The candidate count includes 1,802 unprobed portals, 12 failed probes, and one insufficiently sized sample.
+| Family | First pass | After continuation passes and audit | With services |
+|---|---|---|---|
+| socrata | 4562 | 4800 | 2779 |
+| ckan | 2040 | 4038 | 1619 |
+| csw | 1450 | 4440 | 1412 |
+| records | 0 | 0 | 0 |
+| Total | 8052 | 13278 | 5810 |
 
-Approved portals:
+There are **13,278 cards**, comfortably below 50,000, and **5,810 cards with `services`**. These are supported drawable metadata entries, not verified successful map renders. The first normal-cap pass retained 8,052 cards. A second pass advanced existing cursors; a later CSW pass harvested newly approved Norway and advanced Canada again. The final totals include deduplication and audit cleanup. No source limit was raised for these passes.
 
-| Portal | Sample | Extents | Spatial format/services | Licensed | Updated within two years |
-|---|---:|---:|---:|---:|---:|
-| [Sweden National CSW](https://www.geodata.se/geodataportalen/srv/eng/csw-inspire) | 19 usable / 20 | 19 | 19 | 19 | 7 |
-| [Canada Federal Geospatial Platform](https://maps.canada.ca/geonetwork/srv/csw) | 20 usable / 20 | 20 | 20 | 20 | 20 |
+## Ten approved portals
 
-Rejection reasons, grouping combined failed gates exactly as recorded:
+Titles below are from the final refreshed approval samples, after junk exclusion.
 
-| Reason | Portals |
-|---|---:|
-| Fewer than three distinct usable geospatial records | 28 |
-| Unsafe or non-HTTPS portal URL | 9 |
-| Spatial format/service fraction alone below 50% | 7 |
-| Geospatial, extent, license and recency fractions all below their gates | 4 |
-| Extent fraction alone below 50% | 3 |
-| Geospatial and extent fractions below their gates | 3 |
-| Spatial format/service and recency fractions below their gates | 2 |
-| Geospatial, extent and recency fractions below their gates | 2 |
-| Geospatial, extent and license fractions below their gates | 2 |
-| Geospatial fraction alone below 60% | 1 |
-| License and recency fractions below their gates | 1 |
-| Spatial format/service and license fractions below their gates | 1 |
-| Recency fraction alone below 20% | 1 |
-| Extent, license and recency fractions below their gates | 1 |
+| Approved portal | Family | Portal spatial count | Three sample titles |
+|---|---|---|---|
+| [Cycling Data Exchange (AU)](https://national-cycling-data-exchange.ncdap.org) | ckan | 40 | Bicycle routes - Melbourne; Traffic Signal Sites - Western Australia; OSM data: buildings, land use, points of interest, roads, transport facilities (all-in-one) |
+| [Australia (CKAN)](https://data.gov.au/data) | ckan | 23831 | IMOS - Ships of Opportunity - Air-Sea Flux (ASF) Sub-Facility - Meteorological and SST Observations; Corrosion Environment Areas; Vegetation Cover 1988 (LGATE-402) |
+| [Canada (CKAN)](https://open.canada.ca/data) | ckan | 18336 | Principal Mineral Areas, Producing Mines, and Oil and Gas Fields (900A); Cadastral Information for Orford Bay 4; Land Surface Evapotranspiration for Canada's Landmass |
+| [Canada (CSW)](https://maps.canada.ca/geonetwork/srv/csw) | csw | 7747 | Souris Valley Structure Structure de Souris Valley; Elk Point Structure Structure d'Elk Point; Canadas Managed Forests 2017 Forêts aménagées du Canada 2017 |
+| [Sweden (CSW)](https://www.geodata.se/geodataportalen/srv/eng/csw-inspire) | csw | 454 | SE.OF Oceanografiska observationer - Salthalt: Visningstjänst; SE.OF Oceanografiska observationer - Vågriktning, medelvärde: Visningstjänst; SE.OF Oceanografisk prognosmodell, NEMO-Nordic-NSBS01 - Historiska analysdata: Visningstjänst |
+| [Bloomington](https://data.bloomington.in.gov) | socrata | 87 | Bloomington 2-Mile Fringe; Solar Facilities; Tax Increment Finance District |
+| [Edmonton](https://data.edmonton.ca) | socrata | 593 | General Building Permits; Waste/Recycling Depot List (27pm-x74q); Park Envelopes |
+| [Los Angeles](https://data.lacity.org) | socrata | 161 | Museums; Housing & Community Investment Service Locations; Immigration Workshops |
+| [Nova Scotia](https://data.novascotia.ca) | socrata | 264 | Village Boundaries; Strengthening Fathers Program; Victim Services Offices |
+| [Baton Rouge](https://data.brla.gov) | socrata | 399 | Gas Utility District; Census Block Group; Drainage_District |
 
-Harvested cards:
+The corresponding sample evidence makes the approval bar inspectable:
 
-| Family | Cards retained |
-|---|---:|
-| Socrata | 0 |
-| CKAN | 0 |
-| CSW | **198** |
-| Records | 0 |
+| Portal | Sampled | Usable spatial | Extent | Spatial format/service | License | Recent |
+|---|---|---|---|---|---|---|
+| Cycling Data Exchange (AU) | 20 | 20 | 20 | 20 | 20 | 20 |
+| Australia (CKAN) | 20 | 19 | 12 | 19 | 17 | 19 |
+| Canada (CKAN) | 20 | 20 | 20 | 14 | 20 | 10 |
+| Canada (CSW) | 20 | 20 | 20 | 20 | 20 | 20 |
+| Sweden (CSW) | 20 | 19 | 19 | 19 | 19 | 7 |
+| Bloomington | 20 | 20 | 19 | 20 | 20 | 9 |
+| Edmonton | 20 | 20 | 13 | 20 | 16 | 7 |
+| Los Angeles | 20 | 20 | 15 | 20 | 17 | 6 |
+| Nova Scotia | 20 | 20 | 12 | 20 | 20 | 9 |
+| Baton Rouge | 20 | 20 | 16 | 20 | 20 | 14 |
 
-CSW scanned 200 records, retained 198, and skipped two ineligible records. Both approved portals reached the deliberate 100-record test cap, so the family is marked incomplete and uses the preserving merge. Other families had no approved portals in this batch; they made no portal harvest requests. There were no learned user cards in this isolated live exercise.
+Norway also passed the refreshed CSW sample: 19 usable of 20, 18 extents, 14 spatial formats/services, 19 licensed, 11 recent; the portal reported 3,028 matched records. Its first capped harvest is included above.
 
-The 198 cards were rebuilt into an isolated SQLite index and a stored card was retrieved successfully. 169 cards expose supported drawable services. Their service entries include 138 WMS, 78 ArcGIS feature, 21 ArcGIS image, 16 WFS and 3 files; a card can have several entries. These are metadata eligibility counts, not verified render successes.
+## Five rejected portals
 
-Full per-portal scores, rejection reasons and failed-probe errors: `runtime/discovery-verified/harvest/portals.json` and `discovery-check.json`. Harvested cards: `csw.jsonl`. News: `whats_new.json`, which reports 198 new cards and 1,882 newly found portals for this isolated run. These runtime artifacts are git-ignored. Earlier exploratory runs are separate and were not combined with these final counts.
+| Rejected portal | Family | Reason |
+|---|---|---|
+| [Parker](https://parkeronline.data.socrata.com) | socrata | Portal has fewer than 20 geospatial records |
+| [Oakland](https://data.oaklandca.gov) | socrata | extent below 50% |
+| [Queensland](https://www.data.qld.gov.au) | ckan | extent below 50% |
+| [Finland HTTP endpoint](http://www.paikkatietohakemisto.fi/geonetwork/srv/fi/csw) | csw | Unsafe portal host |
+| [CubeWerx Records](https://test.cubewerx.com/cubewerx/cubeserv/default/ogcapi/catalogues/collections/cwtepcat2) | records | licensed below 50%; recent below 20% |
 
-## Validation
+An unreachable portal stays a candidate. A rejection means its sampled metadata failed the stated evidence bar; it does not establish that the portal contains no useful geographic data.
 
-- Full clean suite: **432 passed** (the original 408 plus 24 discovery tests). One existing pyshp file-header warning remains in `test_nonspatial.py`.
-- Fixture tests cover all five registry adapters plus the Socrata fallback path through integration, all four connector wire formats and page limits, safe URLs, quality gates and duplicate samples, ISO record identity, capped refresh preservation, pagination cycles/collection containment, learned-card privacy/deduplication/threading/cap/link checks/recommendation hook, news counters/expiry/baseline/endpoint/portal transitions, and the new schedule days.
-- Chromium compiled the complete application JavaScript and exercised the actual news-rendering function: additions show the expected line, empty news hides it, and an endpoint error hides it.
-- `scripts/mutation_check.py` completed with exit code 0: **all 36 mutants killed**, including `found_keeps_question`. Its clean run passed 431 tests; the subsequently added saved-fixture Socrata fallback test passed in the final 432-test clean suite. Production code did not change after the mutation run started.
-- Changed source files and fixtures have LF line endings. `git diff --check` is part of the final verification.
+## Inspection of 20 harvested cards
 
-## Operational limits
+The sample was selected deterministically with seed `20261204`, interleaving shuffled CKAN, Socrata and CSW cards. I reviewed titles, descriptions, extents/geometry evidence, service metadata and actual public-link responses. All 20 dataset links returned HTTP 200. No plainly non-geographic table or placeholder remained in this sample. “Public Library - Holiday Closures” was retained because it has declared geometry and a working GeoJSON endpoint. Geological measurement tables were retained where the source published geographic extent; their asset contents were not downloaded.
 
-- Socrata's documented domain inventory endpoint currently returns 404. Discovery falls back to a bounded 10,000-record catalog scan, deriving domains from returned metadata. This is explicitly reported as a partial domain inventory.
-- Portal approval deliberately requires published metadata evidence. A useful portal can be rejected when the sampled metadata lacks extents, licenses, usable distribution links or recent updates.
-- The per-portal cap bounds work and preserves old cards; it does not claim an exhaustive mirror or authoritative deletions when the family is incomplete.
-- Public services can be stale or unavailable when later drawn. Metadata eligibility is not a successful map-render test.
-- Only metadata was exercised live. Unit tests cover the recommendation hook without calling a model; the complete live conversational flow was not run.
+| # | Family | Inspected title | Dataset HTTP | First service observation | Services after fixes |
+|---|---|---|---|---|---|
+| 1 | ckan | Fiber Asset Management Pty Ltd - Designated service areas - August 2020 | 200 | 404, removed | 0 |
+| 2 | socrata | Riparian Management Zones Map | 200 | None advertised | 0 |
+| 3 | csw | SE.OF Oceanografiska observationer - Vågperiod, medelvärde: Visningstjänst | 200 | 200; invalid layer labels removed | 0 |
+| 4 | ckan | Speed zones - NSW | 200 | 200 HTML, removed | 0 |
+| 5 | socrata | Public Library - Holiday Closures | 200 | 200 | 1 |
+| 6 | csw | Rural Utilities Gas Franchise Areas Zones de franchise de gaz pour les services publics ruraux | 200 | 200 | 1 |
+| 7 | ckan | Education_Primary_School_Priority_Enrolment_Areas_2018 | 200 | 200 | 3 |
+| 8 | socrata | Crossing Inventory Data (Form 71) - Current | 200 | 200 | 1 |
+| 9 | csw | Pacific Rim National Park Reserve: Total Ecosystem Forest Carbon Density Réserve de parc national de Pacific Rim : La densité totale de carbone des écosystèmes forestiers | 200 | None advertised | 0 |
+| 10 | ckan | Regional Geochemical Surveys (RGS) | 200 | None advertised | 0 |
+| 11 | socrata | Downtown DASH Stops | 200 | 200 | 1 |
+| 12 | csw | Cow Lake, Alberta - Bathymetry (GIS data, line features) Cow Lake, Alberta - Bathymétrie (données SIG, caractéristiques linéaires) | 200 | None advertised | 0 |
+| 13 | ckan | Off-street car parks with capacity and type | 200 | 200 | 3 |
+| 14 | socrata | Senior Citizen Center | 200 | None advertised | 0 |
+| 15 | csw | Costigan-Big Valley Isopach and Lithofacies (GIS data, polygon features) Isopach et lithofacies de la Costigan-Big Valley (données SIG, entités polygonales) | 200 | None advertised | 0 |
+| 16 | ckan | Environmental Planning Instrument - Salinity | 200 | 200; invalid layer labels removed | 2 |
+| 17 | socrata | Building Footprint | 200 | 200 | 1 |
+| 18 | csw | Alberta Kimberlite Xenocryst Dataset Ensemble de données sur les xénocristaux de kimberlite de l'Alberta | 200 | None advertised | 0 |
+| 19 | ckan | Federal Reserve Map (Managed Forest Code 31) | 200 | None advertised | 0 |
+| 20 | socrata | All Public Facilities Available for Community Use | 200 | 200 | 1 |
+
+Corrections from the broader title scan and the 20-card inspection:
+
+- Removed `Test` and `test` from Montgomery County and `Physiographic Map of North and Central Eurasia (Sample record, please remove!)` from Australia. The normalizer now excludes these explicit placeholder/removal titles; legitimate water-quality testing data remains eligible.
+- The Fiber Asset Management card's WMS, WFS and GeoJSON service URLs all returned 404. Removed all three services, retained its valid geographic dataset page and extent, and saved exact-URL negative evidence.
+- “Speed zones - NSW” pointed to an HTML dataset page labelled GeoJSON. Removed that drawable entry and applied the same landing-page rule to other cards.
+- Removed generic WMS/WFS display labels from layer IDs and made explicit query layer IDs take precedence. WMS format evidence remains available for approval, without claiming that an unresolved layer can be drawn.
+- In total, corrected **1,867 service entries on 1,264 cards**. HTTP 200 capability documents and ArcGIS service HTML pages are not proof of successful rendering. Some WMS entries were removed despite a 200 capability response because their layer IDs were only display labels.
+- Sweden had saved a cursor exactly at its published 454-record total because its server supplied a nonzero final `nextRecord`. The connector now stops at the total; the validation cursor was marked complete using that same published count. Raw earlier-run notes remain preserved.
+
+## Verification
+
+- Final clean suite: **463 passed**, with one pre-existing pyshp file-header warning. This includes the original 432 tests and 31 new cases. Three existing assertions were adapted for asynchronous completion or internally consistent CSW pagination; their privacy, dead-link and page-boundary safeguards remain covered.
+- Final `scripts/mutation_check.py`: clean run passed and **all 36 mutants killed**, including `found_keeps_question` and `dead_links_trusted`.
+- Saved fixtures cover the targeted CKAN response and SODA Polygon/MultiPolygon extents. `ckan_search_live.json` and `soda_extent_live.json` were captured from the actual filtered Cycling Data Exchange query and Edmonton aggregate query on 2026-12-04; the compact companion fixtures exercise deterministic boundaries.
+- Regression cases cover nonblocking recommendation checks, positive-only reused link evidence, HTTP failures, legacy Location casts, parent-backed maps, partial/empty inventory counts, CSV coordinate declarations, family caps, fair continuation, page replay, offsets beyond 10,000, explicit junk, file landing pages, definitive/stale service health, layer labels, and CSW end cursors.
+- `git diff --check` passed; changed source, tests, fixtures and documentation use LF. Protected files and ranking constants are unchanged.
+
+## Evidence and open problems
+
+The authoritative summary is `runtime/discovery-round2-measured/harvest/discovery-round2-results.json`; `discovery-check.json` reflects the audited final files. `portals.json` contains full decisions, counts and sample titles. Individual stage logs/counters, approval audits, first/second/extra harvest counts, card audits, removal manifests, service corrections and cursor repair evidence remain beside it. `*.progress.json` records the next harvest pages. The final mutation log is `runtime/mutation-round2-final-verified.log`.
+
+- The public Socrata domain endpoint still returns 404. The maintained fallback derives domains from a bounded global 10,000-asset scan, so domain coverage remains partial. Discovery's per-portal schema inventory can also be partial; counts are labelled accordingly, while raw-offset harvesting can continue beyond that boundary.
+- No Records portal passed the current metadata gates. Sixty-five checked portals remain candidates, mostly because of failed probes; one partial inventory could not establish the size threshold. These are not confirmed poor portals.
+- Geographic metadata and a reachable endpoint do not guarantee that every asset or map layer works. Only the 20 sampled dataset pages and their first available services were checked live; three failing service URLs on one card were checked individually. Full rendering was not exercised. Generic layer names are withheld until a real identifier is available.
+- Offset catalogs are mutable. URL/ID deduplication handles overlap, but a multi-run sweep is not a snapshot, and preserving earlier pages does not establish authoritative source deletions.
+- Background Found learning is best effort and bounded to four workers. Dead-link flags update stored session picks after the response; an already-emitted recommendation event is not resent by this worker. This validation did not invoke the live model-driven conversational flow.

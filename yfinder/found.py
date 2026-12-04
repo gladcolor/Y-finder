@@ -50,7 +50,7 @@ def learn(picks, catalog):
             continue
         # File I/O or an unavailable source must not interrupt the user's recommendation.
         try:
-            if link_ok(meta.get('url')):
+            if pick.get('link_checked') is True:
                 remember(meta, checked=True)
         except (OSError, ValueError, TypeError):
             continue

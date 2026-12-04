@@ -122,7 +122,7 @@ def test_saved_connector_pages_and_request_bounds(family):
         if family == 'ckan':
             return dict(success=True, result=dict(results=[row], count=2)), {}
         if family == 'csw':
-            return row.replace(b'nextRecord="0"', b'nextRecord="2"'), {}
+            return row.replace(b'nextRecord="0"', b'nextRecord="2"').replace(b'numberOfRecordsMatched="1"', b'numberOfRecordsMatched="2"'), {}
         return dict(type='FeatureCollection', features=[row], links=[dict(rel='next', href='?offset=1')]), {}
     job = type('Job', (), {'get': staticmethod(get)})()
     root = 'https://data.example.org' + ('/collections/metadata' if family == 'records' else '')
@@ -185,8 +185,13 @@ def test_found_hook_only_checked_non_catalog_picks(tmp_path, monkeypatch):
     from yfinder.catalog import Catalog
     monkeypatch.setattr(found, 'DIRECTORY', tmp_path)
     monkeypatch.setenv('YFINDER_LINKCHECK', '1')
-    monkeypatch.setattr(agent, '_check_web_links', lambda picks: [])
-    monkeypatch.setattr(found, 'link_ok', lambda url: url != 'https://example.org/dead')
+    def check(picks, kinds=('web',)):  # web links before the answer, live-search links after it
+        for p in picks:
+            if p['verified'] in kinds:
+                p['link_checked'] = p['url'] != 'https://example.org/dead'
+        return []
+    monkeypatch.setattr(agent, '_check_web_links', check)
+    monkeypatch.setattr(found, 'link_ok', lambda url: pytest.fail('duplicate link check'))
     monkeypatch.setattr(agent.catalog_mod, 'load', lambda: Catalog([]))
     s = session.get(None)
     s.graph = {'nodes': [], 'edges': []}
@@ -196,6 +201,7 @@ def test_found_hook_only_checked_non_catalog_picks(tmp_path, monkeypatch):
     agent.h_recommend_data(s, dict(picks=[dict(ref='live:one'), dict(ref='https://example.org/web', title='Web dataset'),
                                         dict(ref='https://example.org/dead', title='Dead dataset'),
                                         dict(ref='https://example.org/guess', title='Unverified dataset')]))
+    agent.wait_link_checks()
     rows = [json.loads(line) for line in (tmp_path / 'found.jsonl').read_text(encoding='utf-8').splitlines()]
     assert {row['title'] for row in rows} == {'Live dataset', 'Web dataset'}
     assert 'PRIVATE' not in json.dumps(rows)

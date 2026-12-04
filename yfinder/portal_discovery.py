@@ -6,6 +6,8 @@ Unreachable portals remain candidates; rejection requires unsafe URLs or a valid
 from __future__ import annotations
 
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import copy
 import datetime as dt
 import hashlib
 import json
@@ -25,7 +27,8 @@ REGISTRIES = (
     ('qgis', 'https://raw.githubusercontent.com/qgis/QGIS/master/python/plugins/MetaSearch/resources/connections-default.xml', True),
     ('ogc', 'https://raw.githubusercontent.com/opengeospatial/ogcapi-records/master/implementations.md', True),
 )
-MAX_PROBES = 80  # oldest checked first, interleaved across API families
+MAX_PROBES = 300
+DISCOVERY_SECONDS = 2700
 MAX_PORTALS = 10000
 SOCRATA_SCAN = 10000
 
@@ -112,16 +115,22 @@ def recent(value, now):
         return False
 
 
-def score(url, cards, sampled, now=None):
+def score(url, cards, sampled, now=None, total=None, count_exact=True):
     now = time.time() if now is None else now
     cards = list({c.get('id') or str(i): c for i, c in enumerate(cards)}.values())
     counts = dict(sampled=sampled, geospatial=len(cards), extent=sum(bool(h.bbox(c.get('bbox'))) for c in cards),
                   spatial_format_or_service=sum(bool(c.get('spatial_format') or c.get('services')) for c in cards),
                   licensed=sum(bool(c.get('license')) and str(c['license']).lower() not in ('unknown', 'none', 'other', 'not specified') for c in cards),
                   recent=sum(recent(c.get('updated'), now) for c in cards))
+    counts['portal_geospatial'] = total
+    counts['portal_count_exact'] = count_exact if total is not None else None
     failures = []
     if not h.url(url):
         return dict(status='rejected', reason='Unsafe portal host', counts=counts, score=0)
+    if total is not None and total < 20:
+        return dict(status='rejected' if count_exact else 'candidate',
+                    reason='Portal has fewer than 20 geospatial records' if count_exact else 'Partial inventory cannot establish at least 20 geospatial records',
+                    counts=counts, score=0)
     if len(cards) < 3:
         return dict(status='candidate' if sampled < 3 else 'rejected', reason='Need at least 3 distinct usable geospatial records', counts=counts, score=0)
     n = len(cards)
@@ -135,7 +144,18 @@ def score(url, cards, sampled, now=None):
                 counts=counts, score=quality)
 
 
+def priority(p):
+    """Rotate weekly cohorts, preferring national/regional catalogs and measured spatial size."""
+    label = (p.get('title', '') + ' ' + p['url']).lower()
+    national = bool(re.search(r'national|federal|regional|province|state|government|geodata|geoportal|geonetwork|data\.gov|datos\.gob|dati\.gov|opendata\.swiss', label))
+    return (int((p.get('last_checked') or 0) // (7 * 86400)), -int(national),
+            -(p.get('geospatial_count') or 0), p['id'])
+
+
 def discover(job, max_probes=MAX_PROBES):
+    job.deadline = min(job.deadline, time.monotonic() + DISCOVERY_SECONDS)
+    job.request_attempts = 1
+    job.request_timeout = (3, 8)
     registry = load_registry(job.directory)
     portals = registry['portals']
     reports = []
@@ -184,40 +204,63 @@ def discover(job, max_probes=MAX_PROBES):
             except Exception as e:
                 reports.append(dict(name='socrata_catalog', url=ps.SOCRATA, found=len(domains), new=added, status='partial', reason=h.text(str(e), 180)))
         persist()
-        families = {f: sorted((p for p in portals.values() if p['family'] == f), key=lambda p: (p.get('last_checked') or 0, p['id'])) for f in ps.FAMILIES}
-        checked = 0
-        while any(families.values()) and checked < max_probes:
+        families = {f: sorted((p for p in portals.values() if p['family'] == f), key=priority) for f in ps.FAMILIES}
+        selected = []
+        while any(families.values()) and len(selected) < max_probes:
+            oldest = min(priority(queue[0])[0] for queue in families.values() if queue)
             for family in ps.FAMILIES:
-                if not families[family] or checked >= max_probes:
-                    continue
+                if families[family] and priority(families[family][0])[0] == oldest and len(selected) < max_probes:
+                    selected.append(families[family].pop(0))
+        def probe(original):
+            p = copy.deepcopy(original)
+            p.pop('detected_api', None)
+            p.pop('sample_titles', None)
+            family = p['family']
+            try:
                 job.check()
-                p = families[family].pop(0)
-                checked += 1
-                try:
-                    if not h.url(p['url']):
-                        p.update(score(p['url'], [], 0))
-                    else:
-                        rows, _ = ps.page(job, p, size=ps.SAMPLE_SIZE)
-                        cards = []
-                        for row in rows[:ps.SAMPLE_SIZE]:
-                            try:
-                                c = ps.normalize(p['family'], row, p['url'], p.get('title', ''))
-                                if c:
-                                    cards.append(c)
-                            except (TypeError, ValueError, KeyError, AttributeError):
-                                continue
-                        p.update(score(p['url'], cards, min(len(rows), ps.SAMPLE_SIZE)))
-                        p['detected_api'] = family
+                if not h.url(p['url']):
+                    p.update(score(p['url'], [], 0))
+                else:
+                    rows, _ = ps.page(job, p, size=ps.SAMPLE_SIZE)
+                    if family == 'socrata':
+                        ps.enrich_socrata(job, p, rows)
+                    cards = []
+                    for row in rows[:ps.SAMPLE_SIZE]:
+                        try:
+                            c = ps.normalize(family, row, p['url'], p.get('title', ''))
+                            if c:
+                                cards.append(c)
+                        except (TypeError, ValueError, KeyError, AttributeError):
+                            continue
+                    p.update(score(p['url'], cards, min(len(rows), ps.SAMPLE_SIZE), total=p.get('geospatial_count'), count_exact=p.get('count_exact', True)))
+                    p['sample_titles'] = [c['title'] for c in cards]
+                    p['detected_api'] = family
+            except (TimeoutError, InterruptedError):
+                raise
+            except Exception as e:
+                p.update(status='candidate', counts={}, reason='Probe failed: ' + h.text(str(e), 180))
+            p['last_checked'] = time.time()
+            return p
+        checked = 0
+        # Four bounded metadata probes share the existing rate-limited safe transport.
+        # Workers operate on copies; only this thread writes registry decisions.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [pool.submit(probe, p) for p in selected]
+            try:
+                for future in as_completed(futures):
+                    p = future.result()
+                    portals[p['id']] = p
+                    checked += 1
+                    job.counts['checked'] += 1
+                    if p.get('detected_api'):
                         job.counts['scored'] += 1
-                except (TimeoutError, InterruptedError):
-                    raise
-                except Exception as e:
-                    # Demote stale approvals after a failed probe; no auto-approval from stale evidence.
-                    p.update(status='candidate', counts={}, reason='Probe failed: ' + h.text(str(e), 180))
-                    job.counts['probe_failed'] += 1
-                p['last_checked'] = time.time()
-                job.counts['checked'] += 1
-                persist()
+                    if p['reason'].startswith('Probe failed:'):
+                        job.counts['probe_failed'] += 1
+                    persist()
+            except BaseException:
+                for future in futures:
+                    future.cancel()
+                raise
         job.counts.update({'portals_' + k: v for k, v in Counter(p['status'] for p in portals.values()).items()})
         job.notes.append(f'{checked} portals checked; pending candidates rotate oldest first on later Saturdays')
     finally:
