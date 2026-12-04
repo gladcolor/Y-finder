@@ -240,6 +240,14 @@ STOP = {'adult', 'rate', 'rates', 'mean', 'average', 'annual', 'daily', 'summer'
         'prevalence', 'estimated', 'change', 'density', 'count', 'index', 'surface', 'land', 'daytime'}
 
 
+HEALTH_OUTCOME = {'illness', 'illnesses', 'sickness', 'disease', 'diseases', 'morbidity', 'mortality', 'death', 'deaths',
+                  'hospitalization', 'hospitalisation', 'hospitalizations', 'admissions', 'emergency', 'injury',
+                  'injuries', 'health', 'asthma', 'diabetes', 'obesity', 'cancer', 'depression'}
+HEALTH_EVIDENCE = HEALTH_OUTCOME | {'hospital', 'hospitals', 'admission', 'visits', 'medical', 'clinical', 'patients',
+                                    'syndromic', 'surveillance', 'epidemiology', 'epidemiological', 'cases',
+                                    'prevalence', 'incidence', 'brfss', 'places'}
+
+
 def relevant(measure, meta):
     full_words = _words(measure)
     words = full_words - STOP
@@ -258,6 +266,9 @@ def relevant(measure, meta):
                ({'age', 'ages'}, {'age', 'ages', 'agegroup', 'agegroups'}),
                ({'reachability', 'journey'}, {'reachability', 'journey', 'travel', 'accessibility'})]
     if any(words & trigger and not text & evidence for trigger, evidence in anchors):
+        return False
+    # A health outcome needs a source about health: a weather or land layer is an exposure, not the outcome.
+    if words & HEALTH_OUTCOME and not text & HEALTH_EVIDENCE:
         return False
     title = str(meta.get('title') or '').lower()
     if (words & {'motorized', 'motorised', 'driving'} or 'land-based' in measure.lower()) and 'walking only' in title.replace('-', ' '):

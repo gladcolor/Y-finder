@@ -314,3 +314,11 @@ def test_place_without_unit_words():
     assert refine.plain_place('Fulton County, Georgia') == 'Fulton County, Georgia'   # one county is a place
     assert refine.plain_place('New Haven census tracts') == 'New Haven'
 
+
+def test_weather_is_not_a_health_outcome():
+    weather = {'title': 'gridMET daily weather', 'description': 'Daily surface meteorological data: temperature, humidity'}
+    assert not refine.relevant('Heat-related illness among older adults', weather)
+    assert refine.relevant('Heat-wave days', weather)
+    assert refine.relevant('Heat-related illness among older adults', {'title': 'Heat Health Census Tract Summaries'})
+    assert refine.relevant('Current asthma', {'title': 'PLACES: local data for better health', 'description': 'asthma'})
+
