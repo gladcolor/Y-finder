@@ -522,3 +522,16 @@ def harvest_srccoop(job):
         except (requests.RequestException, ValueError):
             continue
     job.notes.append('Source Cooperative skipped: no usable public listing API found')
+
+
+def harvest_discovery(job):
+    from .portal_discovery import discover
+    discover(job)
+
+
+def harvest_socrata(job):
+    from .portal_sources import harvest_portals
+    harvest_portals(job)
+
+
+harvest_ckan = harvest_csw = harvest_records = harvest_socrata

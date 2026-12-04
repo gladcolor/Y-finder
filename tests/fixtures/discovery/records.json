@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "id": "flood",
+  "bbox": [
+    -73,
+    41,
+    -72,
+    42
+  ],
+  "properties": {
+    "title": "Flood zones",
+    "license": "CC-BY-4.0",
+    "updated": "2026-11-01"
+  },
+  "links": [
+    {
+      "rel": "enclosure",
+      "href": "https://data.example.org/flood.geojson",
+      "type": "application/geo+json"
+    }
+  ]
+}

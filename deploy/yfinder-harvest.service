@@ -18,7 +18,8 @@ CPUQuota=150%
 MemoryMax=3G
 TimeoutStartSec=20h
 # Nightly upkeep (scripts/harvest.py daily_plan): the last three days of changes from ArcGIS Online, ArcGIS Hub,
-# NASA CMR and HDX, AWS in full, STAC and the university libraries in full on Sundays, and every source in full on
+# NASA CMR and HDX, AWS in full, learned dataset cards every night, portal discovery on Saturdays;
+# STAC, university libraries and approved Socrata/CKAN/CSW/Records portals on Sundays, and every source in full on
 # the 1st of the month (Hub last, up to 10 hours), which is when datasets deleted at the source drop out. A source
 # that stops at its limit keeps its older cards; the index is rebuilt at the end and replaces the old one in one
 # step. Then the new or changed cards are embedded for semantic search (the key comes from /etc/yfinder.env).

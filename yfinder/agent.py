@@ -881,6 +881,8 @@ def h_recommend_data(s: Session, a: dict):
             "data_type": "table" if (meta.get("data_type") == "table" or p.get("data_type") == "table") else "spatial",
             "t0": meta.get("t0"), "t1": meta.get("t1"), "bbox": fit.dataset_bbox(meta), "meta": meta})
     dead = _check_web_links(new)
+    from . import found
+    found.learn(new, catalog_mod.load())
     refs = {p["ref"] for p in new}
     s.picks = [p for p in s.picks if p["ref"] not in refs] + new
     s.picks = s.picks[-25:]

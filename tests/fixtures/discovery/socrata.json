@@ -1,0 +1,20 @@
+{
+  "resource": {
+    "id": "abcd-1234",
+    "name": "Flood zones",
+    "columns_datatype": [
+      "Polygon"
+    ],
+    "bbox": [
+      -73,
+      41,
+      -72,
+      42
+    ],
+    "data_updated_at": "2026-11-01"
+  },
+  "metadata": {
+    "domain": "data.example.org",
+    "license": "CC-BY-4.0"
+  }
+}

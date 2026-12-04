@@ -273,6 +273,11 @@ def create_app() -> Flask:
                 s.lock.release()
         return jsonify(ok=True)
 
+    @app.get("/api/catalog/news")
+    def catalog_news():
+        from .catalog_news import read_news
+        return jsonify(read_news())
+
     @app.get("/api/catalog/search")
     def catalog_search():
         q = request.args.get("q", "")

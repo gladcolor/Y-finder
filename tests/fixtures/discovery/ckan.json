@@ -1,0 +1,19 @@
+{
+  "name": "flood",
+  "title": "Flood zones",
+  "notes": "<b>Flood</b> metadata",
+  "metadata_modified": "2026-11-01",
+  "license_id": "cc-by",
+  "extras": [
+    {
+      "key": "spatial",
+      "value": "{\"type\": \"Polygon\", \"coordinates\": [[[-73, 41], [-72, 41], [-72, 42], [-73, 42], [-73, 41]]]}"
+    }
+  ],
+  "resources": [
+    {
+      "url": "https://data.example.org/flood.geojson",
+      "format": "GeoJSON"
+    }
+  ]
+}

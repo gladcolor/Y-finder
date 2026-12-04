@@ -1,0 +1,1 @@
+<qgsCSWConnections><csw type="OGC CSW 2.0.2" name="National SDI" url="https://data.example.org/csw"/><csw type="OGC API - Records" name="WIS2" url="https://data.example.org/collections/records"/></qgsCSWConnections>

@@ -230,6 +230,9 @@ def latest_cmr(path):
 
 
 def normalize(source, r, **ctx):
+    if source in ('socrata', 'ckan', 'csw', 'records'):
+        from .portal_sources import normalize as portal_normalize
+        return portal_normalize(source, r, ctx['root'], ctx.get('portal_title', ''))
     c = dict(kind='dataset', title='', provider='', description='', keywords=[], source='',
              access='Check source terms', access_class='unknown', url=None, region='', bbox=None,
              t0=None, t1=None, time='', res_m=None, res_source='', type='Dataset', services=[])
