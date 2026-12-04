@@ -211,7 +211,7 @@ def style_checks(page):
 def refine_checks(browser, base, errors):
     """Real UI actions against faked streams, plus a genuinely first-visit tour."""
     from tests.test_refine import version
-    shots = ROOT / 'runtime' / 'refine_check'
+    shots = Path(os.environ.get('YFINDER_REFINE_SHOTS', ROOT / 'runtime' / 'refine_check'))
     shots.mkdir(parents=True, exist_ok=True)
     ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, reduced_motion='reduce')
     ctx.add_init_script("sessionStorage.setItem('yf_demo_speed', '100')")
@@ -234,11 +234,17 @@ def refine_checks(browser, base, errors):
         f = dict(overall='good', extent=dict(label='good', reason='Covers area'), time=dict(label='good', reason='Covers 2020'),
                  resolution=dict(label='good', reason='Tracts'), access=dict(label='open', reason='Open'))
         best = dict(ref='cur:test', title='Tree canopy and temperature', source='Curated', fit=f, access=f['access'])
-        stream(route, [dict(type='session', sid='refine-smoke-session'), dict(type='refine_candidates', id=rid, versions=variants),
+        stream(route, [dict(type='session', sid='refine-smoke-session'), dict(type='refine_candidates', id=rid, versions=variants, web_pending=True),
                        *[dict(type='refine_check', id=rid, i=i, readiness=['ready','partial','gaps'][i],
                               needs=[dict(measure='Tree canopy', found=i < 2, best=best if i < 2 else None),
                                      dict(measure='Temperature', found=i == 0, best=best if i == 0 else None)]) for i in (2,0,1)],
-                       dict(type='done', id=rid, elapsed=7, cost_usd=.005, usage={}, model='gpt-6.1-terra')])
+                       dict(type='refine_web', id=rid, note=None, leads=[dict(version=1, need=1,
+                            title='Summer temperature by census tract', url='https://data.example.org/temperature', publisher='City open data')]),
+                       dict(type='refine_check', id=rid, i=1, readiness='partial', needs=[
+                            dict(measure='Tree canopy', found=True, best=best, web=[]),
+                            dict(measure='Temperature', found=True, best=None, via='web', web=[dict(version=1, need=1,
+                                 title='Summer temperature by census tract', url='https://data.example.org/temperature', publisher='City open data')])]),
+                       dict(type='done', id=rid, elapsed=7, cost_usd=.015, usage={}, model='gpt-6.1-terra')])
     def fake_chat(route):
         req = route.request.post_data_json; chat_requests.append(req)
         if req['message'] == 'No graph please':
@@ -272,18 +278,26 @@ def refine_checks(browser, base, errors):
         page.click('#refineFirst'); page.wait_for_function('!YF.state.busy')
         check(page.locator('.msg.user').count() == users, 'draft refinement adds no user bubble')
         card = page.locator('.refine-card').last
-        check(card.locator('.refine-version').count() == 3 and card.locator('.ready').count() == 1, 'stream renders and sorts three checked versions')
+        check(card.locator('.refine-version').count() == 3 and card.locator('.ready').count() == 1, 'stream renders three checked versions')
         check(page.locator('#q').input_value() == '', 'Refine first empties draft')
         check(card.locator('.refine-directions').count() == 1, 'draft card offers all directions')
+        check(card.locator('.refine-version[data-i="1"] summary').inner_text() == 'Partial: data found for 2 of 2 needs, 1 on the web', 'web need updates summary without becoming Ready')
+        check(card.locator('.refine-version').evaluate_all('(nodes) => nodes.map(n => n.dataset.i).join()') == '0,1,2', 'versions keep their positions as results arrive')
+        check('Web finds are leads' in card.locator('.refine-foot').inner_text(), 'footer explains web leads')
+        web = card.locator('.refine-web-lead a')
+        check(web.count() == 1 and web.get_attribute('rel') == 'noopener noreferrer' and web.get_attribute('target') == '_blank', 'web link opens safely in a new tab')
+        card.locator('.refine-version[data-i="1"] summary').click()
         card.locator('summary').first.click(); page.evaluate("document.querySelector('#toast').hidden = true")
         if label == 'phone': page.click('#btnWide')
-        card.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-card.png'))
+        card.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-card.png')); card.screenshot(path=str(shots / f'{label}-web-card.png'))
         card.locator('[data-r=edit]').first.click(); check('canopy' in page.locator('#q').input_value(), 'Edit fills question box')
         card.locator('[data-r=further]').first.click(); card.locator('.refine-version .refine-chip').filter(has_text='Deeper').first.click()
         page.wait_for_function('!YF.state.busy')
         check(refine_requests[-1]['direction'] == 'deeper', 'Refine further creates a branch')
         page.reload(); page.wait_for_selector('.refine-card')
-        card = page.locator('.refine-card').first; card.locator('[data-r=search]').first.click(); page.wait_for_function('!YF.state.busy')
+        card = page.locator('.refine-card').first
+        check(card.locator('.refine-web-lead a').count() == 1 and 'Found on the web' in card.text_content(), 'reload restores web leads and web-only need')
+        card.locator('[data-r=search]').first.click(); page.wait_for_function('!YF.state.busy')
         check(chat_requests[-1].get('refine', {}).get('i') == 0 and set(chat_requests[-1]['refine']) == {'id','i'}, 'reloaded search sends only ID and index')
         check(page.locator('.refined-tag').count() > 0, 'refined user bubble shows direction tag')
         page.locator('.refine-row').last.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-row.png'))

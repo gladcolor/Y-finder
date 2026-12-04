@@ -74,6 +74,11 @@ def price_for(model: str) -> dict | None:
     return PRICES[same[-1]] if same else None
 
 
+# Web search: $10 per 1,000 calls, plus model tokens.
+# https://developers.openai.com/api/docs/pricing#built-in-tools
+WEB_SEARCH_CALL_USD = .01
+
+
 def turn_cost(usage: dict, model: str) -> float | None:
     """Estimated cost of one turn in US dollars at list prices; None for a model without a price."""
     p = price_for(model)
@@ -81,7 +86,7 @@ def turn_cost(usage: dict, model: str) -> float | None:
         return None
     cached = int(usage.get("cached") or 0)
     fresh = max(0, int(usage.get("input") or 0) - cached)
-    return round((fresh * p["input"] + cached * p["cached"] + int(usage.get("output") or 0) * p["output"]) / 1e6, 4)
+    return round((fresh * p["input"] + cached * p["cached"] + int(usage.get("output") or 0) * p["output"]) / 1e6 + int(usage.get("web_search_calls") or 0) * WEB_SEARCH_CALL_USD, 4)
 
 _KEY_RE = re.compile(r"sk-[A-Za-z0-9_\-]{20,}")
 

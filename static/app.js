@@ -850,20 +850,29 @@
   function handleRefine(ev, card) {
     if (ev.type === 'session') { state.sid = ev.sid; store.set('yf_sid', ev.sid); }
     if (ev.type === 'refine_candidates') {
-      card.id = ev.id; card.versions = ev.versions; const box = $('.refine-versions', card.el); box.innerHTML = '';
+      card.id = ev.id; card.versions = ev.versions;
+      card.webPending = !!ev.web_pending;
+      if (card.webPending) { const foot = $('.refine-foot', card.el); foot.textContent = 'Searching the web for more data...'; foot.classList.add('pending'); } const box = $('.refine-versions', card.el); box.innerHTML = '';
       ev.versions.forEach((v, i) => box.appendChild(renderRefineVersion(card, v, i)));
     } else if (ev.type === 'refine_check') {
       card.checks[ev.i] = ev; const n = $(`.refine-version[data-i="${ev.i}"]`, card.el); if (!n) return;
       n.className = 'refine-version ' + ev.readiness;
       const found = ev.needs.filter((x) => x.found).length;
+      const webOnly = ev.needs.filter((x) => x.via === 'web').length;
       const label = { ready: 'Ready', partial: 'Partial', gaps: 'Gaps' }[ev.readiness];
-      $('summary', n).textContent = label ? `${label}: data found for ${found} of ${ev.needs.length} needs` : 'Data not checked in time';
-      $('.refine-data div', n).innerHTML = ev.needs.map((x) => `<p><b>${esc(x.measure)}</b>: ${x.best ? `${safeUrl(x.best.url) ? `<a href="${esc(safeUrl(x.best.url))}" target="_blank" rel="noopener">${esc(x.best.title)}</a>` : esc(x.best.title)} · ${esc(x.best.source || '')} ${fitBadges(x.best.fit)}` : esc(x.note || 'No relevant source found')}</p>`).join('');
-      const box = $('.refine-versions', card.el);
-      [...box.children].sort((a, b) => {
-        const rank = (x) => ({ready: 0, partial: 1, gaps: 2}[card.checks[+x.dataset.i]?.readiness] ?? 3);
-        return rank(a) - rank(b) || +a.dataset.i - +b.dataset.i;
-      }).forEach((x) => box.appendChild(x));
+      $('summary', n).textContent = label ? `${label}: data found for ${found} of ${ev.needs.length} needs${webOnly ? `, ${webOnly} on the web` : ''}` : 'Data not checked in time';
+      $('.refine-data div', n).innerHTML = ev.needs.map((x, j) => {
+        const leads = x.web || (card.web?.leads || []).filter((l) => l.version === ev.i && l.need === j);
+        const source = x.via === 'web' ? 'Found on the web' : x.best ? `${safeUrl(x.best.url) ? `<a href="${esc(safeUrl(x.best.url))}" target="_blank" rel="noopener noreferrer">${esc(x.best.title)}</a>` : esc(x.best.title)} &middot; ${esc(x.best.source || '')} ${fitBadges(x.best.fit)}` : esc(x.note || 'No relevant source found');
+        return `<div class="refine-need"><p><b>${esc(x.measure)}</b>: ${source}</p>${leads.map((l) => safeUrl(l.url) ? `<p class="refine-web-lead">${badge('unknown', 'Web')} <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.title)}</a> <span class="muted">${esc(l.publisher)}</span></p>` : '').join('')}</div>`;
+      }).join('');
+      // Keep versions in their original positions while checks and web leads arrive.
+    } else if (ev.type === 'refine_web') {
+      card.web = ev; card.webPending = false;
+      const foot = $('.refine-foot', card.el); foot.classList.remove('pending');
+      foot.textContent = ev.note ? `Checked against the Y-finder catalog. ${ev.note}. The full search can look for more data.` :
+        'Checked against the Y-finder catalog and the web. Web finds are leads; the full search checks their fit.';
+      Object.values(card.checks).forEach((c) => handleRefine(c, card));
     } else if (ev.type === 'done') {
       const c = $('.refine-cost', card.el); c.textContent = `${ev.elapsed} s · ${fmtCost(ev.cost_usd)}`;
       c.title = `Estimated cost: $${(ev.cost_usd || 0).toFixed(4)} · ${ev.model}`;

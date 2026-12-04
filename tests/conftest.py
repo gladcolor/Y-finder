@@ -17,6 +17,7 @@ os.environ.setdefault("YFINDER_MODEL_CHECK", "0")  # nor asks OpenAI for its new
 # Tests that need an index or vectors build their own and override these paths with monkeypatch.
 os.environ["YFINDER_CATALOG_INDEX"] = os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite")
 os.environ["YFINDER_VECTOR_DIR"] = os.path.join(os.path.dirname(__file__), "no-vectors")
+os.environ.setdefault("YFINDER_REFINE_WEB", "0")
 MUTANT = os.environ.get("YF_MUTANT")
 
 if MUTANT:
@@ -41,6 +42,20 @@ if MUTANT:
     elif MUTANT == "cog_accepts_browser_url":
         from yfinder import cog
         cog.request_args_allowed = lambda args: True
+    elif MUTANT == 'refine_web_dead_links_kept':
+        from unittest.mock import patch
+        from yfinder import refine
+        _validate_web = refine.validate_web
+
+        def keep_dead(leads, versions):
+            with patch.dict(os.environ, {'YFINDER_LINKCHECK': '0'}):
+                return _validate_web(leads, versions)
+        refine.validate_web = keep_dead
+    elif MUTANT == 'refine_web_makes_ready':
+        from yfinder import refine
+        _readiness = refine.readiness
+        refine.readiness = lambda needs, scope=None: ('ready' if any(n.get('via') == 'web' for n in needs)
+            and all(n.get('found') for n in needs) else _readiness(needs, scope))
     elif MUTANT == 'refine_missing_is_found':
         from yfinder import refine
         refine.readiness = lambda needs, scope=None: 'ready'

@@ -768,3 +768,10 @@ body.wide.hist-open .hist { display: flex; }
   body.wide #graph { height: calc(520px * var(--ui)); }
   body.gis #geolibre { top: calc(58px * var(--ui)); height: calc(100vh - 58px * var(--ui)); } /* the top bar is scaled up too */
 }
+
+/* Web leads share the card palette and wrap inside the existing details. */
+.refine-need { min-width: 0; overflow-wrap: anywhere; }
+.refine-web-lead { font-size: 12px; line-height: 1.5; padding-left: 8px; }
+.refine-web-lead .badge { font-size: 10px; }
+.refine-foot { min-height: 3em; }
+.refine-foot.pending::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }

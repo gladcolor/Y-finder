@@ -314,3 +314,164 @@ def test_place_without_unit_words():
     assert refine.plain_place('Fulton County, Georgia') == 'Fulton County, Georgia'   # one county is a place
     assert refine.plain_place('New Haven census tracts') == 'New Haven'
 
+
+
+
+def web_lead(**kw):
+    return dict(dict(version=0, need=0, title='Canopy data', url='https://data.example.org/canopy',
+                     publisher='City data', years='2020', note='Canopy by tract'), **kw)
+
+
+def test_web_validation_and_dead_links(monkeypatch):
+    monkeypatch.setenv('YFINDER_LINKCHECK', '1')
+    monkeypatch.setattr(refine.sources, '_public_host', lambda h: h == 'data.example.org')
+    from yfinder import agent
+    opened = []
+    def dead(url):
+        opened.append(url)
+        return url.endswith('/dead')
+    monkeypatch.setattr(agent, '_link_dead', dead)
+    leads = [web_lead(), web_lead(), web_lead(version=99), web_lead(need=-1), web_lead(version=True),
+             web_lead(url='file:///etc/passwd'), web_lead(url='http://127.0.0.1/'),
+             web_lead(url='https://data.example.org/dead'), web_lead(version=1)]
+    out = refine.validate_web(leads, [version(), version()])
+    assert len(out) == 2 and all(x['url'].endswith('/canopy') for x in out)
+    assert sorted(opened) == ['https://data.example.org/canopy', 'https://data.example.org/dead']
+
+
+def test_web_merge_never_ready_and_unchecked():
+    check = dict(readiness='gaps', needs=[dict(measure='canopy', found=False, best=None)], scope={})
+    out = refine.merge_web(check, [web_lead()], 0)
+    assert out['readiness'] == 'partial' and out['needs'][0]['found']
+    assert out['needs'][0]['best'] is None and out['needs'][0]['via'] == 'web'
+    assert check['needs'][0]['found'] is False
+    assert refine.readiness(out['needs']) == 'partial'
+    assert refine.merge_web(dict(check, readiness='unchecked'), [web_lead()], 0)['readiness'] == 'unchecked'
+
+
+@pytest.mark.parametrize('first', ['web', 'catalog', 'failure', 'timeout'])
+def test_web_event_order_and_usage(monkeypatch, first):
+    import threading
+    import time
+    monkeypatch.setenv('YFINDER_REFINE_WEB', '1')
+    monkeypatch.setattr(refine.websearch, 'provider', lambda: 'openai')
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [], get=lambda r: None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=lambda **k:
+        SimpleNamespace(output_text=json.dumps({'versions': [version(), version()]}), usage=None))))
+    release = threading.Event()
+    def web(versions, model, deadline, usage):
+        if first == 'failure':
+            raise ValueError('secret detail')
+        if first == 'timeout':
+            release.wait(.5)
+        elif first == 'catalog':
+            release.wait(1)
+        usage.update(input=50, output=20, cached=10, web_search_calls=2, steps=1)
+        return [web_lead()]
+    def catalog(*a):
+        if first == 'web':
+            release.wait(1)
+        return dict(readiness='gaps', needs=[dict(measure=n['measure'], found=False, best=None) for n in version()['needs']], scope={})
+    monkeypatch.setattr(refine, 'search_web', web)
+    monkeypatch.setattr(refine, 'check_version', catalog)
+    monkeypatch.setattr(refine, 'WEB_SECONDS', .08 if first == 'timeout' else 2)
+    s = Session('web-' + first)
+    events = []
+    for ev in refine.run(s, 'A long enough question?'):
+        events.append(ev)
+        if (first == 'web' and ev['type'] == 'refine_web') or (first == 'catalog' and sum(e['type'] == 'refine_check' for e in events) == 2):
+            release.set()
+    release.set()
+    assert events[0]['type'] == 'refine_candidates' and events[-1]['type'] == 'done'
+    webs = [e for e in events if e['type'] == 'refine_web']
+    assert len(webs) == 1
+    checks = [e for e in events if e['type'] == 'refine_check']
+    if first in ('failure', 'timeout'):
+        assert webs[0]['leads'] == [] and webs[0]['note'] == ('Web search failed' if first == 'failure' else 'Web search did not finish in time')
+        assert len(checks) == 2
+    else:
+        assert len(checks) == (2 if first == 'web' else 3)
+        assert [c for c in checks if c['i'] == 0][-1]['needs'][0]['web']
+        if first == 'web':
+            assert events.index(webs[0]) < next(i for i,e in enumerate(events) if e['type'] == 'refine_check')
+        else:
+            assert all(e['type'] == 'refine_check' for e in events[1:3])
+        assert events[-1]['usage']['input'] == 50 and events[-1]['usage']['web_search_calls'] == 2
+        from yfinder.config import turn_cost
+        assert events[-1]['cost_usd'] == turn_cost(events[-1]['usage'], events[-1]['model'])
+        assert events[-1]['cost_usd'] >= .02
+        note = refine.chat_note(s, dict(id=webs[0]['id'], i=0))
+        assert 'web_leads' in note and 'Canopy data' in note and 'City data' in note
+        assert s.refines[webs[0]['id']]['web'] == {k: v for k, v in webs[0].items() if k != 'type'}
+
+
+def test_web_disabled_and_other_provider(monkeypatch):
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [], get=lambda r: None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=lambda **k:
+        SimpleNamespace(output_text=json.dumps({'versions': [version(), version()]}), usage=None))))
+    monkeypatch.setattr(refine, 'check_version', lambda *a: dict(readiness='gaps', needs=[]))
+    monkeypatch.setattr(refine, 'search_web', lambda *a: pytest.fail('web disabled'))
+    for switch, provider in [('0', 'openai'), ('1', 'deepseek')]:
+        monkeypatch.setenv('YFINDER_REFINE_WEB', switch)
+        monkeypatch.setattr(refine.websearch, 'provider', lambda: provider)
+        assert not any(e['type'] == 'refine_web' for e in refine.run(Session('disabled'), 'A long enough question?'))
+
+
+
+def test_web_response_schema_tokens_and_tool_fee(monkeypatch):
+    import time
+    from yfinder.config import turn_cost, WEB_SEARCH_CALL_USD
+    calls, options = [], []
+    def create(**kw):
+        calls.append(kw)
+        return SimpleNamespace(output_text=json.dumps({'leads': [web_lead()]}),
+            output=[SimpleNamespace(type='web_search_call'), SimpleNamespace(type='message')],
+            usage=SimpleNamespace(input_tokens=100, output_tokens=30, input_tokens_details=SimpleNamespace(cached_tokens=20)))
+    client = SimpleNamespace(responses=SimpleNamespace(create=create))
+    def with_options(**kw):
+        options.append(kw)
+        return client
+    client.with_options = with_options
+    monkeypatch.setattr(refine, 'model_client', lambda: client)
+    monkeypatch.setattr(refine.sources, '_public_host', lambda h: True)
+    u = {}
+    assert refine.search_web([version()], 'gpt-6.1-terra', time.monotonic()+45, u) == [web_lead()]
+    assert u == dict(input=100, output=30, cached=20, steps=1, web_search_calls=1)
+    assert calls[0]['text']['format']['strict'] and calls[0]['tools'] == [{'type':'web_search'}]
+    assert calls[0]['reasoning'] == {'effort':'low'} and calls[0]['max_tool_calls'] == 1
+    assert 0 < options[0]['timeout'] <= 45 and options[0]['max_retries'] == 0
+    assert turn_cost(u, 'gpt-6.1-terra') == round((80 + 20*.05 + 30*5)/1e6 + WEB_SEARCH_CALL_USD, 4)
+
+
+def test_web_caps_and_text_validation(monkeypatch):
+    monkeypatch.setattr(refine.sources, '_public_host', lambda h: h == 'data.example.org')
+    many = [web_lead(version=i, need=j, url='http://data.example.org/' + str(k), note='word '*30)
+            for i in range(4) for j in range(2) for k in range(3)]
+    out = refine.validate_web([None, web_lead(title=None), web_lead(years=22), web_lead(url='https://u:p@data.example.org/')]+many, [version()]*4)
+    assert len(out) == 12 and all(len(l['note'].split()) == 20 for l in out)
+    from collections import Counter
+    assert max(Counter((l['version'],l['need']) for l in out).values()) == 2
+
+
+def test_web_completion_after_deadline_is_discarded(monkeypatch):
+    import time
+    from concurrent.futures import Future
+    monkeypatch.setenv('YFINDER_REFINE_WEB', '1')
+    monkeypatch.setattr(refine.websearch, 'provider', lambda: 'openai')
+    monkeypatch.setattr(refine, 'WEB_SECONDS', .01)
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=lambda *a, **k: [], get=lambda r: None))
+    monkeypatch.setattr(refine, 'model_client', lambda: SimpleNamespace(responses=SimpleNamespace(create=lambda **k:
+        SimpleNamespace(output_text=json.dumps({'versions': [version(), version()]}), usage=None))))
+    monkeypatch.setattr(refine, 'check_version', lambda *a: dict(readiness='gaps', needs=[]))
+    monkeypatch.setattr(refine, 'search_web', lambda *a: [web_lead()])
+    # A synchronous executor makes the finished-before-wait race deterministic.
+    def submit(fn, *args):
+        time.sleep(.02)
+        f = Future()
+        f.set_result(fn(*args))
+        return f
+    monkeypatch.setattr(refine, '_web_pool', SimpleNamespace(submit=submit))
+    events = list(refine.run(Session('late-web-result'), 'A long enough question?'))
+    web = next(e for e in events if e['type'] == 'refine_web')
+    assert web['leads'] == [] and web['note'] == 'Web search did not finish in time'
+    assert events[-1]['type'] == 'done'
