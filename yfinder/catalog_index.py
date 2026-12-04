@@ -70,7 +70,10 @@ def build_index(paths, target=None):
         for path in paths:
             with open(path, encoding='utf-8') as f:
                 for line in f:
-                    c = json.loads(line)
+                    try:
+                        c = json.loads(line)
+                    except ValueError:
+                        continue  # a half-written last line while a harvest is still writing
                     old = db.execute('SELECT rowid FROM cards WHERE id=?', (c['id'],)).fetchone()
                     if old:
                         db.execute('DELETE FROM search WHERE rowid=?', old)
@@ -147,6 +150,19 @@ class Index:
         sql = 'SELECT c.payload FROM cards c' + match + (' WHERE ' + ' AND '.join(clauses) if clauses else '') + ' ORDER BY ' + order + ' LIMIT ?'
         with self.connect() as db:
             return [json.loads(r[0]) for r in db.execute(sql, (*args, min(max(1, limit), 600)))]
+
+    def get_many(self, ids):
+        """Cards by id (any order); ids not in the index are left out."""
+        ids = list(dict.fromkeys(ids))
+        if not ids or not self.path.exists():
+            return []
+        out = []
+        with self.connect() as db:
+            for i in range(0, len(ids), 500):
+                part = ids[i:i + 500]
+                out += [json.loads(r[0]) for r in db.execute(
+                    'SELECT payload FROM cards WHERE id IN (' + ','.join('?' * len(part)) + ')', part)]
+        return out
 
     def get(self, cid):
         if not self.path.exists():

@@ -521,3 +521,26 @@ def test_an_update_since_a_date_merges_and_asks_only_for_recent_records(tmp_path
     cards = {c['id']: c['title'] for c in map(json.loads, (tmp_path / 'hdx.jsonl').read_text(encoding='utf-8').splitlines())}
     assert cards == {'hdx:0': 'Old 0', 'hdx:1': 'Old 1, updated', 'hdx:2': 'Old 2'}  # a finished update still merges
     assert hs.Harvester('stac', tmp_path, since=1_800_000_000).since is None  # STAC cannot ask for recent changes
+
+
+def test_harvested_arcgis_layers_can_be_drawn_from_their_card(tmp_path, monkeypatch):
+    from yfinder import agent, catalog as catalog_module
+    layer = dict(sample(), id='agol:abc', source='ArcGIS Online', title='Bus stops',
+                 service_url='https://services.arcgis.com/x/arcgis/rest/services/Stops/FeatureServer')
+    image = dict(layer, id='agol:img', service_url='https://gis.example.gov/arcgis/rest/services/NAIP/ImageServer')
+    assert catalog_module.card(layer)['map'] is True and 'map' not in catalog_module.card(image)
+    assert agent.mappable(layer) and not agent.mappable(image)
+    _index(tmp_path, monkeypatch, [layer])
+    monkeypatch.setattr(agent.catalog_mod, 'load', lambda: Catalog([]))
+    asked = {}
+
+    def query(url, bbox, *a, **k):
+        asked['url'] = url
+        return {'type': 'FeatureCollection', 'features': [
+            {'type': 'Feature', 'properties': {'name': 'Stop 1'}, 'geometry': {'type': 'Point', 'coordinates': [-72.9, 41.3]}}]}
+    monkeypatch.setattr(agent.sources, 'arcgis_query', query)
+    from yfinder import session
+    session.LAYER_DIR = tmp_path / 'layers'
+    s = session.get(None)
+    res, events, _ = agent.h_map_catalog_layer(s, {'ref': 'agol:abc'})
+    assert asked['url'].endswith('/FeatureServer') and events and events[0]['type'] == 'layer'

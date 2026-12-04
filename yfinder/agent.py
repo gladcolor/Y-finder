@@ -582,7 +582,7 @@ def _study_year(scope: dict) -> int | None:
 
 def mappable(meta: dict | None) -> bool:
     meta = meta or {}
-    return bool((meta.get("geolibre") or {}).get("mappable") or meta.get("service"))
+    return bool((meta.get("geolibre") or {}).get("mappable") or meta.get("service") or catalog_mod.drawable_service(meta))
 
 
 def h_map_catalog_layer(s: Session, a: dict):
@@ -593,6 +593,8 @@ def h_map_catalog_layer(s: Session, a: dict):
         raise ToolError("Only catalog items marked \"map\": true in search_catalog (GeoLibre maps and services, "
                         "curated cards with a map service) can be drawn this way")
     s.seen[ref] = it
+    if not it.get("service") and not it.get("geolibre") and catalog_mod.drawable_service(it):
+        return h_map_feature_service(s, {"url": it["service_url"], "title": it.get("title")})  # a harvested ArcGIS layer
     sb = s.scope.get("bbox")
     if it.get("service"):
         sv = it["service"]

@@ -1,8 +1,10 @@
 """Harvest metadata only. --resume continues checkpoints; omit it to refresh sources.
 
 --since-days N asks ArcGIS, NASA CMR and HDX only for records changed in the last N days and merges them in.
---daily is the server's nightly upkeep (deploy/yfinder-harvest.timer); see daily_plan().
-Only one harvest runs at a time (a lock file in the harvest folder); a second one exits at once."""
+--daily is the server's nightly upkeep (deploy/yfinder-harvest.timer); see daily_plan(). It ends by rebuilding the
+search index and embedding the new or changed cards (--embed; yfinder/vectors.py, needs the OpenAI key).
+Only one harvest runs at a time (a lock file in the harvest folder); a second one exits at once. Embedding has its own
+lock, so --embed alone can run beside a long harvest."""
 from __future__ import annotations
 
 import argparse
@@ -32,14 +34,14 @@ def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
     return plan
 
 
-def lock(directory: Path):
+def lock(directory: Path, name: str = '.lock'):
     """One harvest at a time: two writers would interleave the same source file. Linux only (the server)."""
     try:
         import fcntl
     except ImportError:
         return None
     directory.mkdir(parents=True, exist_ok=True)
-    f = open(directory / '.lock', 'w')
+    f = open(directory / name, 'w')
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -69,6 +71,7 @@ def main():
     p.add_argument('--source-seconds', type=int, default=3600)
     p.add_argument('--since-days', type=int)
     p.add_argument('--daily', action='store_true')
+    p.add_argument('--embed', action='store_true', help='embed new or changed cards for semantic search')
     p.add_argument('--capture-fixtures', action='store_true', help=argparse.SUPPRESS)
     a = p.parse_args()
     directory = RUNTIME_DIR / 'harvest'
@@ -76,7 +79,8 @@ def main():
     for source in sources:
         if source not in ALL + ('srccoop',):
             p.error('Unknown source: ' + source)
-    held = lock(directory)  # noqa: F841 (released when the process ends)
+    embed_only = a.embed and not (sources or a.daily or a.build_index)
+    held = lock(directory, '.vectors.lock' if embed_only else '.lock')  # noqa: F841 (released when the process ends)
     failed = []
     if a.daily:
         for group, since_days, seconds in daily_plan(dt.date.today()):
@@ -87,8 +91,16 @@ def main():
         failed = run(directory, sources, a.resume, a.limit, a.source_seconds, a.since_days, a.capture_fixtures)
     if a.build_index:
         print(build_index(sorted(directory.glob('*.jsonl'))), flush=True)
-    if not a.sources and not a.build_index and not a.daily:
-        p.error('Specify --sources, --daily or --build-index')
+    if a.embed or a.daily:
+        from yfinder import vectors
+        held_vectors = held if embed_only else lock(directory, '.vectors.lock')  # noqa: F841
+        try:
+            print(vectors.update(vectors.all_cards(directory)), flush=True)
+        except Exception as e:  # no key or the service is down: keyword search still works
+            print('Embedding failed: ' + str(e)[:300], file=sys.stderr, flush=True)
+            failed.append('vectors')
+    if not a.sources and not a.build_index and not a.daily and not a.embed:
+        p.error('Specify --sources, --daily, --build-index or --embed')
     if failed:
         print('Incomplete sources (check state/logs; resume to continue): ' + ', '.join(failed), file=sys.stderr)
         return 1

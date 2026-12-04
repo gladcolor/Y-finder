@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import threading
 from collections import Counter
@@ -10,6 +11,7 @@ from collections import Counter
 from . import fit
 from .config import DATA_DIR
 from .catalog_index import Index, dedup_keys
+from . import vectors
 
 # Harvested cards (yfinder/catalog_index.py: STAC, ArcGIS, NASA, HDX, university and AWS catalogs) are scored with the
 # catalog's own BM25 and weighted down, so curated and long-standing cards stay first when they match well. Harvested
@@ -17,6 +19,26 @@ from .catalog_index import Index, dedup_keys
 # "Wetlands" or "Land Surface Temperature v1, v2, v3" many times over), and only near the study area when the card
 # says where it is.
 HARVEST_WEIGHT = 0.5
+# Semantic search (yfinder/vectors.py) and keywords work together. A card close in meaning to the query gets a bonus
+# (up to SEM_SCALE, about a strong keyword match), so "urban heat islands" also finds "land surface temperature"; a
+# keyword match whose meaning is far from the query keeps only LEX_MIN of its keyword score, so "where do mosquitoes
+# breed" stops bringing up dog breeds. Closeness runs from COS_FLOOR (nothing) to COS_FULL (all), calibrated on
+# text-embedding-3-small at 256 dimensions, where loosely related cards sit near 0.45 and good ones at 0.55 to 0.75.
+# Cards without a vector keep their keyword score. YFINDER_SEMANTIC=0 turns it off.
+SEMANTIC = os.environ.get("YFINDER_SEMANTIC", "1") != "0"
+COS_FLOOR, COS_FULL, SEM_SCALE, LEX_MIN = 0.42, 0.72, 8.0, 0.6
+
+
+def hybrid(lex: float, cos: float | None) -> float:
+    if cos is None:
+        return lex
+    close = min(1.0, max(0.0, (cos - COS_FLOOR) / (COS_FULL - COS_FLOOR)))
+    return lex * (LEX_MIN + (1 - LEX_MIN) * close) + SEM_SCALE * close
+
+
+def _passes(it: dict, kind: str, access: str, source: str) -> bool:
+    return ((kind == "any" or it.get("kind", "dataset") == kind) and (access == "any" or it.get("access_class") == access)
+            and (source == "any" or source.lower() in (it.get("source") or "").lower()))
 MAX_HARVESTED = 3
 WEAK = 0.3
 FILE_TITLE = re.compile(r"[\w.-]*_[\w.-]*")  # no spaces and at least one underscore
@@ -36,6 +58,14 @@ def old_map(it: dict) -> bool:
 
 
 NOWHERE = {"", "global", "world", "worldwide", "international", "multiple", "various", "unknown"}
+
+
+SERVICE_LAYER = re.compile(r"^https://[^?#]+/(FeatureServer|MapServer)(/\d+)?/?$", re.I)
+
+
+def drawable_service(it: dict) -> bool:
+    """A harvested ArcGIS layer Y-finder can query and draw (yfinder/agent.py h_map_feature_service)."""
+    return bool(SERVICE_LAYER.match(str(it.get("service_url") or "")))
 
 
 def series_key(it: dict) -> str:
@@ -105,6 +135,10 @@ _SENSOR = re.compile(r"\b(sentinel|landsat|goes|noaa|terra|aqua|naip|hls|s|l)[\s
 _COMPOUND = re.compile(r"\b([a-z]{2,})-(\d{1,2}[a-z]?)\b")
 
 
+OES_PLURALS = {"mosquitoes", "potatoes", "tomatoes", "volcanoes", "tornadoes", "heroes", "echoes", "mangoes",
+               "buffaloes", "torpedoes", "cargoes", "dominoes"}
+
+
 def tokens(text: str) -> list[str]:
     t = (text or "").lower().replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
     # Keep sensor and product names whole ("Sentinel-2" -> sentinel2) so they do not match Sentinel-3.
@@ -116,6 +150,8 @@ def tokens(text: str) -> list[str]:
             continue
         if len(w) > 4 and w.endswith("ies"):
             w = w[:-3] + "y"
+        elif w in OES_PLURALS:  # mosquitoes -> mosquito (shoes and canoes only lose the s)
+            w = w[:-2]
         elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
             w = w[:-1]
         out.append(w)
@@ -158,6 +194,13 @@ class Catalog:
             return []
         phrase = re.sub(r"\s+", " ", query.lower()).strip()
         k1, b = 1.2, 0.75
+        vec = vectors.shared() if SEMANTIC else None
+        qv = vectors.query_vector(query) if vec is not None and len(vec) else None
+        sem = vec.similarity(qv, [it["id"] for it in self.items]) if qv is not None else {}
+        near = []  # harvested cards close in meaning, worldwide and inside the study area
+        if qv is not None:
+            near = vec.nearest(qv, k=150) + vec.nearest(qv, k=80, bbox=(scope or {}).get("bbox"))
+            sem.update({cid: c for cid, c in near if c > sem.get(cid, -1)})
         scored = []
         for i, d in enumerate(self.docs):
             it = self.items[i]
@@ -173,6 +216,7 @@ class Catalog:
                 f = d.get(t)
                 if f:
                     s += w * self.idf.get(t, 0) * f * (k1 + 1) / (f + k1 * (1 - b + b * dl / self.avgdl))
+            s = hybrid(s, sem.get(it["id"]))
             if s <= 0:
                 continue
             title = (it.get("title") or "").lower()
@@ -197,15 +241,22 @@ class Catalog:
         # catalog IDF keeps scores comparable and preserves established curated ranking.
         unseen_idf = math.log(1 + (self.N + 0.5) / 0.5)
         past = about_the_past(phrase, scope)
-        for it in Index().search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100),
-                                 bbox=(scope or {}).get("bbox")):
+        idx = Index()
+        cands = idx.search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100), bbox=(scope or {}).get("bbox"))
+        if qv is not None:
+            have = {it["id"] for it in cands}
+            extra = [cid for cid, c in near if cid not in have and cid not in self.by_id and c > COS_FLOOR]
+            cands += [it for it in idx.get_many(extra) if _passes(it, kind, access, source)]
+            sem.update(vec.similarity(qv, [it["id"] for it in cands if it["id"] not in sem]))
+        for it in cands:
             d = Counter()
             for field, weight in FIELD_WEIGHTS:
                 for tok in tokens(str(it.get(field, ""))):
                     d[tok] += weight
             dl = sum(d.values())
-            score = sum(w * self.idf.get(t, unseen_idf) * d[t] * (k1 + 1) /
-                        (d[t] + k1 * (1 - b + b * dl / max(self.avgdl, 1))) for t, w in q.items() if d[t]) * HARVEST_WEIGHT
+            score = hybrid(sum(w * self.idf.get(t, unseen_idf) * d[t] * (k1 + 1) /
+                               (d[t] + k1 * (1 - b + b * dl / max(self.avgdl, 1))) for t, w in q.items() if d[t]),
+                           sem.get(it["id"])) * HARVEST_WEIGHT
             if FILE_TITLE.fullmatch(it.get("title") or ""):  # "M_proposal_gdb": often a working file, sometimes a real
                 score *= 0.75                              # town layer ("waterbury_parcels"), so only a light penalty
             score *= place_weight(it, scope)
@@ -241,11 +292,12 @@ class Catalog:
                 continue
             if (u and u in seen_urls) or t in seen_titles:
                 continue
-            if harvested:
-                k = series_key(it)
-                if source == "any" and k in series:
+            if it.get("source") != "Curated" and source == "any":  # one card per series ("YCEO Surface Urban
+                k = series_key(it)                                   # Heat Islands" comes in six versions)
+                if k in series:
                     continue
                 series.add(k)
+            if harvested:
                 if n_harvested >= cap:
                     extra.append((score, it, f))
                     continue
@@ -308,7 +360,7 @@ def card(it: dict, f: dict | None = None) -> dict:
         if it.get("geolibre"):  # a GeoLibre gallery map: drawable here, styled original in GeoLibre
             c["map"] = bool(it["geolibre"].get("mappable"))
             c["viewer"] = it["geolibre"].get("viewer")
-        elif it.get("service"):
+        elif it.get("service") or drawable_service(it):
             c["map"] = True
         if it.get("gee_parts"):
             c["parts"] = it["gee_parts"]

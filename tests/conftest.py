@@ -13,6 +13,7 @@ os.environ.setdefault("YFINDER_TABLE_SPANS", "0")  # nor asks open data portals 
 os.environ.setdefault("YFINDER_EXPLORE_MODEL", "0")  # exploration never calls the model in tests
 os.environ.setdefault("YFINDER_EXPLORE_NAMES", "0")  # nor the reverse geocoder
 os.environ.setdefault("YFINDER_CATALOG_INDEX", os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite"))  # tests never read the 1 GB harvested index; those that need one build their own
+os.environ.setdefault("YFINDER_VECTOR_DIR", os.path.join(os.path.dirname(__file__), "no-vectors"))  # nor the vectors
 MUTANT = os.environ.get("YF_MUTANT")
 
 if MUTANT:
@@ -21,7 +22,10 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "harvest_unsafe_urls":
+    if MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
+        from yfinder import catalog as catalog_module
+        catalog_module.hybrid = lambda lex, cos: lex
+    elif MUTANT == "harvest_unsafe_urls":
         from yfinder import harvest
         harvest.url = lambda value: value
     elif MUTANT == "resolution_always_good":
