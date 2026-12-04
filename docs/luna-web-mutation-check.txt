@@ -1,0 +1,43 @@
+clean run: PASS (553 passed, 4 warnings)
+killed   luna_keeps_unsourced_urls        1 failed, 386 passed, 3 warnings in 14.76s
+killed   read_page_follows_private_redirect 1 failed, 386 passed, 3 warnings in 13.93s
+killed   refine_missing_is_found          1 failed, 461 passed, 4 warnings in 18.31s
+killed   refine_browser_hint_trusted      1 failed, 462 passed, 4 warnings in 17.84s
+killed   resolution_always_good           1 failed, 7 passed in 1.26s
+killed   extent_ignored                   1 failed, 261 passed, 3 warnings in 10.84s
+killed   time_ignored                     1 failed, 264 passed, 3 warnings in 10.96s
+killed   overall_best_not_worst           1 failed, 78 passed in 1.86s
+killed   everything_verified              1 failed, 7 passed in 1.16s
+killed   no_url_safety                    1 failed, 51 passed in 2.25s
+killed   tokenizer_drops_sensor_names     1 failed, 71 passed in 2.40s
+killed   no_synonyms                      1 failed, 68 passed in 2.09s
+killed   graph_keeps_bad_edges            1 failed, 76 passed in 2.12s
+killed   downloads_kept_after_session     1 failed, 240 passed, 3 warnings in 7.81s
+killed   download_follows_redirects       1 failed, 223 passed, 3 warnings in 7.35s
+killed   geolibre_any_url                 1 failed, 291 passed, 3 warnings in 13.44s
+killed   previews_not_session_only        1 failed, 447 passed, 4 warnings in 27.22s
+killed   browser_cookies_to_any_site      1 failed, 52 passed in 2.43s
+killed   browser_opens_licensed_pages     1 failed, 59 passed in 2.10s
+killed   dead_links_trusted               1 failed, 15 passed in 1.83s
+killed   explore_ignores_pause            1 failed, 250 passed, 3 warnings in 7.73s
+killed   explore_hides_uneven_sample      1 failed, 252 passed, 3 warnings in 9.28s
+killed   explore_no_stand_in_note         1 failed, 253 passed, 3 warnings in 9.32s
+killed   acs_always_income                1 failed, 16 passed in 1.37s
+killed   socrata_first_rows               1 failed, 19 passed in 1.20s
+killed   dataverse_no_join                1 failed, 418 passed, 4 warnings in 14.02s
+killed   geocode_takes_first_answer       1 failed, 29 passed in 1.49s
+killed   us_box_spans_globe               1 failed, 30 passed in 1.37s
+killed   tables_without_years             1 failed, 31 passed in 1.83s
+killed   already_card_without_layer       1 failed, 47 passed in 1.89s
+killed   acs_ignores_age                  1 failed, 324 passed, 3 warnings in 11.06s
+killed   feedback_keeps_everything        1 failed, 319 passed, 3 warnings in 10.63s
+killed   rate_limit_trusts_any_header     1 failed, 330 passed, 3 warnings in 10.96s
+killed   gl_style_any_color               1 failed, 303 passed, 3 warnings in 10.87s
+killed   harvest_unsafe_urls              1 failed, 168 passed, 3 warnings in 6.49s
+killed   search_ignores_meaning           1 failed, 545 passed, 4 warnings in 17.93s
+killed   services_accept_http             1 failed, 88 passed in 2.21s
+killed   model_switch_untested            1 failed, 404 passed, 3 warnings in 13.21s
+killed   deepseek_no_credit_no_fallback   1 failed, 548 passed, 4 warnings in 18.39s
+killed   found_keeps_question             1 failed, 173 passed, 3 warnings in 5.80s
+killed   cog_follows_redirects            1 failed, 94 passed, 1 warning in 2.09s
+killed   cog_accepts_browser_url          1 failed, 94 passed, 3 warnings in 2.28s

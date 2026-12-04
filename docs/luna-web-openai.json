@@ -1,0 +1,3983 @@
+[
+  {
+    "question": "Where can I get street tree inventory data for New Haven, Connecticut?",
+    "provider": "openai",
+    "model": "gpt-6.1-terra",
+    "search_model": "gpt-6.1-terra",
+    "wall_seconds": 42.36,
+    "sources": [],
+    "picks": [
+      {
+        "ref": "cur:uri_trees",
+        "title": "New Haven street tree inventory (Yale Urban Resources Initiative)",
+        "url": "https://uri.yale.edu/maps/street-tree-inventory-map",
+        "verified": "catalog",
+        "fit": {
+          "extent": {
+            "label": "good",
+            "reason": "Covers your study area"
+          },
+          "time": {
+            "label": "unknown",
+            "reason": "Dates not listed (Ongoing inventory)"
+          },
+          "resolution": {
+            "label": "good",
+            "reason": "Reported by address or point"
+          },
+          "access": {
+            "label": "request",
+            "reason": "Public web map; ask URI for the data"
+          },
+          "overall": "good"
+        },
+        "limitations": "Inventory dates and completeness need confirmation."
+      },
+      {
+        "ref": "hub:ac8d16bb874c41118c0550f2daff87dd",
+        "title": "New_Haven_Street_Trees_02",
+        "url": "https://www.arcgis.com/home/item.html?id=ac8d16bb874c41118c0550f2daff87dd",
+        "verified": "catalog",
+        "fit": {
+          "extent": {
+            "label": "partial",
+            "reason": "Covers about 87% of your study area"
+          },
+          "time": {
+            "label": "unknown",
+            "reason": "Dates not listed (check the source)"
+          },
+          "resolution": {
+            "label": "unknown",
+            "reason": "Resolution not listed"
+          },
+          "access": {
+            "label": "open",
+            "reason": "Public service; check license terms"
+          },
+          "overall": "partial"
+        },
+        "limitations": "Partial spatial fit; inventory dates and licensing need confirmation."
+      }
+    ],
+    "answer": "Start with Yale’s Urban Resources Initiative street tree inventory: its map is public, and you can ask URI for the underlying data. See Data for the inventory and a public ArcGIS alternative.\n\n- The ArcGIS layer is mapped here, but its coverage is partial and its date is unknown.\n- I assumed you want recent, individual-tree records.",
+    "done": {
+      "type": "done",
+      "usage": {
+        "input": 57805,
+        "output": 1008,
+        "cached": 45907,
+        "steps": 6,
+        "tools": 8
+      },
+      "cost_usd": 0.0192,
+      "elapsed": 42.3,
+      "model": "gpt-6.1-terra",
+      "response_id": "resp_04b95d01b28e2fc8006b134d45795087d28afabb759989116d"
+    },
+    "errors": [],
+    "tools": [
+      {
+        "name": "update_influence_graph",
+        "args": {
+          "question": "Where can I obtain street tree inventory data for New Haven, Connecticut?",
+          "outcome": "street_trees",
+          "nodes": [
+            {
+              "id": "street_trees",
+              "label": "Street tree inventory",
+              "role": "outcome",
+              "observable": "Tree locations and inventory records",
+              "core": true
+            },
+            {
+              "id": "species",
+              "label": "Tree species",
+              "role": "driver",
+              "observable": "Species names in tree inventory",
+              "core": false
+            },
+            {
+              "id": "size",
+              "label": "Tree size",
+              "role": "driver",
+              "observable": "Trunk diameter and height",
+              "core": false
+            },
+            {
+              "id": "condition",
+              "label": "Tree condition",
+              "role": "driver",
+              "observable": "Recorded health or condition ratings",
+              "core": false
+            },
+            {
+              "id": "management",
+              "label": "Tree management",
+              "role": "context",
+              "observable": "Maintenance and ownership records",
+              "core": false
+            },
+            {
+              "id": "streets",
+              "label": "Street locations",
+              "role": "context",
+              "observable": "Street centerlines and addresses",
+              "core": false
+            },
+            {
+              "id": "survey",
+              "label": "Inventory coverage and date",
+              "role": "confounder",
+              "observable": "Survey dates and mapped coverage",
+              "core": false
+            }
+          ],
+          "edges": [
+            {
+              "source": "species",
+              "target": "street_trees",
+              "note": "Species is an inventory attribute"
+            },
+            {
+              "source": "size",
+              "target": "street_trees",
+              "note": "Size is an inventory attribute"
+            },
+            {
+              "source": "condition",
+              "target": "street_trees",
+              "note": "Condition is an inventory attribute"
+            },
+            {
+              "source": "management",
+              "target": "street_trees",
+              "note": "Management determines which trees are recorded"
+            },
+            {
+              "source": "streets",
+              "target": "street_trees",
+              "note": "Streets define the inventory setting"
+            },
+            {
+              "source": "survey",
+              "target": "street_trees",
+              "note": "Survey coverage affects recorded trees"
+            }
+          ]
+        },
+        "ok": true,
+        "summary": "7 factors, 6 links",
+        "sec": 0.0
+      },
+      {
+        "name": "geocode",
+        "args": {
+          "place": "New Haven, Connecticut"
+        },
+        "ok": true,
+        "summary": "New Haven",
+        "sec": 0.7
+      },
+      {
+        "name": "set_scope",
+        "args": {
+          "extent_name": "New Haven, Connecticut",
+          "bbox": [
+            -72.99807,
+            41.24643,
+            -72.86081,
+            41.3506
+          ],
+          "time_start": "2020",
+          "time_end": "2026-12-04",
+          "spatial_resolution_m": 1,
+          "unit_of_analysis": "individual street tree",
+          "temporal_frequency": "once",
+          "assumed": [
+            "time",
+            "resolution",
+            "unit",
+            "frequency"
+          ],
+          "rationale": "A recent inventory with individual-tree locations is appropriate for finding city street trees."
+        },
+        "ok": true,
+        "summary": "New Haven, Connecticut",
+        "sec": 0.0
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "street tree inventory New Haven Connecticut",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 12
+        },
+        "ok": true,
+        "summary": "12 matches for 'street tree inventory New Haven Connecticut'",
+        "sec": 2.6
+      },
+      {
+        "name": "search_arcgis_online",
+        "args": {
+          "query": "New Haven street tree inventory",
+          "types": "feature",
+          "within_study_area": true
+        },
+        "ok": true,
+        "summary": "3 results for 'New Haven street tree inventory'",
+        "sec": 0.4
+      },
+      {
+        "name": "search_datagov",
+        "args": {
+          "query": "New Haven Connecticut street trees inventory"
+        },
+        "ok": true,
+        "summary": "0 results for 'New Haven Connecticut street trees inventory'",
+        "sec": 11.3
+      },
+      {
+        "name": "map_catalog_layer",
+        "args": {
+          "ref": "hub:ac8d16bb874c41118c0550f2daff87dd",
+          "date": null,
+          "layer": null
+        },
+        "ok": true,
+        "summary": "2000 features",
+        "sec": 3.0
+      },
+      {
+        "name": "recommend_data",
+        "args": {
+          "picks": [
+            {
+              "ref": "cur:uri_trees",
+              "title": "New Haven street tree inventory (Yale Urban Resources Initiative)",
+              "factors": [
+                "street_trees",
+                "species",
+                "size"
+              ],
+              "role": "core",
+              "why": "Individual street tree inventory available as a public map; request underlying records from URI.",
+              "limitations": "Inventory dates and completeness need confirmation.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": null,
+              "data_type": "spatial"
+            },
+            {
+              "ref": "hub:ac8d16bb874c41118c0550f2daff87dd",
+              "title": "New_Haven_Street_Trees_02",
+              "factors": [
+                "street_trees",
+                "species",
+                "size",
+                "condition"
+              ],
+              "role": "alternative",
+              "why": "Public ArcGIS feature service with street tree locations and attributes.",
+              "limitations": "Partial spatial fit; inventory dates and licensing need confirmation.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": null,
+              "data_type": "spatial"
+            }
+          ],
+          "methods": [
+            {
+              "name": "Inspect and export tree points",
+              "why": "Examine species, size and coverage before using inventory records.",
+              "tools": "ArcGIS Online or QGIS"
+            }
+          ],
+          "next_steps": [
+            "Confirm inventory date, completeness and permission with URI."
+          ]
+        },
+        "ok": true,
+        "summary": "2 datasets checked, 1 fit well",
+        "sec": 1.0
+      }
+    ],
+    "events": [
+      {
+        "type": "status",
+        "text": "Thinking"
+      },
+      {
+        "type": "tool",
+        "id": "call_CNLVhCSX3nAtEep7Up9tNyQJ",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "start"
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can I obtain street tree inventory data for New Haven, Connecticut?",
+          "outcome": "street_trees",
+          "nodes": [
+            {
+              "id": "street_trees",
+              "label": "Street tree inventory",
+              "role": "outcome",
+              "observable": "Tree locations and inventory records",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "species",
+              "label": "Tree species",
+              "role": "driver",
+              "observable": "Species names in tree inventory",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "size",
+              "label": "Tree size",
+              "role": "driver",
+              "observable": "Trunk diameter and height",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "condition",
+              "label": "Tree condition",
+              "role": "driver",
+              "observable": "Recorded health or condition ratings",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "management",
+              "label": "Tree management",
+              "role": "context",
+              "observable": "Maintenance and ownership records",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "streets",
+              "label": "Street locations",
+              "role": "context",
+              "observable": "Street centerlines and addresses",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "survey",
+              "label": "Inventory coverage and date",
+              "role": "confounder",
+              "observable": "Survey dates and mapped coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "species",
+              "target": "street_trees",
+              "note": "Species is an inventory attribute"
+            },
+            {
+              "source": "size",
+              "target": "street_trees",
+              "note": "Size is an inventory attribute"
+            },
+            {
+              "source": "condition",
+              "target": "street_trees",
+              "note": "Condition is an inventory attribute"
+            },
+            {
+              "source": "management",
+              "target": "street_trees",
+              "note": "Management determines which trees are recorded"
+            },
+            {
+              "source": "streets",
+              "target": "street_trees",
+              "note": "Streets define the inventory setting"
+            },
+            {
+              "source": "survey",
+              "target": "street_trees",
+              "note": "Survey coverage affects recorded trees"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_CNLVhCSX3nAtEep7Up9tNyQJ",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "done",
+        "summary": "7 factors, 6 links"
+      },
+      {
+        "type": "tool",
+        "id": "call_HICkOBg3TugND88l56xMh3Ix",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "start"
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "3f1169e92c727a87",
+          "kind": "geojson",
+          "title": "New Haven",
+          "source": "OpenStreetMap Nominatim",
+          "style": "boundary",
+          "url": "api/layers/3f1169e92c727a87.geojson",
+          "bbox": [
+            -72.9980695,
+            41.2464253,
+            -72.8608112,
+            41.3505968
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "zoom",
+        "bbox": [
+          -72.9980695,
+          41.2464253,
+          -72.8608112,
+          41.3505968
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_HICkOBg3TugND88l56xMh3Ix",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "done",
+        "summary": "New Haven"
+      },
+      {
+        "type": "tool",
+        "id": "call_6mudvqzN5PuRpgD6yXZRwFGS",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "start"
+      },
+      {
+        "type": "scope",
+        "scope": {
+          "extent_name": "New Haven, Connecticut",
+          "time_start": "2020",
+          "time_end": "2026-12-04",
+          "spatial_resolution_m": 1,
+          "unit_of_analysis": "individual street tree",
+          "temporal_frequency": "once",
+          "assumed": [
+            "time",
+            "resolution",
+            "unit",
+            "frequency"
+          ],
+          "rationale": "A recent inventory with individual-tree locations is appropriate for finding city street trees.",
+          "bbox": [
+            -72.99807,
+            41.24643,
+            -72.86081,
+            41.3506
+          ]
+        }
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "5607fb7d83e5085f",
+          "kind": "geojson",
+          "title": "Study area box",
+          "source": "Y-finder scope",
+          "style": "scope",
+          "url": "api/layers/5607fb7d83e5085f.geojson",
+          "bbox": [
+            -72.99807,
+            41.24643,
+            -72.86081,
+            41.3506
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can I obtain street tree inventory data for New Haven, Connecticut?",
+          "outcome": "street_trees",
+          "nodes": [
+            {
+              "id": "street_trees",
+              "label": "Street tree inventory",
+              "role": "outcome",
+              "observable": "Tree locations and inventory records",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "species",
+              "label": "Tree species",
+              "role": "driver",
+              "observable": "Species names in tree inventory",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "size",
+              "label": "Tree size",
+              "role": "driver",
+              "observable": "Trunk diameter and height",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "condition",
+              "label": "Tree condition",
+              "role": "driver",
+              "observable": "Recorded health or condition ratings",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "management",
+              "label": "Tree management",
+              "role": "context",
+              "observable": "Maintenance and ownership records",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "streets",
+              "label": "Street locations",
+              "role": "context",
+              "observable": "Street centerlines and addresses",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "survey",
+              "label": "Inventory coverage and date",
+              "role": "confounder",
+              "observable": "Survey dates and mapped coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "species",
+              "target": "street_trees",
+              "note": "Species is an inventory attribute"
+            },
+            {
+              "source": "size",
+              "target": "street_trees",
+              "note": "Size is an inventory attribute"
+            },
+            {
+              "source": "condition",
+              "target": "street_trees",
+              "note": "Condition is an inventory attribute"
+            },
+            {
+              "source": "management",
+              "target": "street_trees",
+              "note": "Management determines which trees are recorded"
+            },
+            {
+              "source": "streets",
+              "target": "street_trees",
+              "note": "Streets define the inventory setting"
+            },
+            {
+              "source": "survey",
+              "target": "street_trees",
+              "note": "Survey coverage affects recorded trees"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_6mudvqzN5PuRpgD6yXZRwFGS",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "done",
+        "summary": "New Haven, Connecticut"
+      },
+      {
+        "type": "tool",
+        "id": "call_vPnyJIQKUq9HHnXKrbkBsZRb",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "New Haven street tree inventory (Yale Urban Resources Initiative)",
+            "url": "https://uri.yale.edu/maps/street-tree-inventory-map",
+            "meta": "Curated"
+          },
+          {
+            "title": "New_Haven_Street_Trees_02",
+            "url": "https://www.arcgis.com/home/item.html?id=ac8d16bb874c41118c0550f2daff87dd",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Complete Streets Projects_public_view",
+            "url": "https://www.arcgis.com/home/item.html?id=7fd44e4e3c31479eba3a376aabe88d00",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "GreenSkills_Trees_Fall2016",
+            "url": "https://www.arcgis.com/home/item.html?id=4a06c8fa801f4b4c9df7891e30ad2a34",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "RISPub Street Sweeping",
+            "url": "https://www.arcgis.com/home/item.html?id=52b2cd4a76ff4f0a93dcff1b38d3d15a",
+            "meta": "ArcGIS Online"
+          },
+          {
+            "title": "Tree Inventory",
+            "url": "https://www.arcgis.com/home/item.html?id=bc92058f3c6649d69ab9c90360f93bc5",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Farmington Tree Health Inventory_fieldworker",
+            "url": "https://www.arcgis.com/home/item.html?id=40ad67fd6a484043a695eaf35bb22be9",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Additional New Haven Support Resources",
+            "url": "https://www.arcgis.com/home/item.html?id=9250d71c744049238247f5c404af87ed",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "MIT TREES",
+            "url": "https://www.arcgis.com/home/item.html?id=20ac21f096904d098dc24403b85f8f5d",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "tree inventory",
+            "url": "https://www.arcgis.com/home/item.html?id=b4cdc9752f8d4d2ba13fa86c3b0ce712",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Ellsowrth_Street_Tree_Inventory_MyrickSt",
+            "url": "https://www.arcgis.com/home/item.html?id=82cbda3719284f07b953ae0aecb49cf9",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "(CAB) تقديم طلب إلى المجلس الاستشاري لمجتمع الزراعة الحضرية",
+            "url": "https://www.arcgis.com/home/item.html?id=2f39f49e1940413489645cd59e16ce0d",
+            "meta": "ArcGIS Hub"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_vPnyJIQKUq9HHnXKrbkBsZRb",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "12 matches for 'street tree inventory New Haven Connecticut'"
+      },
+      {
+        "type": "tool",
+        "id": "call_KjQlsd6hu80Hn4ct0hk39ZVE",
+        "name": "search_arcgis_online",
+        "label": "Searching ArcGIS Online",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "New_Haven_Street_Trees_02",
+            "url": "https://www.arcgis.com/home/item.html?id=ac8d16bb874c41118c0550f2daff87dd",
+            "meta": "kbeechem"
+          },
+          {
+            "title": "Prospect_Hill_Street_Trees",
+            "url": "https://www.arcgis.com/home/item.html?id=119166ea00b8487e963f402221dfde87",
+            "meta": "DLawYale"
+          },
+          {
+            "title": "GreenSkills_Trees_Fall2016",
+            "url": "https://www.arcgis.com/home/item.html?id=4a06c8fa801f4b4c9df7891e30ad2a34",
+            "meta": "kbeechem"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_KjQlsd6hu80Hn4ct0hk39ZVE",
+        "name": "search_arcgis_online",
+        "label": "Searching ArcGIS Online",
+        "state": "done",
+        "summary": "3 results for 'New Haven street tree inventory'"
+      },
+      {
+        "type": "tool",
+        "id": "call_FKwEBTw1SIXob9Hg4w1XT4Js",
+        "name": "search_datagov",
+        "label": "Searching Data.gov",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": []
+      },
+      {
+        "type": "tool",
+        "id": "call_FKwEBTw1SIXob9Hg4w1XT4Js",
+        "name": "search_datagov",
+        "label": "Searching Data.gov",
+        "state": "done",
+        "summary": "0 results for 'New Haven Connecticut street trees inventory'"
+      },
+      {
+        "type": "tool",
+        "id": "call_2JImZapG8KSbow4YwWFjaoBh",
+        "name": "map_catalog_layer",
+        "label": "Adding a catalog layer",
+        "state": "start"
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "772fee60fc2c58a0",
+          "kind": "geojson",
+          "title": "New_Haven_Street_Trees_02",
+          "source": "ArcGIS service",
+          "style": "default",
+          "url": "api/layers/772fee60fc2c58a0.geojson",
+          "bbox": [
+            -72.9852832401829,
+            41.2518260922918,
+            -72.8717684665349,
+            41.3408077900104
+          ],
+          "n": 2000,
+          "service_url": "https://services1.arcgis.com/7uJv7I3kgh2y7Pe0/arcgis/rest/services/New_Haven_Street_Trees_02/FeatureServer/0",
+          "session_only": true
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_2JImZapG8KSbow4YwWFjaoBh",
+        "name": "map_catalog_layer",
+        "label": "Adding a catalog layer",
+        "state": "done",
+        "summary": "2000 features"
+      },
+      {
+        "type": "tool",
+        "id": "call_YBXA8a4gPxxVXwjhNKl3VZ1p",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "start"
+      },
+      {
+        "type": "recommendations",
+        "picks": [
+          {
+            "ref": "cur:uri_trees",
+            "title": "New Haven street tree inventory (Yale Urban Resources Initiative)",
+            "url": "https://uri.yale.edu/maps/street-tree-inventory-map",
+            "source": "Curated",
+            "provider": "Yale Urban Resources Initiative and City of New Haven",
+            "access": "Public web map; ask URI for the data",
+            "access_class": "request",
+            "time": "Ongoing inventory",
+            "resolution": "",
+            "unit": "Individual tree",
+            "factors": [
+              "street_trees",
+              "species",
+              "size"
+            ],
+            "role": "core",
+            "why": "Individual street tree inventory available as a public map; request underlying records from URI.",
+            "limitations": "Inventory dates and completeness need confirmation.",
+            "fit": {
+              "extent": {
+                "label": "good",
+                "reason": "Covers your study area"
+              },
+              "time": {
+                "label": "unknown",
+                "reason": "Dates not listed (Ongoing inventory)"
+              },
+              "resolution": {
+                "label": "good",
+                "reason": "Reported by address or point"
+              },
+              "access": {
+                "label": "request",
+                "reason": "Public web map; ask URI for the data"
+              },
+              "overall": "good"
+            },
+            "verified": "catalog",
+            "metadata_from_model": false,
+            "yale_note": "A Yale School of the Environment program (uri.yale.edu). Ask URI before planning analysis on the inventory.",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": false,
+            "data_type": "spatial",
+            "t0": null,
+            "t1": null,
+            "bbox": [
+              -72.998,
+              41.246,
+              -72.86,
+              41.351
+            ]
+          },
+          {
+            "ref": "hub:ac8d16bb874c41118c0550f2daff87dd",
+            "title": "New_Haven_Street_Trees_02",
+            "url": "https://www.arcgis.com/home/item.html?id=ac8d16bb874c41118c0550f2daff87dd",
+            "source": "ArcGIS Hub",
+            "provider": "Yale University ArcGIS Online",
+            "access": "Public service; check license terms",
+            "access_class": "open",
+            "time": "",
+            "resolution": "",
+            "unit": "",
+            "factors": [
+              "street_trees",
+              "species",
+              "size",
+              "condition"
+            ],
+            "role": "alternative",
+            "why": "Public ArcGIS feature service with street tree locations and attributes.",
+            "limitations": "Partial spatial fit; inventory dates and licensing need confirmation.",
+            "fit": {
+              "extent": {
+                "label": "partial",
+                "reason": "Covers about 87% of your study area"
+              },
+              "time": {
+                "label": "unknown",
+                "reason": "Dates not listed (check the source)"
+              },
+              "resolution": {
+                "label": "unknown",
+                "reason": "Resolution not listed"
+              },
+              "access": {
+                "label": "open",
+                "reason": "Public service; check license terms"
+              },
+              "overall": "partial"
+            },
+            "verified": "catalog",
+            "metadata_from_model": false,
+            "yale_note": "",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": true,
+            "data_type": "spatial",
+            "t0": null,
+            "t1": null,
+            "bbox": [
+              -72.9859422334955,
+              41.25068418644887,
+              -72.86112420027432,
+              41.349980679697566
+            ]
+          }
+        ],
+        "methods": [
+          {
+            "name": "Inspect and export tree points",
+            "why": "Examine species, size and coverage before using inventory records.",
+            "tools": "ArcGIS Online or QGIS",
+            "card": "method:spjoin"
+          }
+        ],
+        "next_steps": [
+          "Confirm inventory date, completeness and permission with URI."
+        ]
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can I obtain street tree inventory data for New Haven, Connecticut?",
+          "outcome": "street_trees",
+          "nodes": [
+            {
+              "id": "street_trees",
+              "label": "Street tree inventory",
+              "role": "outcome",
+              "observable": "Tree locations and inventory records",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "species",
+              "label": "Tree species",
+              "role": "driver",
+              "observable": "Species names in tree inventory",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "size",
+              "label": "Tree size",
+              "role": "driver",
+              "observable": "Trunk diameter and height",
+              "core": false,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "condition",
+              "label": "Tree condition",
+              "role": "driver",
+              "observable": "Recorded health or condition ratings",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "management",
+              "label": "Tree management",
+              "role": "context",
+              "observable": "Maintenance and ownership records",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "streets",
+              "label": "Street locations",
+              "role": "context",
+              "observable": "Street centerlines and addresses",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "survey",
+              "label": "Inventory coverage and date",
+              "role": "confounder",
+              "observable": "Survey dates and mapped coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "species",
+              "target": "street_trees",
+              "note": "Species is an inventory attribute"
+            },
+            {
+              "source": "size",
+              "target": "street_trees",
+              "note": "Size is an inventory attribute"
+            },
+            {
+              "source": "condition",
+              "target": "street_trees",
+              "note": "Condition is an inventory attribute"
+            },
+            {
+              "source": "management",
+              "target": "street_trees",
+              "note": "Management determines which trees are recorded"
+            },
+            {
+              "source": "streets",
+              "target": "street_trees",
+              "note": "Streets define the inventory setting"
+            },
+            {
+              "source": "survey",
+              "target": "street_trees",
+              "note": "Survey coverage affects recorded trees"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_YBXA8a4gPxxVXwjhNKl3VZ1p",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "done",
+        "summary": "2 datasets checked, 1 fit well"
+      },
+      {
+        "type": "text",
+        "delta": "Start"
+      },
+      {
+        "type": "text",
+        "delta": " with"
+      },
+      {
+        "type": "text",
+        "delta": " Yale"
+      },
+      {
+        "type": "text",
+        "delta": "’s"
+      },
+      {
+        "type": "text",
+        "delta": " Urban"
+      },
+      {
+        "type": "text",
+        "delta": " Resources"
+      },
+      {
+        "type": "text",
+        "delta": " Initiative"
+      },
+      {
+        "type": "text",
+        "delta": " street"
+      },
+      {
+        "type": "text",
+        "delta": " tree"
+      },
+      {
+        "type": "text",
+        "delta": " inventory"
+      },
+      {
+        "type": "text",
+        "delta": ":"
+      },
+      {
+        "type": "text",
+        "delta": " its"
+      },
+      {
+        "type": "text",
+        "delta": " map"
+      },
+      {
+        "type": "text",
+        "delta": " is"
+      },
+      {
+        "type": "text",
+        "delta": " public"
+      },
+      {
+        "type": "text",
+        "delta": ","
+      },
+      {
+        "type": "text",
+        "delta": " and"
+      },
+      {
+        "type": "text",
+        "delta": " you"
+      },
+      {
+        "type": "text",
+        "delta": " can"
+      },
+      {
+        "type": "text",
+        "delta": " ask"
+      },
+      {
+        "type": "text",
+        "delta": " URI"
+      },
+      {
+        "type": "text",
+        "delta": " for"
+      },
+      {
+        "type": "text",
+        "delta": " the"
+      },
+      {
+        "type": "text",
+        "delta": " underlying"
+      },
+      {
+        "type": "text",
+        "delta": " data"
+      },
+      {
+        "type": "text",
+        "delta": "."
+      },
+      {
+        "type": "text",
+        "delta": " See"
+      },
+      {
+        "type": "text",
+        "delta": " Data"
+      },
+      {
+        "type": "text",
+        "delta": " for"
+      },
+      {
+        "type": "text",
+        "delta": " the"
+      },
+      {
+        "type": "text",
+        "delta": " inventory"
+      },
+      {
+        "type": "text",
+        "delta": " and"
+      },
+      {
+        "type": "text",
+        "delta": " a"
+      },
+      {
+        "type": "text",
+        "delta": " public"
+      },
+      {
+        "type": "text",
+        "delta": " Arc"
+      },
+      {
+        "type": "text",
+        "delta": "GIS"
+      },
+      {
+        "type": "text",
+        "delta": " alternative"
+      },
+      {
+        "type": "text",
+        "delta": ".\n\n"
+      },
+      {
+        "type": "text",
+        "delta": "-"
+      },
+      {
+        "type": "text",
+        "delta": " The"
+      },
+      {
+        "type": "text",
+        "delta": " Arc"
+      },
+      {
+        "type": "text",
+        "delta": "GIS"
+      },
+      {
+        "type": "text",
+        "delta": " layer"
+      },
+      {
+        "type": "text",
+        "delta": " is"
+      },
+      {
+        "type": "text",
+        "delta": " mapped"
+      },
+      {
+        "type": "text",
+        "delta": " here"
+      },
+      {
+        "type": "text",
+        "delta": ","
+      },
+      {
+        "type": "text",
+        "delta": " but"
+      },
+      {
+        "type": "text",
+        "delta": " its"
+      },
+      {
+        "type": "text",
+        "delta": " coverage"
+      },
+      {
+        "type": "text",
+        "delta": " is"
+      },
+      {
+        "type": "text",
+        "delta": " partial"
+      },
+      {
+        "type": "text",
+        "delta": " and"
+      },
+      {
+        "type": "text",
+        "delta": " its"
+      },
+      {
+        "type": "text",
+        "delta": " date"
+      },
+      {
+        "type": "text",
+        "delta": " is"
+      },
+      {
+        "type": "text",
+        "delta": " unknown"
+      },
+      {
+        "type": "text",
+        "delta": ".\n"
+      },
+      {
+        "type": "text",
+        "delta": "-"
+      },
+      {
+        "type": "text",
+        "delta": " I"
+      },
+      {
+        "type": "text",
+        "delta": " assumed"
+      },
+      {
+        "type": "text",
+        "delta": " you"
+      },
+      {
+        "type": "text",
+        "delta": " want"
+      },
+      {
+        "type": "text",
+        "delta": " recent"
+      },
+      {
+        "type": "text",
+        "delta": ","
+      },
+      {
+        "type": "text",
+        "delta": " individual"
+      },
+      {
+        "type": "text",
+        "delta": "-tree"
+      },
+      {
+        "type": "text",
+        "delta": " records"
+      },
+      {
+        "type": "text",
+        "delta": "."
+      },
+      {
+        "type": "done",
+        "usage": {
+          "input": 57805,
+          "output": 1008,
+          "cached": 45907,
+          "steps": 6,
+          "tools": 8
+        },
+        "cost_usd": 0.0192,
+        "elapsed": 42.3,
+        "model": "gpt-6.1-terra",
+        "response_id": "resp_04b95d01b28e2fc8006b134d45795087d28afabb759989116d"
+      }
+    ]
+  },
+  {
+    "question": "Is there open data on heat-related emergency department visits by county in Georgia?",
+    "provider": "openai",
+    "model": "gpt-6.1-terra",
+    "search_model": "gpt-6.1-terra",
+    "wall_seconds": 75.83,
+    "sources": [
+      "https://apnews.com/article/7125ad9a5289625bd9ca312945996399",
+      "https://apnews.com/article/77bd2c850ce9faf642cac38a96530af0",
+      "https://apnews.com/article/953578b55defcf6445e7ebf0ef8b8281",
+      "https://catalog.data.gov/dataset/syndromic-heat-related-illness-data-hri",
+      "https://dch.georgia.gov/document/document/health-georgia-data-resources-and-information-available-department-public-health/download#page=7",
+      "https://dhhs.ne.gov/Documents/SHIP-Resources-Inventory.pdf#page=72",
+      "https://dph.georgia.gov/about-dph/health-data-and-statistics",
+      "https://dph.georgia.gov/document/document/boh-meeting-presentation-3142023/download#page=32",
+      "https://dph.georgia.gov/sites/dph.georgia.gov/files/OASIS%20in%2020%20minutes%202015%202.pdf#page=13",
+      "https://e1.nmcdn.io/assets/aspenglob/wp-content/uploads/imported-files/2025/08/24s4_11_13_1000_Rathke_TWH-Approaches-to-Climate-Workforce.pdf#page=6",
+      "https://en.wikipedia.org/wiki/2021_Western_North_America_heat_wave",
+      "https://ephtracking.cdc.gov/Applications/heatTracker/",
+      "https://ephtracking.cdc.gov/Applications/heatTracker/?lv=true",
+      "https://gaspsdata.dbhdd.ga.gov/node/776",
+      "https://georgiacivicdata.org/api/datasets",
+      "https://georgiacivicdata.org/api/datasets/health/er_visits_by_cause",
+      "https://nchh.org/resources-hc/temperature/",
+      "https://oasis.state.ga.us/dtt/er",
+      "https://oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+      "https://oasis.state.ga.us/oasis/",
+      "https://oasis.state.ga.us/oasis/webquery/qryMortality.aspx",
+      "https://oasis.state.ga.us/oasisFiles/OASIS-overview-6.4b.pdf#page=16",
+      "https://oasis.state.ga.us/oasisFiles/OASIS-overview-6.4b.pdf#page=17",
+      "https://oasis.state.ga.us/oasisFiles/WhatIsOASIS5.2.pdf#page=1",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC13512812/",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC9345528/",
+      "https://portugues.cdc.gov/environmental-health-tracking/php/data-research/heat-heat-related-illness.html",
+      "https://services.arcgis.com/iFBq2AW9XO0jYYF7/ArcGIS/rest/services/ecc_heat_ED_rate_2024/FeatureServer",
+      "https://stacks.cdc.gov/view/cdc/119973/cdc_119973_DS1.pdf#page=3",
+      "https://time.com/6198630/extreme-heat-local-solutions/",
+      "https://www.axios.com/local/austin/2024/08/26/austin-heat-illness-calls-climb",
+      "https://www.axios.com/local/nw-arkansas/2024/08/29/heat-illnesses-rise-arkansas",
+      "https://www.axios.com/local/san-antonio/2024/06/10/heat-illness-dashboard-san-antonio",
+      "https://www.axios.com/local/san-antonio/2026/05/15/san-antonio-metro-health-tracking-heat-deaths",
+      "https://www.cdc.gov/environmental-health-tracking/php/data-research/heat-heat-related-illness.html",
+      "https://www.cdc.gov/environmental-health-tracking/php/data-research/tracking-heat-events.html",
+      "https://www.cdc.gov/mmwr/volumes/75/wr/pdfs/mm7536a2-H.pdf#page=1",
+      "https://www.cdc.gov/mmwr/volumes/75/wr/pdfs/mm7536a2-H.pdf#page=2",
+      "https://www.cdc.gov/nssp/php/data-research/dashboards/index.html",
+      "https://www.in.gov/health/files/clinicians-4-26-24.pdf#page=56",
+      "https://www.oasis.state.ga.us/",
+      "https://www.reddit.com/r/climate/comments/1u1dk98/woefully_unprepared_extreme_heat_will_double_us/",
+      "https://www.reddit.com/r/preppers/comments/1upodba/cdc_online_tools/",
+      "https://www.reddit.com/r/publichealth/comments/176d2x9"
+    ],
+    "picks": [
+      {
+        "ref": "cur:cdc_heat",
+        "title": "CDC Heat and Health Tracker",
+        "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+        "verified": "catalog",
+        "fit": {
+          "extent": {
+            "label": "good",
+            "reason": "Covers your study area"
+          },
+          "time": {
+            "label": "unknown",
+            "reason": "Dates not listed (Recent years, updated in summer)"
+          },
+          "resolution": {
+            "label": "good",
+            "reason": "Reported by county"
+          },
+          "access": {
+            "label": "open",
+            "reason": "Open"
+          },
+          "overall": "good"
+        },
+        "limitations": "Daily ED rates are HHS regional, not county-level; dates not specified in catalog."
+      },
+      {
+        "ref": "https://oasis.state.ga.us/dtt/er",
+        "title": "Georgia OASIS Emergency Room Visit Statistics",
+        "url": "https://oasis.state.ga.us/dtt/er",
+        "verified": "web",
+        "fit": {
+          "extent": {
+            "label": "unknown",
+            "reason": "Coverage not listed"
+          },
+          "time": {
+            "label": "unknown",
+            "reason": "Dates not listed (check the source)"
+          },
+          "resolution": {
+            "label": "unknown",
+            "reason": "A table without spatial detail; join it by its place column if it has one"
+          },
+          "access": {
+            "label": "unknown",
+            "reason": "Check the source"
+          },
+          "overall": "unknown"
+        },
+        "limitations": "Availability of a specific heat-related cause option was not verified; rates for 1–4 events are suppressed."
+      }
+    ],
+    "answer": "**A public Georgia county-level source is possible, but I couldn’t verify a heat-specific category.** Georgia’s OASIS provides county ER visits by cause; check its cause menu or request a heat-specific extract from Georgia DPH. ([oasis.state.ga.us](https://oasis.state.ga.us/dtt/er))\n\n- CDC’s public heat-illness ED rates are **regional, not county-level**. ([ephtracking.cdc.gov](https://ephtracking.cdc.gov/Applications/heatTracker/))\n- I assumed annual data for 2020–2025; see Data for source fit and limitations.",
+    "done": {
+      "type": "done",
+      "usage": {
+        "input": 94395,
+        "output": 1277,
+        "cached": 72335,
+        "steps": 6,
+        "tools": 9,
+        "side_cost_usd": 0.02
+      },
+      "cost_usd": 0.0521,
+      "elapsed": 75.8,
+      "model": "gpt-6.1-terra",
+      "response_id": "resp_035d3af81f1a7ee7006b134d8f8ea887d2991adb9033bd7d4a"
+    },
+    "errors": [],
+    "tools": [
+      {
+        "name": "update_influence_graph",
+        "args": {
+          "question": "Is open data available on heat-related emergency department visits by county in Georgia?",
+          "outcome": "heat_ed",
+          "nodes": [
+            {
+              "id": "heat_ed",
+              "label": "Heat-related emergency department visits",
+              "role": "outcome",
+              "observable": "County-level counts or rates of heat-related ED visits",
+              "core": true
+            },
+            {
+              "id": "heat",
+              "label": "Extreme heat exposure",
+              "role": "driver",
+              "observable": "Daily temperature or heat index",
+              "core": false
+            },
+            {
+              "id": "population",
+              "label": "Population at risk",
+              "role": "confounder",
+              "observable": "County population estimates",
+              "core": false
+            },
+            {
+              "id": "age",
+              "label": "Age distribution",
+              "role": "confounder",
+              "observable": "County population by age",
+              "core": false
+            },
+            {
+              "id": "access",
+              "label": "Healthcare access",
+              "role": "confounder",
+              "observable": "ED proximity and insurance coverage",
+              "core": false
+            },
+            {
+              "id": "occupation",
+              "label": "Outdoor work",
+              "role": "driver",
+              "observable": "County employment in outdoor industries",
+              "core": false
+            },
+            {
+              "id": "reporting",
+              "label": "Surveillance and reporting",
+              "role": "context",
+              "observable": "Reporting facility coverage and suppression rules",
+              "core": true
+            }
+          ],
+          "edges": [
+            {
+              "source": "heat",
+              "target": "heat_ed",
+              "note": "Heat exposure can cause illness"
+            },
+            {
+              "source": "population",
+              "target": "heat_ed",
+              "note": "Population size influences counts"
+            },
+            {
+              "source": "age",
+              "target": "heat_ed",
+              "note": "Heat vulnerability varies by age"
+            },
+            {
+              "source": "access",
+              "target": "heat_ed",
+              "note": "Access affects recorded visits"
+            },
+            {
+              "source": "occupation",
+              "target": "heat_ed",
+              "note": "Outdoor work increases exposure"
+            },
+            {
+              "source": "reporting",
+              "target": "heat_ed",
+              "note": "Reporting determines observed visits"
+            }
+          ]
+        },
+        "ok": true,
+        "summary": "7 factors, 6 links",
+        "sec": 0.0
+      },
+      {
+        "name": "geocode",
+        "args": {
+          "place": "Georgia, United States"
+        },
+        "ok": true,
+        "summary": "Georgia",
+        "sec": 1.6
+      },
+      {
+        "name": "set_scope",
+        "args": {
+          "extent_name": "Georgia, United States",
+          "bbox": [
+            -85.60516,
+            30.35566,
+            -80.75143,
+            35.00068
+          ],
+          "time_start": "2020",
+          "time_end": "2025",
+          "spatial_resolution_m": null,
+          "unit_of_analysis": "county",
+          "temporal_frequency": "annual",
+          "assumed": [
+            "time",
+            "frequency"
+          ],
+          "rationale": "County reporting units and recent annual data provide a practical starting point for assessing public availability."
+        },
+        "ok": true,
+        "summary": "Georgia, United States",
+        "sec": 0.0
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "heat emergency department visits county Georgia",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 8
+        },
+        "ok": true,
+        "summary": "8 matches for 'heat emergency department visits county Georgia'",
+        "sec": 1.7
+      },
+      {
+        "name": "search_tables",
+        "args": {
+          "query": "Georgia county heat related emergency department visits"
+        },
+        "ok": true,
+        "summary": "12 tables for 'Georgia county heat related emergency department visits'",
+        "sec": 1.3
+      },
+      {
+        "name": "search_datagov",
+        "ok": false,
+        "error": "ReadTimeout: HTTPSConnectionPool(host='catalog.data.gov', port=443): Read timed out. (read timeout=25)"
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "Georgia heat illness surveillance county reporting",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 6
+        },
+        "ok": true,
+        "summary": "6 matches for 'Georgia heat illness surveillance county reporting'",
+        "sec": 1.0
+      },
+      {
+        "name": "web_search",
+        "query": "Georgia county heat related emergency department visits data OASIS environmental public health tracking",
+        "sources": 27
+      },
+      {
+        "name": "web_search",
+        "query": "site:cdc.gov environmental tracking heat related emergency department visits county Georgia data",
+        "sources": 29
+      },
+      {
+        "name": "map_census_boundaries",
+        "args": {
+          "level": "county"
+        },
+        "ok": true,
+        "summary": "232 features",
+        "sec": 1.7
+      },
+      {
+        "name": "recommend_data",
+        "args": {
+          "picks": [
+            {
+              "ref": "cur:cdc_heat",
+              "title": "CDC Heat and Health Tracker",
+              "factors": [
+                "heat_ed",
+                "reporting"
+              ],
+              "role": "alternative",
+              "why": "Public heat illness surveillance provides a regional ED-visit comparison.",
+              "limitations": "Daily ED rates are HHS regional, not county-level; dates not specified in catalog.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": null,
+              "data_type": "table"
+            },
+            {
+              "ref": "https://oasis.state.ga.us/dtt/er",
+              "title": "Georgia OASIS Emergency Room Visit Statistics",
+              "factors": [
+                "heat_ed",
+                "reporting"
+              ],
+              "role": "alternative",
+              "why": "Public county-by-cause visit counts and rates offer a potential route.",
+              "limitations": "Availability of a specific heat-related cause option was not verified; rates for 1–4 events are suppressed.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": "Georgia",
+              "data_type": "table"
+            }
+          ],
+          "methods": [
+            {
+              "name": "County cause selection",
+              "why": "Check whether the public cause menu identifies heat-related illness separately.",
+              "tools": "Georgia OASIS table tool"
+            },
+            {
+              "name": "Data request",
+              "why": "Obtain a specific county-level heat illness extract if the public menu does not support it.",
+              "tools": "Georgia DPH Public Health Information Portal"
+            }
+          ],
+          "next_steps": [
+            "Verify heat-specific cause selection and years in OASIS; otherwise request an aggregated extract."
+          ]
+        },
+        "ok": true,
+        "summary": "2 datasets checked, 1 fit well",
+        "sec": 8.7
+      }
+    ],
+    "events": [
+      {
+        "type": "status",
+        "text": "Thinking"
+      },
+      {
+        "type": "tool",
+        "id": "call_NzpPBU22WAyuC75r01M7lo6r",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "start"
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Is open data available on heat-related emergency department visits by county in Georgia?",
+          "outcome": "heat_ed",
+          "nodes": [
+            {
+              "id": "heat_ed",
+              "label": "Heat-related emergency department visits",
+              "role": "outcome",
+              "observable": "County-level counts or rates of heat-related ED visits",
+              "core": true,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "heat",
+              "label": "Extreme heat exposure",
+              "role": "driver",
+              "observable": "Daily temperature or heat index",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "population",
+              "label": "Population at risk",
+              "role": "confounder",
+              "observable": "County population estimates",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "age",
+              "label": "Age distribution",
+              "role": "confounder",
+              "observable": "County population by age",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "access",
+              "label": "Healthcare access",
+              "role": "confounder",
+              "observable": "ED proximity and insurance coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "occupation",
+              "label": "Outdoor work",
+              "role": "driver",
+              "observable": "County employment in outdoor industries",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "reporting",
+              "label": "Surveillance and reporting",
+              "role": "context",
+              "observable": "Reporting facility coverage and suppression rules",
+              "core": true,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "heat",
+              "target": "heat_ed",
+              "note": "Heat exposure can cause illness"
+            },
+            {
+              "source": "population",
+              "target": "heat_ed",
+              "note": "Population size influences counts"
+            },
+            {
+              "source": "age",
+              "target": "heat_ed",
+              "note": "Heat vulnerability varies by age"
+            },
+            {
+              "source": "access",
+              "target": "heat_ed",
+              "note": "Access affects recorded visits"
+            },
+            {
+              "source": "occupation",
+              "target": "heat_ed",
+              "note": "Outdoor work increases exposure"
+            },
+            {
+              "source": "reporting",
+              "target": "heat_ed",
+              "note": "Reporting determines observed visits"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_NzpPBU22WAyuC75r01M7lo6r",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "done",
+        "summary": "7 factors, 6 links"
+      },
+      {
+        "type": "tool",
+        "id": "call_2ueI2Dx5QgrDQNbhfewyT75a",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "start"
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "9435d7284b8d204f",
+          "kind": "geojson",
+          "title": "Georgia",
+          "source": "OpenStreetMap Nominatim",
+          "style": "boundary",
+          "url": "api/layers/9435d7284b8d204f.geojson",
+          "bbox": [
+            -85.605165,
+            30.3556558,
+            -80.751429,
+            35.0006769
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "zoom",
+        "bbox": [
+          -85.605165,
+          30.3556558,
+          -80.751429,
+          35.0006769
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_2ueI2Dx5QgrDQNbhfewyT75a",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "done",
+        "summary": "Georgia"
+      },
+      {
+        "type": "tool",
+        "id": "call_DCqDC4vfvU1fz3Zc0ovK5JRy",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "start"
+      },
+      {
+        "type": "scope",
+        "scope": {
+          "extent_name": "Georgia, United States",
+          "time_start": "2020",
+          "time_end": "2025",
+          "spatial_resolution_m": null,
+          "unit_of_analysis": "county",
+          "temporal_frequency": "annual",
+          "assumed": [
+            "time",
+            "frequency"
+          ],
+          "rationale": "County reporting units and recent annual data provide a practical starting point for assessing public availability.",
+          "bbox": [
+            -85.60516,
+            30.35566,
+            -80.75143,
+            35.00068
+          ]
+        }
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "302d26ae8502b5e9",
+          "kind": "geojson",
+          "title": "Study area box",
+          "source": "Y-finder scope",
+          "style": "scope",
+          "url": "api/layers/302d26ae8502b5e9.geojson",
+          "bbox": [
+            -85.60516,
+            30.35566,
+            -80.75143,
+            35.00068
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Is open data available on heat-related emergency department visits by county in Georgia?",
+          "outcome": "heat_ed",
+          "nodes": [
+            {
+              "id": "heat_ed",
+              "label": "Heat-related emergency department visits",
+              "role": "outcome",
+              "observable": "County-level counts or rates of heat-related ED visits",
+              "core": true,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "heat",
+              "label": "Extreme heat exposure",
+              "role": "driver",
+              "observable": "Daily temperature or heat index",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "population",
+              "label": "Population at risk",
+              "role": "confounder",
+              "observable": "County population estimates",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "age",
+              "label": "Age distribution",
+              "role": "confounder",
+              "observable": "County population by age",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "access",
+              "label": "Healthcare access",
+              "role": "confounder",
+              "observable": "ED proximity and insurance coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "occupation",
+              "label": "Outdoor work",
+              "role": "driver",
+              "observable": "County employment in outdoor industries",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "reporting",
+              "label": "Surveillance and reporting",
+              "role": "context",
+              "observable": "Reporting facility coverage and suppression rules",
+              "core": true,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "heat",
+              "target": "heat_ed",
+              "note": "Heat exposure can cause illness"
+            },
+            {
+              "source": "population",
+              "target": "heat_ed",
+              "note": "Population size influences counts"
+            },
+            {
+              "source": "age",
+              "target": "heat_ed",
+              "note": "Heat vulnerability varies by age"
+            },
+            {
+              "source": "access",
+              "target": "heat_ed",
+              "note": "Access affects recorded visits"
+            },
+            {
+              "source": "occupation",
+              "target": "heat_ed",
+              "note": "Outdoor work increases exposure"
+            },
+            {
+              "source": "reporting",
+              "target": "heat_ed",
+              "note": "Reporting determines observed visits"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_DCqDC4vfvU1fz3Zc0ovK5JRy",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "done",
+        "summary": "Georgia, United States"
+      },
+      {
+        "type": "tool",
+        "id": "call_mfMp5g1E0REapEHyWZxHxKGY",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "CDC Heat and Health Tracker",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "meta": "Curated"
+          },
+          {
+            "title": "ED Patient Origin",
+            "url": "https://www.arcgis.com/home/item.html?id=153f227503b8424e9386e9468e6464e0",
+            "meta": "ArcGIS Online"
+          },
+          {
+            "title": "Emergency_Outages",
+            "url": "https://www.arcgis.com/home/item.html?id=a352f0221ec944bda5c2a43105a9b64f",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "NOAA nClimGrid-Daily temperature and precipitation",
+            "url": "https://www.ncei.noaa.gov/products/land-based-station/nclimgrid-daily",
+            "meta": "Curated"
+          },
+          {
+            "title": "GEMA School Closures",
+            "url": "https://www.arcgis.com/home/item.html?id=f27b4debee6c4954a25a4c2838d3fa30",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "IncidentLocations",
+            "url": "https://www.arcgis.com/home/item.html?id=2cd1af2abed2499fac05580d45e62f29",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Georgia County Outlines",
+            "url": "https://www.arcgis.com/home/item.html?id=8fe956928e204c3cab36f6a1df4b2d1d",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "GEMA COUNTY CELL SITES OUT OF SERVICE",
+            "url": "https://www.arcgis.com/home/item.html?id=a6307764b3ea4400aed9a53ba71ebd27",
+            "meta": "ArcGIS Hub"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_mfMp5g1E0REapEHyWZxHxKGY",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "8 matches for 'heat emergency department visits county Georgia'"
+      },
+      {
+        "type": "tool",
+        "id": "call_mQfLOuThrQ1DEKBQDU60HPDo",
+        "name": "search_tables",
+        "label": "Searching tables and statistics",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "ED visits and temperature",
+            "url": "https://doi.org/10.7910/DVN/QHPZOX",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "Placer - Policies and Legislation",
+            "url": "https://doi.org/10.7910/DVN/VYY7FP",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "York - School Board Meeting Videos",
+            "url": "https://doi.org/10.7910/DVN/EG0HUT",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "Brevard - Policies and Legislation",
+            "url": "https://doi.org/10.7910/DVN/LOEWL8",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "Brevard - Book Reviews",
+            "url": "https://doi.org/10.7910/DVN/LHDOQK",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "Brevard - School Board Meeting Videos",
+            "url": "https://doi.org/10.7910/DVN/GREU68",
+            "meta": "Harvard Dataverse"
+          },
+          {
+            "title": "All-Payer Opioid-Related Facility Visits in New York State: Beginning 2010 (SPARCS)",
+            "url": "https://health.data.ny.gov/d/rxm6-fp54",
+            "meta": "Open data portal (health.data.ny.gov)"
+          },
+          {
+            "title": "Rates of TBI-related Emergency Department Visits, Hospitalizations, and Deaths - United States, 2001 – 2010",
+            "url": "https://data.cdc.gov/d/45um-c62r",
+            "meta": "Open data portal (data.cdc.gov)"
+          },
+          {
+            "title": "Hospital Emergency Department Discharges (SPARCS De-Identified): Potentially Preventable Emergency Visit (PPV) Rates by Patient County: Beginning 2011",
+            "url": "https://health.data.ny.gov/d/f8ue-xzy3",
+            "meta": "Open data portal (health.data.ny.gov)"
+          },
+          {
+            "title": "Hospital Emergency Department Discharges (SPARCS De-Identified): Potentially Preventable Emergency Visit (PPV) Rates by Patient Zip Code: Beginning 2011",
+            "url": "https://health.data.ny.gov/d/gu5u-nze7",
+            "meta": "Open data portal (health.data.ny.gov)"
+          },
+          {
+            "title": "NSSP Emergency Department Visit Trajectories by State and Sub State Regions- COVID-19, Flu, RSV, Combined  ",
+            "url": "https://data.cdc.gov/d/rdmq-nq56",
+            "meta": "Open data portal (data.cdc.gov)"
+          },
+          {
+            "title": "Asthma-Related Emergency Department Visits Age-Adjusted Rates, 2020",
+            "url": "https://healthdata.tn.gov/d/izzm-m8ic",
+            "meta": "Open data portal (healthdata.tn.gov)"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_mQfLOuThrQ1DEKBQDU60HPDo",
+        "name": "search_tables",
+        "label": "Searching tables and statistics",
+        "state": "done",
+        "summary": "12 tables for 'Georgia county heat related emergency department visits'"
+      },
+      {
+        "type": "tool",
+        "id": "call_TpXXozukAChv2ecA2Ik40GNu",
+        "name": "search_datagov",
+        "label": "Searching Data.gov",
+        "state": "start"
+      },
+      {
+        "type": "tool",
+        "id": "call_TpXXozukAChv2ecA2Ik40GNu",
+        "name": "search_datagov",
+        "label": "Searching Data.gov",
+        "state": "error",
+        "summary": "Service did not respond"
+      },
+      {
+        "type": "tool",
+        "id": "call_BFQDgB4VdzO53ZcP8pS6m1iO",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "CDC Heat and Health Tracker",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "meta": "Curated"
+          },
+          {
+            "title": "Mosquito Surveillance Data Recording_Georgia_Public",
+            "url": "https://www.arcgis.com/home/item.html?id=aed896ed9cbe49aa8f28387118eb04b1",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "CDC National Wastewater Surveillance System",
+            "url": "https://www.cdc.gov/nwss/",
+            "meta": "Curated"
+          },
+          {
+            "title": "NOAA nClimGrid-Daily temperature and precipitation",
+            "url": "https://www.ncei.noaa.gov/products/land-based-station/nclimgrid-daily",
+            "meta": "Curated"
+          },
+          {
+            "title": "Georgia Counties and Basins_WFL1",
+            "url": "https://www.arcgis.com/home/item.html?id=dd532bdc0a544a17ba29b6ce8e16c281",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "GEMA COUNTY CELL SITES OUT OF SERVICE",
+            "url": "https://www.arcgis.com/home/item.html?id=a6307764b3ea4400aed9a53ba71ebd27",
+            "meta": "ArcGIS Hub"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_BFQDgB4VdzO53ZcP8pS6m1iO",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "6 matches for 'Georgia heat illness surveillance county reporting'"
+      },
+      {
+        "type": "tool",
+        "id": "ws_035d3af81f1a7ee7006b134d773f7887d29fb29af351258ce7",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "start"
+      },
+      {
+        "type": "tool",
+        "id": "ws_035d3af81f1a7ee7006b134d773f7887d29fb29af351258ce7",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "done",
+        "summary": "Georgia county heat related emergency department visits data OASIS environmental"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "oasis.state.ga.us/dtt/er",
+            "url": "https://oasis.state.ga.us/dtt/er",
+            "meta": "web"
+          },
+          {
+            "title": "oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+            "url": "https://oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+            "meta": "web"
+          },
+          {
+            "title": "georgiacivicdata.org/api/datasets/health/er_visits_by_cause",
+            "url": "https://georgiacivicdata.org/api/datasets/health/er_visits_by_cause",
+            "meta": "web"
+          },
+          {
+            "title": "oasis.state.ga.us/",
+            "url": "https://www.oasis.state.ga.us/",
+            "meta": "web"
+          },
+          {
+            "title": "dph.georgia.gov/about-dph/health-data-and-statistics",
+            "url": "https://dph.georgia.gov/about-dph/health-data-and-statistics",
+            "meta": "web"
+          },
+          {
+            "title": "services.arcgis.com/iFBq2AW9XO0jYYF7/ArcGIS/rest/services/ecc_heat_ED_rate_2024/FeatureSer",
+            "url": "https://services.arcgis.com/iFBq2AW9XO0jYYF7/ArcGIS/rest/services/ecc_heat_ED_rate_2024/FeatureServer",
+            "meta": "web"
+          },
+          {
+            "title": "ephtracking.cdc.gov/Applications/heatTracker/",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "meta": "web"
+          },
+          {
+            "title": "georgiacivicdata.org/api/datasets",
+            "url": "https://georgiacivicdata.org/api/datasets",
+            "meta": "web"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "ws_035d3af81f1a7ee7006b134d7bc2e087d2a8411739439313ff",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "start"
+      },
+      {
+        "type": "tool",
+        "id": "ws_035d3af81f1a7ee7006b134d7bc2e087d2a8411739439313ff",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "done",
+        "summary": "site:cdc.gov environmental tracking heat related emergency department visits cou"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "ephtracking.cdc.gov/Applications/heatTracker/",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "meta": "web"
+          },
+          {
+            "title": "oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+            "url": "https://oasis.state.ga.us/gis/TrendableMaps/agsERTrend.aspx",
+            "meta": "web"
+          },
+          {
+            "title": "ephtracking.cdc.gov/Applications/heatTracker/?lv=true",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/?lv=true",
+            "meta": "web"
+          },
+          {
+            "title": "cdc.gov/environmental-health-tracking/php/data-research/tracking-heat-events.html",
+            "url": "https://www.cdc.gov/environmental-health-tracking/php/data-research/tracking-heat-events.html",
+            "meta": "web"
+          },
+          {
+            "title": "catalog.data.gov/dataset/syndromic-heat-related-illness-data-hri",
+            "url": "https://catalog.data.gov/dataset/syndromic-heat-related-illness-data-hri",
+            "meta": "web"
+          },
+          {
+            "title": "georgiacivicdata.org/api/datasets/health/er_visits_by_cause",
+            "url": "https://georgiacivicdata.org/api/datasets/health/er_visits_by_cause",
+            "meta": "web"
+          },
+          {
+            "title": "cdc.gov/environmental-health-tracking/php/data-research/heat-heat-related-illness.html",
+            "url": "https://www.cdc.gov/environmental-health-tracking/php/data-research/heat-heat-related-illness.html",
+            "meta": "web"
+          },
+          {
+            "title": "nchh.org/resources-hc/temperature/",
+            "url": "https://nchh.org/resources-hc/temperature/",
+            "meta": "web"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_SiuMxu880MHECFiguKxBGlLs",
+        "name": "map_census_boundaries",
+        "label": "Fetching Census boundaries",
+        "state": "start"
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "f1befbc30b707e5b",
+          "kind": "geojson",
+          "title": "Counties",
+          "source": "U.S. Census Bureau TIGERweb",
+          "style": "boundary",
+          "url": "api/layers/f1befbc30b707e5b.geojson",
+          "bbox": [
+            -86.35903,
+            29.50701,
+            -80.0798,
+            35.45923
+          ],
+          "n": 232
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_SiuMxu880MHECFiguKxBGlLs",
+        "name": "map_census_boundaries",
+        "label": "Fetching Census boundaries",
+        "state": "done",
+        "summary": "232 features"
+      },
+      {
+        "type": "tool",
+        "id": "call_lson1m2a1ZC5YmPGyZp1EKIz",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "start"
+      },
+      {
+        "type": "recommendations",
+        "picks": [
+          {
+            "ref": "cur:cdc_heat",
+            "title": "CDC Heat and Health Tracker",
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "source": "Curated",
+            "provider": "CDC Environmental Public Health Tracking Network",
+            "access": "Open",
+            "access_class": "open",
+            "time": "Recent years, updated in summer",
+            "resolution": "",
+            "unit": "County, region",
+            "factors": [
+              "heat_ed",
+              "reporting"
+            ],
+            "role": "alternative",
+            "why": "Public heat illness surveillance provides a regional ED-visit comparison.",
+            "limitations": "Daily ED rates are HHS regional, not county-level; dates not specified in catalog.",
+            "fit": {
+              "extent": {
+                "label": "good",
+                "reason": "Covers your study area"
+              },
+              "time": {
+                "label": "unknown",
+                "reason": "Dates not listed (Recent years, updated in summer)"
+              },
+              "resolution": {
+                "label": "good",
+                "reason": "Reported by county"
+              },
+              "access": {
+                "label": "open",
+                "reason": "Open"
+              },
+              "overall": "good"
+            },
+            "verified": "catalog",
+            "metadata_from_model": false,
+            "yale_note": "",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": false,
+            "data_type": "table",
+            "t0": null,
+            "t1": null,
+            "bbox": [
+              -180.0,
+              17.5,
+              -64.5,
+              72.0
+            ]
+          },
+          {
+            "ref": "https://oasis.state.ga.us/dtt/er",
+            "title": "Georgia OASIS Emergency Room Visit Statistics",
+            "url": "https://oasis.state.ga.us/dtt/er",
+            "source": "Web",
+            "provider": "",
+            "access": "Check the source",
+            "access_class": "",
+            "time": "",
+            "resolution": "",
+            "unit": "",
+            "factors": [
+              "heat_ed",
+              "reporting"
+            ],
+            "role": "alternative",
+            "why": "Public county-by-cause visit counts and rates offer a potential route.",
+            "limitations": "Availability of a specific heat-related cause option was not verified; rates for 1–4 events are suppressed.",
+            "fit": {
+              "extent": {
+                "label": "unknown",
+                "reason": "Coverage not listed"
+              },
+              "time": {
+                "label": "unknown",
+                "reason": "Dates not listed (check the source)"
+              },
+              "resolution": {
+                "label": "unknown",
+                "reason": "A table without spatial detail; join it by its place column if it has one"
+              },
+              "access": {
+                "label": "unknown",
+                "reason": "Check the source"
+              },
+              "overall": "unknown"
+            },
+            "verified": "web",
+            "metadata_from_model": true,
+            "yale_note": "",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": false,
+            "data_type": "table",
+            "t0": null,
+            "t1": null,
+            "bbox": null,
+            "link_checked": true
+          }
+        ],
+        "methods": [
+          {
+            "name": "County cause selection",
+            "why": "Check whether the public cause menu identifies heat-related illness separately.",
+            "tools": "Georgia OASIS table tool",
+            "card": null
+          },
+          {
+            "name": "Data request",
+            "why": "Obtain a specific county-level heat illness extract if the public menu does not support it.",
+            "tools": "Georgia DPH Public Health Information Portal",
+            "card": null
+          }
+        ],
+        "next_steps": [
+          "Verify heat-specific cause selection and years in OASIS; otherwise request an aggregated extract."
+        ]
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Is open data available on heat-related emergency department visits by county in Georgia?",
+          "outcome": "heat_ed",
+          "nodes": [
+            {
+              "id": "heat_ed",
+              "label": "Heat-related emergency department visits",
+              "role": "outcome",
+              "observable": "County-level counts or rates of heat-related ED visits",
+              "core": true,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "heat",
+              "label": "Extreme heat exposure",
+              "role": "driver",
+              "observable": "Daily temperature or heat index",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "population",
+              "label": "Population at risk",
+              "role": "confounder",
+              "observable": "County population estimates",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "age",
+              "label": "Age distribution",
+              "role": "confounder",
+              "observable": "County population by age",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "access",
+              "label": "Healthcare access",
+              "role": "confounder",
+              "observable": "ED proximity and insurance coverage",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "occupation",
+              "label": "Outdoor work",
+              "role": "driver",
+              "observable": "County employment in outdoor industries",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "reporting",
+              "label": "Surveillance and reporting",
+              "role": "context",
+              "observable": "Reporting facility coverage and suppression rules",
+              "core": true,
+              "data_coverage": "uncovered"
+            }
+          ],
+          "edges": [
+            {
+              "source": "heat",
+              "target": "heat_ed",
+              "note": "Heat exposure can cause illness"
+            },
+            {
+              "source": "population",
+              "target": "heat_ed",
+              "note": "Population size influences counts"
+            },
+            {
+              "source": "age",
+              "target": "heat_ed",
+              "note": "Heat vulnerability varies by age"
+            },
+            {
+              "source": "access",
+              "target": "heat_ed",
+              "note": "Access affects recorded visits"
+            },
+            {
+              "source": "occupation",
+              "target": "heat_ed",
+              "note": "Outdoor work increases exposure"
+            },
+            {
+              "source": "reporting",
+              "target": "heat_ed",
+              "note": "Reporting determines observed visits"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_lson1m2a1ZC5YmPGyZp1EKIz",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "done",
+        "summary": "2 datasets checked, 1 fit well"
+      },
+      {
+        "type": "text",
+        "delta": "**A"
+      },
+      {
+        "type": "text",
+        "delta": " public Georgia county-level source"
+      },
+      {
+        "type": "text",
+        "delta": " is possible, but I couldn’t"
+      },
+      {
+        "type": "text",
+        "delta": " verify a heat-specific category"
+      },
+      {
+        "type": "text",
+        "delta": ".**"
+      },
+      {
+        "type": "text",
+        "delta": " Georgia’s O"
+      },
+      {
+        "type": "text",
+        "delta": "ASIS provides"
+      },
+      {
+        "type": "text",
+        "delta": " county ER visits"
+      },
+      {
+        "type": "text",
+        "delta": " by cause; check its"
+      },
+      {
+        "type": "text",
+        "delta": " cause menu"
+      },
+      {
+        "type": "text",
+        "delta": " or request a heat-specific"
+      },
+      {
+        "type": "text",
+        "delta": " extract from Georgia DPH. "
+      },
+      {
+        "type": "text",
+        "delta": "([oasis.state.ga.us](https://oasis.state.ga.us/dtt/er)"
+      },
+      {
+        "type": "text",
+        "delta": ")\n"
+      },
+      {
+        "type": "text",
+        "delta": "\n- CDC’s public"
+      },
+      {
+        "type": "text",
+        "delta": " heat"
+      },
+      {
+        "type": "text",
+        "delta": "-illness ED rates are **regional"
+      },
+      {
+        "type": "text",
+        "delta": ", not county-level**. "
+      },
+      {
+        "type": "text",
+        "delta": "([ephtracking.cdc.gov](https://ephtracking.cdc.gov/Applications/heatTracker/))\n-"
+      },
+      {
+        "type": "text",
+        "delta": " I assumed"
+      },
+      {
+        "type": "text",
+        "delta": " annual"
+      },
+      {
+        "type": "text",
+        "delta": " data for 2020–2025;"
+      },
+      {
+        "type": "text",
+        "delta": " see Data for source fit and limitations."
+      },
+      {
+        "type": "citations",
+        "items": [
+          {
+            "url": "https://oasis.state.ga.us/dtt/er",
+            "title": "OASIS ER | Georgia Dept. of Public Health | OHIP"
+          },
+          {
+            "url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+            "title": "Heat & Health Tracker | Tracking | NCEH | CDC"
+          }
+        ]
+      },
+      {
+        "type": "done",
+        "usage": {
+          "input": 94395,
+          "output": 1277,
+          "cached": 72335,
+          "steps": 6,
+          "tools": 9,
+          "side_cost_usd": 0.02
+        },
+        "cost_usd": 0.0521,
+        "elapsed": 75.8,
+        "model": "gpt-6.1-terra",
+        "response_id": "resp_035d3af81f1a7ee7006b134d8f8ea887d2991adb9033bd7d4a"
+      }
+    ]
+  },
+  {
+    "question": "Find historical flood extent maps for Bangladesh in 2022.",
+    "provider": "openai",
+    "model": "gpt-6.1-terra",
+    "search_model": "gpt-6.1-terra",
+    "wall_seconds": 32.84,
+    "sources": [
+      "https://bangladesh.un.org/sites/default/files/2022-06/situation_overview_2_flash_flood_draft_draft_22_june_2022.pdf#page=1",
+      "https://doi.org/10.1109/jstars.2025.3647843",
+      "https://doi.org/10.3390%2Fearth6030090",
+      "https://en.wikipedia.org/wiki/2022_India%E2%80%93Bangladesh_floods",
+      "https://github.com/Sh-Ifti/bangladesh-flood-mapping",
+      "https://sentinel-asia.org/EO/2022/article20220618BD.html",
+      "https://splbdgroup.com/atlas/",
+      "https://unosat-geodrr.cern.ch/data/rest/services/SDC/LAO_SDC_Hazard/MapServer",
+      "https://unosat-geodrr.cern.ch/data/rest/services/SDC/LAO_SDC_Hazard/MapServer/layers",
+      "https://unosat-rm.cern.ch/FloodAI/apps/BGD/",
+      "https://unosat-rm.cern.ch/FloodAI/apps/MMR/",
+      "https://unosat.org/static/unosat_filesystem/3302/UNOSAT_A3_Natural_Landscape_FL20220525BGD_NE_Bangladesh_19Jun2022_V2.pdf#page=1",
+      "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=3",
+      "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=4",
+      "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=5",
+      "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=6",
+      "https://web.adrc.asia/view_disaster_en.php?Key=2533&Lang=en",
+      "https://www.researchgate.net/publication/399797051_Quantifying_flash_flood_inundation_and_assessing_damage_using_satellite_earth_observations_the_case_of_2022_flash_flood_in_Bangladesh",
+      "https://www.tandfonline.com/doi/10.1080/19475705.2026.2614729"
+    ],
+    "picks": [
+      {
+        "ref": "hdx:water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+        "title": "Satellite detected water extent over Sylhet, Mymensingh, Dhaka, and Chattogram Divisions, Bangladesh as of 19 June 2022.",
+        "url": "https://data.humdata.org/dataset/water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+        "verified": "catalog",
+        "fit": {
+          "extent": {
+            "label": "unknown",
+            "reason": "Coverage not listed"
+          },
+          "time": {
+            "label": "good",
+            "reason": "Covers 2022 to 2023"
+          },
+          "resolution": {
+            "label": "unknown",
+            "reason": "Resolution not listed"
+          },
+          "access": {
+            "label": "open",
+            "reason": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)"
+          },
+          "overall": "good"
+        },
+        "limitations": "Not nationwide; mapped surface water is not necessarily all floodwater and resolution is unlisted."
+      },
+      {
+        "ref": "hdx:water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+        "title": "Satellite detected water extent and impact over Sylhet and Sunamganj Districts, Sylhet Division, Bangladesh as of 18 Jun",
+        "url": "https://data.humdata.org/dataset/water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+        "verified": "catalog",
+        "fit": {
+          "extent": {
+            "label": "unknown",
+            "reason": "Coverage not listed"
+          },
+          "time": {
+            "label": "good",
+            "reason": "Covers 2022 to 2023"
+          },
+          "resolution": {
+            "label": "unknown",
+            "reason": "Resolution not listed"
+          },
+          "access": {
+            "label": "open",
+            "reason": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)"
+          },
+          "overall": "good"
+        },
+        "limitations": "Only two districts; resolution unlisted and surface water includes non-flood water."
+      }
+    ],
+    "answer": "UNOSAT provides flood-water maps for **June and July 2022** in its assessment report; see Data for downloadable June map layers. ([unosat.org](https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=3))\n\n- The June 19 layer covers four divisions, not all of Bangladesh; its resolution is unlisted.\n- The map preview exceeded the interface’s file-size limit.\n- I assumed 30 m resolution and weekly observations; the available maps are dated snapshots.\n\nWhich period interests you most?",
+    "done": {
+      "type": "done",
+      "usage": {
+        "input": 79923,
+        "output": 1251,
+        "cached": 69857,
+        "steps": 6,
+        "tools": 9,
+        "side_cost_usd": 0.01
+      },
+      "cost_usd": 0.0298,
+      "elapsed": 32.8,
+      "model": "gpt-6.1-terra",
+      "response_id": "resp_0bc68d51f2adf0f8006b134db1554887d29ee5e3dfaf407ca2"
+    },
+    "errors": [],
+    "tools": [
+      {
+        "name": "update_influence_graph",
+        "args": {
+          "question": "Where can historical maps of flood extent in Bangladesh during 2022 be found?",
+          "outcome": "flood_extent",
+          "nodes": [
+            {
+              "id": "flood_extent",
+              "label": "Flood extent",
+              "role": "outcome",
+              "observable": "Mapped inundated area by date",
+              "core": true
+            },
+            {
+              "id": "rainfall",
+              "label": "Rainfall",
+              "role": "driver",
+              "observable": "Rainfall totals",
+              "core": false
+            },
+            {
+              "id": "river_flow",
+              "label": "River discharge",
+              "role": "driver",
+              "observable": "River water level and discharge",
+              "core": false
+            },
+            {
+              "id": "terrain",
+              "label": "Terrain",
+              "role": "context",
+              "observable": "Elevation and floodplain location",
+              "core": false
+            },
+            {
+              "id": "land_cover",
+              "label": "Land cover",
+              "role": "context",
+              "observable": "Land-cover classifications",
+              "core": false
+            },
+            {
+              "id": "permanent_water",
+              "label": "Permanent water",
+              "role": "confounder",
+              "observable": "Baseline surface water extent",
+              "core": false
+            },
+            {
+              "id": "observation",
+              "label": "Observation timing",
+              "role": "context",
+              "observable": "Satellite acquisition date and flood map date",
+              "core": true
+            }
+          ],
+          "edges": [
+            {
+              "source": "rainfall",
+              "target": "river_flow",
+              "note": "Rainfall increases runoff"
+            },
+            {
+              "source": "river_flow",
+              "target": "flood_extent",
+              "note": "High flows inundate floodplains"
+            },
+            {
+              "source": "terrain",
+              "target": "flood_extent",
+              "note": "Elevation controls inundation"
+            },
+            {
+              "source": "land_cover",
+              "target": "flood_extent",
+              "note": "Land cover influences runoff"
+            },
+            {
+              "source": "permanent_water",
+              "target": "flood_extent",
+              "note": "Permanent water can be mistaken for flooding"
+            },
+            {
+              "source": "observation",
+              "target": "flood_extent",
+              "note": "Observed extent varies by acquisition date"
+            }
+          ]
+        },
+        "ok": true,
+        "summary": "7 factors, 6 links",
+        "sec": 0.0
+      },
+      {
+        "name": "geocode",
+        "args": {
+          "place": "Bangladesh"
+        },
+        "ok": true,
+        "summary": "Bangladesh",
+        "sec": 0.4
+      },
+      {
+        "name": "set_scope",
+        "args": {
+          "extent_name": "Bangladesh",
+          "bbox": [
+            88.00791,
+            20.36791,
+            92.6802,
+            26.63589
+          ],
+          "time_start": "2022-01-01",
+          "time_end": "2022-12-31",
+          "spatial_resolution_m": 30,
+          "unit_of_analysis": "flooded area mapped as raster pixels or polygons",
+          "temporal_frequency": "weekly",
+          "assumed": [
+            "resolution",
+            "unit",
+            "frequency"
+          ],
+          "rationale": "A 30 m mapping target and weekly sampling support comparisons of flood extent across the country, subject to actual map dates."
+        },
+        "ok": true,
+        "summary": "Bangladesh",
+        "sec": 0.0
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "Bangladesh flood extent 2022",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 12
+        },
+        "ok": true,
+        "summary": "12 matches for 'Bangladesh flood extent 2022'",
+        "sec": 0.8
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "Bangladesh flood inundation mapping historical",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "10 matches for 'Bangladesh flood inundation mapping historical'",
+        "sec": 0.9
+      },
+      {
+        "name": "search_catalog",
+        "args": {
+          "query": "Bangladesh satellite imagery flood observation",
+          "kind": "dataset",
+          "access": "any",
+          "source": "any",
+          "limit": 6
+        },
+        "ok": true,
+        "summary": "6 matches for 'Bangladesh satellite imagery flood observation'",
+        "sec": 1.0
+      },
+      {
+        "name": "web_search",
+        "query": "UNOSAT Bangladesh 2022 flood extent June 19 2022 map download",
+        "sources": 19
+      },
+      {
+        "name": "map_catalog_layer",
+        "ok": false,
+        "error": "The file is 337 MB; the limit is 50 MB"
+      },
+      {
+        "name": "recommend_data",
+        "args": {
+          "picks": [
+            {
+              "ref": "hdx:water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+              "title": "UNOSAT satellite detected water extent, 19 June 2022",
+              "factors": [
+                "flood_extent",
+                "observation"
+              ],
+              "role": "core",
+              "why": "A dated 2022 satellite-derived water extent map for four divisions.",
+              "limitations": "Not nationwide; mapped surface water is not necessarily all floodwater and resolution is unlisted.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": null,
+              "data_type": "spatial"
+            },
+            {
+              "ref": "hdx:water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+              "title": "UNOSAT water extent and impact, 18 June 2022",
+              "factors": [
+                "flood_extent",
+                "observation"
+              ],
+              "role": "alternative",
+              "why": "Provides an additional dated map for Sylhet and Sunamganj.",
+              "limitations": "Only two districts; resolution unlisted and surface water includes non-flood water.",
+              "spatial_resolution_m": null,
+              "time_start": null,
+              "time_end": null,
+              "coverage": null,
+              "data_type": "spatial"
+            }
+          ],
+          "methods": [
+            {
+              "name": "Compare dated inundation maps",
+              "why": "Distinguish snapshots and areas covered before comparing flood extent.",
+              "tools": "QGIS"
+            }
+          ],
+          "next_steps": [
+            "Check source footprints and water classifications before interpreting flood extent."
+          ]
+        },
+        "ok": true,
+        "summary": "2 datasets checked, 2 fit well",
+        "sec": 0.9
+      },
+      {
+        "name": "offer_choices",
+        "args": {
+          "question": "Which period interests you most?",
+          "options": [
+            "May–June floods",
+            "July floods",
+            "All of 2022"
+          ]
+        },
+        "ok": true,
+        "summary": "3 quick replies",
+        "sec": 0.0
+      }
+    ],
+    "events": [
+      {
+        "type": "status",
+        "text": "Thinking"
+      },
+      {
+        "type": "tool",
+        "id": "call_ucaQffSO1uujPWtD3e6cGH7S",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "start"
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can historical maps of flood extent in Bangladesh during 2022 be found?",
+          "outcome": "flood_extent",
+          "nodes": [
+            {
+              "id": "flood_extent",
+              "label": "Flood extent",
+              "role": "outcome",
+              "observable": "Mapped inundated area by date",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "rainfall",
+              "label": "Rainfall",
+              "role": "driver",
+              "observable": "Rainfall totals",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "river_flow",
+              "label": "River discharge",
+              "role": "driver",
+              "observable": "River water level and discharge",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "terrain",
+              "label": "Terrain",
+              "role": "context",
+              "observable": "Elevation and floodplain location",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "land_cover",
+              "label": "Land cover",
+              "role": "context",
+              "observable": "Land-cover classifications",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "permanent_water",
+              "label": "Permanent water",
+              "role": "confounder",
+              "observable": "Baseline surface water extent",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "observation",
+              "label": "Observation timing",
+              "role": "context",
+              "observable": "Satellite acquisition date and flood map date",
+              "core": true,
+              "data_coverage": "partial"
+            }
+          ],
+          "edges": [
+            {
+              "source": "rainfall",
+              "target": "river_flow",
+              "note": "Rainfall increases runoff"
+            },
+            {
+              "source": "river_flow",
+              "target": "flood_extent",
+              "note": "High flows inundate floodplains"
+            },
+            {
+              "source": "terrain",
+              "target": "flood_extent",
+              "note": "Elevation controls inundation"
+            },
+            {
+              "source": "land_cover",
+              "target": "flood_extent",
+              "note": "Land cover influences runoff"
+            },
+            {
+              "source": "permanent_water",
+              "target": "flood_extent",
+              "note": "Permanent water can be mistaken for flooding"
+            },
+            {
+              "source": "observation",
+              "target": "flood_extent",
+              "note": "Observed extent varies by acquisition date"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_ucaQffSO1uujPWtD3e6cGH7S",
+        "name": "update_influence_graph",
+        "label": "Building the influence graph",
+        "state": "done",
+        "summary": "7 factors, 6 links"
+      },
+      {
+        "type": "tool",
+        "id": "call_w83Wiq46u3Xody3iU77o0KLK",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "start"
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "103edf646a4f82bd",
+          "kind": "geojson",
+          "title": "Bangladesh",
+          "source": "OpenStreetMap Nominatim",
+          "style": "boundary",
+          "url": "api/layers/103edf646a4f82bd.geojson",
+          "bbox": [
+            88.007915,
+            20.3679092,
+            92.679956,
+            26.635823
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "zoom",
+        "bbox": [
+          88.007915,
+          20.3679092,
+          92.680196,
+          26.6358859
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_w83Wiq46u3Xody3iU77o0KLK",
+        "name": "geocode",
+        "label": "Finding the place",
+        "state": "done",
+        "summary": "Bangladesh"
+      },
+      {
+        "type": "tool",
+        "id": "call_b5mYasX2xavnf58gB3yat9bB",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "start"
+      },
+      {
+        "type": "scope",
+        "scope": {
+          "extent_name": "Bangladesh",
+          "time_start": "2022-01-01",
+          "time_end": "2022-12-31",
+          "spatial_resolution_m": 30,
+          "unit_of_analysis": "flooded area mapped as raster pixels or polygons",
+          "temporal_frequency": "weekly",
+          "assumed": [
+            "resolution",
+            "unit",
+            "frequency"
+          ],
+          "rationale": "A 30 m mapping target and weekly sampling support comparisons of flood extent across the country, subject to actual map dates.",
+          "bbox": [
+            88.00791,
+            20.36791,
+            92.6802,
+            26.63589
+          ]
+        }
+      },
+      {
+        "type": "layer",
+        "layer": {
+          "id": "4516ec116d83be55",
+          "kind": "geojson",
+          "title": "Study area box",
+          "source": "Y-finder scope",
+          "style": "scope",
+          "url": "api/layers/4516ec116d83be55.geojson",
+          "bbox": [
+            88.00791,
+            20.36791,
+            92.6802,
+            26.63589
+          ],
+          "n": 1
+        }
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can historical maps of flood extent in Bangladesh during 2022 be found?",
+          "outcome": "flood_extent",
+          "nodes": [
+            {
+              "id": "flood_extent",
+              "label": "Flood extent",
+              "role": "outcome",
+              "observable": "Mapped inundated area by date",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "rainfall",
+              "label": "Rainfall",
+              "role": "driver",
+              "observable": "Rainfall totals",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "river_flow",
+              "label": "River discharge",
+              "role": "driver",
+              "observable": "River water level and discharge",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "terrain",
+              "label": "Terrain",
+              "role": "context",
+              "observable": "Elevation and floodplain location",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "land_cover",
+              "label": "Land cover",
+              "role": "context",
+              "observable": "Land-cover classifications",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "permanent_water",
+              "label": "Permanent water",
+              "role": "confounder",
+              "observable": "Baseline surface water extent",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "observation",
+              "label": "Observation timing",
+              "role": "context",
+              "observable": "Satellite acquisition date and flood map date",
+              "core": true,
+              "data_coverage": "partial"
+            }
+          ],
+          "edges": [
+            {
+              "source": "rainfall",
+              "target": "river_flow",
+              "note": "Rainfall increases runoff"
+            },
+            {
+              "source": "river_flow",
+              "target": "flood_extent",
+              "note": "High flows inundate floodplains"
+            },
+            {
+              "source": "terrain",
+              "target": "flood_extent",
+              "note": "Elevation controls inundation"
+            },
+            {
+              "source": "land_cover",
+              "target": "flood_extent",
+              "note": "Land cover influences runoff"
+            },
+            {
+              "source": "permanent_water",
+              "target": "flood_extent",
+              "note": "Permanent water can be mistaken for flooding"
+            },
+            {
+              "source": "observation",
+              "target": "flood_extent",
+              "note": "Observed extent varies by acquisition date"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_b5mYasX2xavnf58gB3yat9bB",
+        "name": "set_scope",
+        "label": "Setting the study scope",
+        "state": "done",
+        "summary": "Bangladesh"
+      },
+      {
+        "type": "tool",
+        "id": "call_Cv3zBtvjHr5u95ByoGbhvbNf",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "Satellite detected water extent over Sylhet, Mymensingh, Dhaka, and Chattogram Divisions, Bangladesh as of 19 June 2022.",
+            "url": "https://data.humdata.org/dataset/water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+            "meta": "HDX"
+          },
+          {
+            "title": "Bangladesh Floods: Flood Proxy Map, Aug 2023",
+            "url": "https://data.humdata.org/dataset/eos-rs-bangladesh-floods-aug-2023",
+            "meta": "HDX"
+          },
+          {
+            "title": "Bangladesh Flood Zones",
+            "url": "https://www.arcgis.com/home/item.html?id=b6375d542fbf41d9869a16ead806868f",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Global Storm Surge Reconstruction (GSSR) database",
+            "url": "https://gee-community-catalog.org/projects/gssr/",
+            "meta": "GEE community catalog"
+          },
+          {
+            "title": "Global Flood Database v1 (2000-2018)",
+            "url": "https://developers.google.com/earth-engine/datasets/catalog/GLOBAL_FLOOD_DB_MODIS_EVENTS_V1",
+            "meta": "Earth Engine"
+          },
+          {
+            "title": "NOAA sea level rise viewer data",
+            "url": "https://coast.noaa.gov/slrdata/",
+            "meta": "Curated"
+          },
+          {
+            "title": "FEMA National Flood Hazard Layer",
+            "url": "https://www.fema.gov/flood-maps/national-flood-hazard-layer",
+            "meta": "Curated"
+          },
+          {
+            "title": "Deltares Global Flood Maps",
+            "url": "https://planetarycomputer.microsoft.com/dataset/deltares-floods",
+            "meta": "Planetary Computer"
+          },
+          {
+            "title": "Bangladesh - Post-Distribution Monitoring of Non-Food Items, 2022",
+            "url": "https://data.humdata.org/dataset/unhcr-bgd-2022-nfi-anon-data-v2-1",
+            "meta": "HDX"
+          },
+          {
+            "title": "Cyclone Amphan Bangladesh - Flood-Specific - WWHGD Datasets",
+            "url": "https://www.arcgis.com/home/item.html?id=2e2e2f6f6e15495faf984671ffb7b8ca",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Bangladesh: Cyclone - Tropical storm - Nov 2023",
+            "url": "https://data.humdata.org/dataset/bangladesh-cyclone-1001034",
+            "meta": "HDX"
+          },
+          {
+            "title": "Bangladesh - Bhasan Char Panel Survey - 2022",
+            "url": "https://data.humdata.org/dataset/unhcr-bgd-2022-cbps-anon-data-v2-1",
+            "meta": "HDX"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_Cv3zBtvjHr5u95ByoGbhvbNf",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "12 matches for 'Bangladesh flood extent 2022'"
+      },
+      {
+        "type": "tool",
+        "id": "call_IDWpjPybuuHZwmMROeB7s37S",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "Bangladesh Floods: Flood Proxy Map, Aug 2023",
+            "url": "https://data.humdata.org/dataset/eos-rs-bangladesh-floods-aug-2023",
+            "meta": "HDX"
+          },
+          {
+            "title": "Bangladesh Flood Zones",
+            "url": "https://www.arcgis.com/home/item.html?id=b6375d542fbf41d9869a16ead806868f",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "Cyclone Amphan Bangladesh - Flood-Specific - WWHGD Datasets",
+            "url": "https://www.arcgis.com/home/item.html?id=2e2e2f6f6e15495faf984671ffb7b8ca",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "NOAA sea level rise viewer data",
+            "url": "https://coast.noaa.gov/slrdata/",
+            "meta": "Curated"
+          },
+          {
+            "title": "Global Flood Database v1 (2000-2018)",
+            "url": "https://developers.google.com/earth-engine/datasets/catalog/GLOBAL_FLOOD_DB_MODIS_EVENTS_V1",
+            "meta": "Earth Engine"
+          },
+          {
+            "title": "Deltares Global Flood Maps",
+            "url": "https://planetarycomputer.microsoft.com/dataset/deltares-floods",
+            "meta": "Planetary Computer"
+          },
+          {
+            "title": "Global Storm Surge Reconstruction (GSSR) database",
+            "url": "https://gee-community-catalog.org/projects/gssr/",
+            "meta": "GEE community catalog"
+          },
+          {
+            "title": "Yale Library GeoBlacklight",
+            "url": "https://geoblacklight.library.yale.edu",
+            "meta": "Curated"
+          },
+          {
+            "title": "CYGNSS Fractional Inundation",
+            "url": "https://gee-community-catalog.org/projects/cygnss/",
+            "meta": "GEE community catalog"
+          },
+          {
+            "title": "Tensor Flow Hydra Flood Models",
+            "url": "https://gee-community-catalog.org/projects/hydra_water/",
+            "meta": "GEE community catalog"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_IDWpjPybuuHZwmMROeB7s37S",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "10 matches for 'Bangladesh flood inundation mapping historical'"
+      },
+      {
+        "type": "tool",
+        "id": "call_0TDTtsMXRut2udgc94Dl0WCP",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "start"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "Bangladesh Floods: Flood Proxy Map, Aug 2023",
+            "url": "https://data.humdata.org/dataset/eos-rs-bangladesh-floods-aug-2023",
+            "meta": "HDX"
+          },
+          {
+            "title": "Satellite detected water extent and impact over Sylhet and Sunamganj Districts, Sylhet Division, Bangladesh as of 18 Jun",
+            "url": "https://data.humdata.org/dataset/water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+            "meta": "HDX"
+          },
+          {
+            "title": "Bangladesh Flood Zones",
+            "url": "https://www.arcgis.com/home/item.html?id=b6375d542fbf41d9869a16ead806868f",
+            "meta": "ArcGIS Hub"
+          },
+          {
+            "title": "PALSAR-2 ScanSAR Level 2.2",
+            "url": "https://developers.google.com/earth-engine/datasets/catalog/JAXA_ALOS_PALSAR-2_Level2_2_ScanSAR",
+            "meta": "Earth Engine"
+          },
+          {
+            "title": "ALOS-2 PALSAR-2 StripMap Level 2.1",
+            "url": "https://developers.google.com/earth-engine/datasets/catalog/JAXA_ALOS_PALSAR-2_Level2_1_StripMap_202401",
+            "meta": "Earth Engine"
+          },
+          {
+            "title": "Harmonized Landsat Sentinel-2 (HLS) Version 2.0, Landsat Data",
+            "url": "https://planetarycomputer.microsoft.com/dataset/hls2-l30",
+            "meta": "Planetary Computer"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_0TDTtsMXRut2udgc94Dl0WCP",
+        "name": "search_catalog",
+        "label": "Searching the catalog",
+        "state": "done",
+        "summary": "6 matches for 'Bangladesh satellite imagery flood observation'"
+      },
+      {
+        "type": "tool",
+        "id": "ws_0bc68d51f2adf0f8006b134da56a6887d2a32a5c671e1a9466",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "start"
+      },
+      {
+        "type": "tool",
+        "id": "ws_0bc68d51f2adf0f8006b134da56a6887d2a32a5c671e1a9466",
+        "name": "web_search",
+        "label": "Searching the web",
+        "state": "done",
+        "summary": "UNOSAT Bangladesh 2022 flood extent June 19 2022 map download"
+      },
+      {
+        "type": "results",
+        "items": [
+          {
+            "title": "unosat.org/static/unosat_filesystem/3302/UNOSAT_A3_Natural_Landscape_FL20220525BGD_NE_Bang",
+            "url": "https://unosat.org/static/unosat_filesystem/3302/UNOSAT_A3_Natural_Landscape_FL20220525BGD_NE_Bangladesh_19Jun2022_V2.pdf#page=1",
+            "meta": "web"
+          },
+          {
+            "title": "unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh",
+            "url": "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=3",
+            "meta": "web"
+          },
+          {
+            "title": "unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh",
+            "url": "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=6",
+            "meta": "web"
+          },
+          {
+            "title": "bangladesh.un.org/sites/default/files/2022-06/situation_overview_2_flash_flood_draft_draft",
+            "url": "https://bangladesh.un.org/sites/default/files/2022-06/situation_overview_2_flash_flood_draft_draft_22_june_2022.pdf#page=1",
+            "meta": "web"
+          },
+          {
+            "title": "web.adrc.asia/view_disaster_en.php?Key=2533&Lang=en",
+            "url": "https://web.adrc.asia/view_disaster_en.php?Key=2533&Lang=en",
+            "meta": "web"
+          },
+          {
+            "title": "unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh",
+            "url": "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=5",
+            "meta": "web"
+          },
+          {
+            "title": "unosat-geodrr.cern.ch/data/rest/services/SDC/LAO_SDC_Hazard/MapServer",
+            "url": "https://unosat-geodrr.cern.ch/data/rest/services/SDC/LAO_SDC_Hazard/MapServer",
+            "meta": "web"
+          },
+          {
+            "title": "unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh",
+            "url": "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=4",
+            "meta": "web"
+          }
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_514VFzwkblHr3FZ1KtENylR6",
+        "name": "map_catalog_layer",
+        "label": "Adding a catalog layer",
+        "state": "start"
+      },
+      {
+        "type": "tool",
+        "id": "call_514VFzwkblHr3FZ1KtENylR6",
+        "name": "map_catalog_layer",
+        "label": "Adding a catalog layer",
+        "state": "error",
+        "summary": "The file is 337 MB; the limit is 50 MB"
+      },
+      {
+        "type": "tool",
+        "id": "call_bIwLrGUE3cYITFAHfv7yyi6b",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "start"
+      },
+      {
+        "type": "recommendations",
+        "picks": [
+          {
+            "ref": "hdx:water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+            "title": "Satellite detected water extent over Sylhet, Mymensingh, Dhaka, and Chattogram Divisions, Bangladesh as of 19 June 2022.",
+            "url": "https://data.humdata.org/dataset/water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun",
+            "source": "HDX",
+            "provider": "United Nations Satellite Centre (UNOSAT)",
+            "access": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)",
+            "access_class": "open",
+            "time": "2022 to 2022",
+            "resolution": "",
+            "unit": "",
+            "factors": [
+              "flood_extent",
+              "observation"
+            ],
+            "role": "core",
+            "why": "A dated 2022 satellite-derived water extent map for four divisions.",
+            "limitations": "Not nationwide; mapped surface water is not necessarily all floodwater and resolution is unlisted.",
+            "fit": {
+              "extent": {
+                "label": "unknown",
+                "reason": "Coverage not listed"
+              },
+              "time": {
+                "label": "good",
+                "reason": "Covers 2022 to 2023"
+              },
+              "resolution": {
+                "label": "unknown",
+                "reason": "Resolution not listed"
+              },
+              "access": {
+                "label": "open",
+                "reason": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)"
+              },
+              "overall": "good"
+            },
+            "verified": "catalog",
+            "metadata_from_model": false,
+            "yale_note": "",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": true,
+            "data_type": "spatial",
+            "t0": 2022,
+            "t1": 2022,
+            "bbox": null
+          },
+          {
+            "ref": "hdx:water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+            "title": "Satellite detected water extent and impact over Sylhet and Sunamganj Districts, Sylhet Division, Bangladesh as of 18 Jun",
+            "url": "https://data.humdata.org/dataset/water-extent-and-impact-over-sylhet-and-sunamganj-districts-sylhet-division-bangladesh-as-",
+            "source": "HDX",
+            "provider": "United Nations Satellite Centre (UNOSAT)",
+            "access": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)",
+            "access_class": "open",
+            "time": "2022 to 2022",
+            "resolution": "",
+            "unit": "",
+            "factors": [
+              "flood_extent",
+              "observation"
+            ],
+            "role": "alternative",
+            "why": "Provides an additional dated map for Sylhet and Sunamganj.",
+            "limitations": "Only two districts; resolution unlisted and surface water includes non-flood water.",
+            "fit": {
+              "extent": {
+                "label": "unknown",
+                "reason": "Coverage not listed"
+              },
+              "time": {
+                "label": "good",
+                "reason": "Covers 2022 to 2023"
+              },
+              "resolution": {
+                "label": "unknown",
+                "reason": "Resolution not listed"
+              },
+              "access": {
+                "label": "open",
+                "reason": "Public; Creative Commons Attribution Share-Alike (CC BY-SA)"
+              },
+              "overall": "good"
+            },
+            "verified": "catalog",
+            "metadata_from_model": false,
+            "yale_note": "",
+            "thumbnail": "",
+            "stac_collection": "",
+            "map": true,
+            "data_type": "spatial",
+            "t0": 2022,
+            "t1": 2022,
+            "bbox": null
+          }
+        ],
+        "methods": [
+          {
+            "name": "Compare dated inundation maps",
+            "why": "Distinguish snapshots and areas covered before comparing flood extent.",
+            "tools": "QGIS",
+            "card": "method:histmap"
+          }
+        ],
+        "next_steps": [
+          "Check source footprints and water classifications before interpreting flood extent."
+        ]
+      },
+      {
+        "type": "graph",
+        "graph": {
+          "question": "Where can historical maps of flood extent in Bangladesh during 2022 be found?",
+          "outcome": "flood_extent",
+          "nodes": [
+            {
+              "id": "flood_extent",
+              "label": "Flood extent",
+              "role": "outcome",
+              "observable": "Mapped inundated area by date",
+              "core": true,
+              "data_coverage": "partial"
+            },
+            {
+              "id": "rainfall",
+              "label": "Rainfall",
+              "role": "driver",
+              "observable": "Rainfall totals",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "river_flow",
+              "label": "River discharge",
+              "role": "driver",
+              "observable": "River water level and discharge",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "terrain",
+              "label": "Terrain",
+              "role": "context",
+              "observable": "Elevation and floodplain location",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "land_cover",
+              "label": "Land cover",
+              "role": "context",
+              "observable": "Land-cover classifications",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "permanent_water",
+              "label": "Permanent water",
+              "role": "confounder",
+              "observable": "Baseline surface water extent",
+              "core": false,
+              "data_coverage": "uncovered"
+            },
+            {
+              "id": "observation",
+              "label": "Observation timing",
+              "role": "context",
+              "observable": "Satellite acquisition date and flood map date",
+              "core": true,
+              "data_coverage": "partial"
+            }
+          ],
+          "edges": [
+            {
+              "source": "rainfall",
+              "target": "river_flow",
+              "note": "Rainfall increases runoff"
+            },
+            {
+              "source": "river_flow",
+              "target": "flood_extent",
+              "note": "High flows inundate floodplains"
+            },
+            {
+              "source": "terrain",
+              "target": "flood_extent",
+              "note": "Elevation controls inundation"
+            },
+            {
+              "source": "land_cover",
+              "target": "flood_extent",
+              "note": "Land cover influences runoff"
+            },
+            {
+              "source": "permanent_water",
+              "target": "flood_extent",
+              "note": "Permanent water can be mistaken for flooding"
+            },
+            {
+              "source": "observation",
+              "target": "flood_extent",
+              "note": "Observed extent varies by acquisition date"
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool",
+        "id": "call_bIwLrGUE3cYITFAHfv7yyi6b",
+        "name": "recommend_data",
+        "label": "Checking each dataset against the scope",
+        "state": "done",
+        "summary": "2 datasets checked, 2 fit well"
+      },
+      {
+        "type": "tool",
+        "id": "call_jYlQzQQJLUuANGLDjUfLwUjl",
+        "name": "offer_choices",
+        "label": "Preparing quick replies",
+        "state": "start"
+      },
+      {
+        "type": "choices",
+        "question": "Which period interests you most?",
+        "options": [
+          "May–June floods",
+          "July floods",
+          "All of 2022"
+        ]
+      },
+      {
+        "type": "tool",
+        "id": "call_jYlQzQQJLUuANGLDjUfLwUjl",
+        "name": "offer_choices",
+        "label": "Preparing quick replies",
+        "state": "done",
+        "summary": "3 quick replies"
+      },
+      {
+        "type": "text",
+        "delta": "UNOSAT provides flood-water"
+      },
+      {
+        "type": "text",
+        "delta": " maps for **June and July 202"
+      },
+      {
+        "type": "text",
+        "delta": "2** in its"
+      },
+      {
+        "type": "text",
+        "delta": " assessment report; see Data"
+      },
+      {
+        "type": "text",
+        "delta": " for downloadable"
+      },
+      {
+        "type": "text",
+        "delta": " June map layers. "
+      },
+      {
+        "type": "text",
+        "delta": "([unosat.org](https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=3)"
+      },
+      {
+        "type": "text",
+        "delta": ")\n\n- The June 19 layer"
+      },
+      {
+        "type": "text",
+        "delta": " covers four divisions, not"
+      },
+      {
+        "type": "text",
+        "delta": " all of Bangladesh; its resolution is unlisted"
+      },
+      {
+        "type": "text",
+        "delta": ".\n- The map preview"
+      },
+      {
+        "type": "text",
+        "delta": " exceeded the interface"
+      },
+      {
+        "type": "text",
+        "delta": "’s file"
+      },
+      {
+        "type": "text",
+        "delta": "-size limit.\n- I assumed 30 m"
+      },
+      {
+        "type": "text",
+        "delta": " resolution and weekly observations; the available maps are dated snapshots.\n\nWhich period"
+      },
+      {
+        "type": "text",
+        "delta": " interests you most?"
+      },
+      {
+        "type": "citations",
+        "items": [
+          {
+            "url": "https://unosat.org/static/unosat_filesystem/3318/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_22072029.pdf#page=3",
+            "title": "PowerPoint Presentation"
+          }
+        ]
+      },
+      {
+        "type": "done",
+        "usage": {
+          "input": 79923,
+          "output": 1251,
+          "cached": 69857,
+          "steps": 6,
+          "tools": 9,
+          "side_cost_usd": 0.01
+        },
+        "cost_usd": 0.0298,
+        "elapsed": 32.8,
+        "model": "gpt-6.1-terra",
+        "response_id": "resp_0bc68d51f2adf0f8006b134db1554887d29ee5e3dfaf407ca2"
+      }
+    ]
+  }
+]

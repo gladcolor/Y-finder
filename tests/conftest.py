@@ -25,7 +25,14 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "found_keeps_question":
+    if MUTANT == "luna_keeps_unsourced_urls":
+        from yfinder import websearch
+        websearch._sourced_url = lambda url, allowed: True
+    elif MUTANT == "read_page_follows_private_redirect":
+        from yfinder import websearch
+        original_public_page_url = websearch.public_page_url
+        websearch.public_page_url = lambda url: True if "127.0.0.1" in url else original_public_page_url(url)
+    elif MUTANT == "found_keeps_question":
         from yfinder import found
         _candidate = found.candidate
 

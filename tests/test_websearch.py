@@ -30,11 +30,11 @@ def ds(monkeypatch):
     return calls, calls_out
 
 
-def test_openai_search_unless_deepseek_is_chosen(monkeypatch):
+def test_luna_search_unless_another_provider_is_chosen(monkeypatch):
     monkeypatch.setattr(websearch, "_paused_until", 0.0)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test0000000000000000")
     monkeypatch.delenv("YFINDER_WEB_SEARCH", raising=False)
-    assert websearch.provider() == "openai" and agent.tools_with_web()[-1] == {"type": "web_search"}  # a key alone is not enough
+    assert websearch.provider() == "luna" and agent.tools_with_web()[-2:] == websearch.FUNCTION_TOOLS
     monkeypatch.setenv("YFINDER_WEB_SEARCH", "deepseek")
     assert websearch.provider() == "deepseek" and [t["name"] for t in agent.tools_with_web()[-2:]] == ["web_search", "read_web_page"]
     monkeypatch.setenv("YFINDER_WEB_SEARCH", "openai")
@@ -42,16 +42,16 @@ def test_openai_search_unless_deepseek_is_chosen(monkeypatch):
     monkeypatch.setenv("YFINDER_WEB_SEARCH", "deepseek")
     monkeypatch.delenv("DEEPSEEK_API_KEY")
     monkeypatch.setattr(websearch, "ROOT", websearch.Path("/nonexistent"))
-    assert websearch.provider() == "openai"  # no key anywhere: fall back instead of failing
+    assert websearch.provider() == "luna"  # no key anywhere: fall back instead of failing
 
 
-def test_out_of_credit_switches_to_openai_search_for_a_while(ds, monkeypatch):
+def test_out_of_credit_switches_to_luna_search_for_a_while(ds, monkeypatch):
     calls, out = ds
     assert websearch.provider() == "deepseek"
     out.append(R(402, {"error": {"message": "Insufficient Balance"}}))
     with pytest.raises(websearch.WebError, match="out of credit"):
         websearch.search("x", 3)
-    assert websearch.provider() == "openai" and agent.tools_with_web()[-1] == {"type": "web_search"}
+    assert websearch.provider() == "luna" and agent.tools_with_web()[-2:] == websearch.FUNCTION_TOOLS
     now = websearch.time.time()
     monkeypatch.setattr(websearch.time, "time", lambda: now + websearch.OUT_OF_CREDIT_PAUSE + 1)
     assert websearch.provider() == "deepseek"  # tried again later, in case the account was topped up
@@ -73,13 +73,14 @@ def test_search_request_and_results(ds):
     assert calls[1]["json"]["query"] == "Pakistan smog lang:ur,en"  # the user's own language choice is kept
 
 
-def test_retries_once_and_explains_errors(ds):
+def test_retries_once_and_explains_errors(ds, monkeypatch):
     calls, out = ds
     out += [R(429), R(200, {"results": [{"title": "t", "url": "https://a.example/"}]})]
     assert len(websearch.search("x", 3)) == 1 and len(calls) == 2
     out.append(R(402, {"error": {"message": "Insufficient Balance"}}))
     with pytest.raises(websearch.WebError, match="out of credit"):
         websearch.search("x", 3)
+    monkeypatch.setattr(websearch, "_paused_until", 0.0)
     out.append(R(404))
     with pytest.raises(websearch.WebError, match="could not be read"):
         websearch.fetch("https://a.example/page.pdf#1#1")
