@@ -267,3 +267,43 @@ def test_compound_place_falls_back_to_its_last_part(monkeypatch):
                                                          time_end='2020', resolution_m=None, unit='settlement'))
     assert asked == ['Nairobi and Turkana counties, Kenya', 'Kenya'] and sc['bbox'] == [33.9, -4.7, 41.9, 5.0]
 
+
+def test_check_searches_side_by_side_and_reports_late_needs(monkeypatch):
+    """All of a version's searches start together; a need whose search misses the deadline makes the version
+    unchecked, never a gap."""
+    import threading
+    import time
+    started, release = [], threading.Event()
+    meta = dict(id='cur:tree', title='Tree canopy', bbox=[-74, 40, -71, 43], t0=2010, t1=2025, unit='tract')
+    def search(q, **k):
+        started.append(q)
+        if 'temperature' in q.lower():
+            release.wait(1)
+        return [meta]
+    monkeypatch.setattr(refine.catalog, 'load', lambda: SimpleNamespace(search=search, get=lambda r: meta))
+    monkeypatch.setattr(refine.sources, 'geocode', lambda p: None)
+    t = time.monotonic()
+    c = refine.check_version(Session('side-by-side'), version(), time.monotonic() + .3)
+    release.set()
+    assert time.monotonic() - t < .9 and len(started) == 4   # four searches, none waiting for another
+    assert c['readiness'] == 'unchecked'
+    assert c['needs'][0]['found'] and c['needs'][1]['note'] == 'Check timed out'
+
+
+def test_one_geocoder_request_per_place(monkeypatch):
+    import threading
+    import time
+    calls, cache = [], {}
+    def geocode(name):
+        if name in cache:
+            return cache[name]
+        calls.append(name); time.sleep(.05)
+        cache[name] = {'bbox': [-84.6, 33.6, -84.3, 33.9]}
+        return cache[name]
+    monkeypatch.setattr(refine.sources, 'geocode', geocode)
+    scope = dict(place='Atlanta', time_start='2019', time_end='2019', resolution_m=None, unit='tract')
+    out = []
+    ts = [threading.Thread(target=lambda: out.append(refine.study_scope(Session('geo-once'), scope))) for _ in range(3)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert calls == ['Atlanta'] and all(o['bbox'] == [-84.6, 33.6, -84.3, 33.9] for o in out)
+

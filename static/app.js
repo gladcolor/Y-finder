@@ -899,8 +899,8 @@
 
   const TOUR_STEPS = [
     ['Start with a rough idea', 'Type a question, even a vague one, or attach a proposal. Y-finder helps you sharpen it, the way an advisor would.'],
-    ['Refine before you search', 'Refine first offers three better versions. Each is checked against the catalog, so you see which ones the data can answer.'],
-    ['Refine again after the search', 'Under each answer, pick a direction: deeper, more focused, larger, smaller, more specific, a method or a case study. The data found, its fit and its gaps shape the next versions.'],
+    ['Refine before you search', 'Refine first offers two to four better versions. Each is checked against the catalog, so you see which ones the data can answer.'],
+    ['Refine again after the search', 'Under each answer, pick a direction: fit the data, deeper, more focused, larger, smaller, more specific, a method or a case study. The data found, its fit and its gaps shape the next versions.'],
     ['Keep going, or switch it off', 'Refine further branches off in a new direction; Search data for this runs the full search. The Refine switch by the question box turns suggestions off at any time.'],
   ];
   let tourStep = 0;

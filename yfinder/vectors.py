@@ -94,6 +94,27 @@ def query_vector(q: str, embedder=None) -> np.ndarray | None:
     return v
 
 
+def warm(queries, embedder=None) -> None:
+    """Embed the queries not yet cached in one call, so searches run side by side do not each wait for the API."""
+    todo = []
+    with _query_lock:
+        for q in queries:
+            q = re.sub(r"\s+", " ", (q or "").strip().lower())[:500]
+            if q and q not in _query_cache and q not in todo:
+                todo.append(q)
+    if not todo:
+        return
+    try:
+        v = (embedder or embed)(todo)
+    except Exception:  # each search falls back to its own call, or to keywords only
+        return
+    with _query_lock:
+        for q, row in zip(todo, v):
+            _query_cache[q] = row
+        while len(_query_cache) > 2000:
+            _query_cache.popitem(last=False)
+
+
 # ---------------------------------------------------------------------------- the serving copy
 class Vectors:
     """The serving copy, loaded once and again whenever an update replaces it."""

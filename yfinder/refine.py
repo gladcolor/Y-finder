@@ -11,7 +11,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
-from . import catalog, explore, fit, models, sources
+from . import catalog, explore, fit, models, sources, vectors
 from .config import LOG_TURNS, RUNTIME_DIR
 
 DIRECTIONS = {
@@ -24,10 +24,43 @@ DIRECTIONS = {
     'method': ('Method', 'Use an analysis design the data supports, named plainly.'),
     'case': ('Case study', 'Choose one well-covered place or event and explain why it is useful.'),
 }
-CHECK_SECONDS = 12
+CHECK_SECONDS = 20
 # Shared slots bound lingering network calls across requests, including timed-out checks.
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix='refine-check')
 _slots = threading.BoundedSemaphore(16)
+# Catalog searches get their own threads: a check waits on its searches, so they must not queue behind checks.
+_search_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix='refine-search')
+_geo_locks: dict[str, threading.Lock] = {}
+_geo_guard = threading.Lock()
+
+
+def _search(cat, q, scope):
+    try:
+        return cat.search(q, kind='dataset', limit=6, scope=scope)
+    except Exception:
+        return []
+
+
+def search_all(cat, queries, scope, deadline):
+    """Catalog searches side by side (a search takes one to two seconds on the server); {query: results} for the
+    ones finished by the deadline. Their query vectors come from one embedding call."""
+    queries = list(dict.fromkeys(q for q in queries if q))
+    vec = vectors.shared() if catalog.SEMANTIC else None
+    if vec is not None and len(vec):
+        vectors.warm(queries)
+    futures = {_search_pool.submit(_search, cat, q, scope): q for q in queries}
+    done, _ = wait(futures, timeout=max(0, deadline - time.monotonic()))
+    return {futures[f]: f.result() for f in done}
+
+
+def _geocode_once(name):
+    """Versions checked side by side often name the same place: one geocoder request, the others read its cache."""
+    with _geo_guard:
+        lock = _geo_locks.setdefault(name.casefold(), threading.Lock())
+        if len(_geo_locks) > 500:
+            _geo_locks.clear()
+    with lock:
+        return sources.geocode(name)
 
 
 def obj(properties):
@@ -164,7 +197,7 @@ def study_scope(s, proposed):
         # source from elsewhere is judged by coverage instead of passing as "unknown".
         for name in dict.fromkeys([place, place.rsplit(',', 1)[-1].strip()]):
             try:
-                bbox = (sources.geocode(name) or {}).get('bbox') if name else None
+                bbox = (_geocode_once(name) or {}).get('bbox') if name else None
             except Exception:
                 bbox = None
             if bbox:
@@ -280,9 +313,13 @@ def readiness(needs, scope=None):
 def check_version(s, v, deadline):
     sc = study_scope(s, v['scope'])
     cat = catalog.load()
-    needs = []
-    for n in v['needs']:
-        if time.monotonic() >= deadline:
+    # The query names the place; the measure alone finds national and global sources that the study box ranks.
+    asked = {i: list(dict.fromkeys((n['query'], n['measure']))) for i, n in enumerate(v['needs'])}
+    found = search_all(cat, [q for qs in asked.values() for q in qs], sc, deadline)
+    needs, late = [], False
+    for i, n in enumerate(v['needs']):
+        if any(q not in found for q in asked[i]):
+            late = True
             needs.append(dict(measure=n['measure'], found=False, best=None, note='Check timed out'))
             continue
         candidates = []
@@ -291,15 +328,11 @@ def check_version(s, v, deadline):
             if relevant(n['measure'], meta):
                 candidates.append((p.get('ref'), meta))
         results, seen = [], set()
-        # The query names the place; the measure alone finds national and global sources that the study box ranks.
-        for q in dict.fromkeys((n['query'], n['measure'])):
-            try:
-                for r in cat.search(q, kind='dataset', limit=6, scope=sc):
-                    if (r.get('id') or r.get('ref')) not in seen:
-                        seen.add(r.get('id') or r.get('ref'))
-                        results.append(r)
-            except Exception:
-                pass
+        for q in asked[i]:
+            for r in found[q]:
+                if (r.get('id') or r.get('ref')) not in seen:
+                    seen.add(r.get('id') or r.get('ref'))
+                    results.append(r)
         for r in results:
             meta = cat.get(r.get('id') or r.get('ref')) or r
             if relevant(n['measure'], meta):
@@ -313,7 +346,8 @@ def check_version(s, v, deadline):
         best = max(ranked, key=lambda x: x[:2])[2] if ranked else None
         needs.append(dict(measure=n['measure'], best=best,
                           found=bool(best and best['fit']['overall'] in ('good', 'partial', 'unknown'))))
-    return dict(readiness=readiness(needs, sc), needs=needs, scope=sc)
+    # A need not searched in time is not a gap: the version is reported unchecked, with what was found so far.
+    return dict(readiness='unchecked' if late else readiness(needs, sc), needs=needs, scope=sc)
 
 
 def remember(s, result):
@@ -366,8 +400,9 @@ def _run(s, question, direction, draft, usage):
     cat = catalog.load()
     queries = [question] + seed_queries(ctx)
     seed_by_id = {}
+    leads = search_all(cat, queries, ctx.get('scope'), time.monotonic() + 10)
     for query in queries:
-        for lead in cat.search(query, kind='dataset', limit=6, scope=ctx.get('scope')):
+        for lead in leads.get(query, []):
             meta = cat.get(lead.get('id')) or lead
             seed_by_id[lead.get('id')] = {**lead, **{k: meta.get(k) for k in ('t0', 't1', 'res_m', 'unit', 'bbox')}}
     seed = list(seed_by_id.values())[:18]
