@@ -2706,6 +2706,191 @@
    }
   },
   {
+   "id": "beijing_olympics",
+   "title": "How did the 2008 Olympics change Beijing?",
+   "field": "Urban geography",
+   "theme": "society",
+   "who": "Lin (fictional), urban geography master's student.",
+   "based_on": "The 2008 Summer Olympics in Beijing: Tsinghua's yearly impervious surface maps, Landsat images from before and after the Games, Olympic venue and railway layers archived by Princeton University Library, and the 2000 census.",
+   "shows": [
+    "The year each pixel became built-up, from Tsinghua",
+    "Landsat images before and after the Games",
+    "Olympic venues from a university map library",
+    "Past imagery to compare in Google Earth"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "How did the 2008 Olympic Games affect Beijing's urban development?"
+    },
+    {
+     "type": "turn",
+     "message": "Show Landsat images of the Olympic Green from a summer before the Games and from summer 2008, so I can compare them."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 6,
+    "scope_contains": [
+     39.99,
+     116.39
+    ],
+    "scope_time_start_max": 2002,
+    "scope_time_includes": "2008-08",
+    "picks_min": 3,
+    "no_unverified": true,
+    "picks_any": [
+     "gee:Tsinghua/FROM-GLC/GAIA/v10",
+     "stac:google-earth-engine-openeo/Tsinghua/FROM-GLC/GAIA/v10",
+     "gee:JRC/GHSL/P2023A/GHS_BUILT_S",
+     "geec:ghsl",
+     "geec:gisd30"
+    ],
+    "picks_any_2": [
+     "ogm:edu.princeton.arks/princeton-c821gm25d",
+     "ogm:edu.princeton.arks/princeton-v692t762b",
+     "https://doi.org/10.7910/DVN/JIQQ1X",
+     "ogm:edu.stanford.purl/stanford-kb302kz0897"
+    ],
+    "tool_used": "map_stac_preview"
+   }
+  },
+  {
+   "id": "catalog_arizona",
+   "title": "How does extreme heat affect Arizona?",
+   "field": "Climate and health",
+   "theme": "health",
+   "who": "Rosa (fictional), public health master's student in Phoenix.",
+   "program": "CDC Heat and Health Tracker",
+   "program_url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+   "based_on": "Arizona's extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by census tract from Mesa's open data, and Census demographics.",
+   "group": "catalogs",
+   "shows": [
+    "A broad question narrowed to Maricopa County tracts",
+    "Heat-related deaths by census tract",
+    "Surface temperature kept apart from air temperature",
+    "Heat vulnerability mapped by tract"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "How does extreme heat affect Arizona?"
+    },
+    {
+     "type": "turn",
+     "message": "Focus on heat-related illness and deaths in Maricopa County. Which neighborhoods are hottest, and who lives there?"
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 6,
+    "scope_contains": [
+     33.45,
+     -112.07
+    ],
+    "picks_min": 3,
+    "no_unverified": true,
+    "picks_any": [
+     "cur:cdc_heat",
+     "hub:903f46b1d5d1404d8882149b186ddb02"
+    ],
+    "picks_any_2": [
+     "cur:nclimgrid",
+     "cur:gridmet_c",
+     "cur:yale_uhi",
+     "gee:MODIS/061/MOD11A1",
+     "geec:heat-hazard",
+     "geec:uhii",
+     "gee:YALE/YCEO/UHI/Winter_UHI_yearly_pixel/v4"
+    ]
+   }
+  },
+  {
+   "id": "az_snowbirds",
+   "title": "Where do Arizona's snowbirds come from?",
+   "field": "Tourism and migration",
+   "theme": "society",
+   "who": "Grace (fictional), tourism geography PhD student.",
+   "based_on": "Arizona's winter visitors: monthly visitor home areas from smartphone-based data (Placer, and Dewey through Yale), Census state-to-state migration flows, ASU's Yuma visitor study and the Arizona Office of Tourism's travel report.",
+   "shows": [
+    "Visitor home areas from smartphone data, by month",
+    "Census moves kept apart from seasonal visits",
+    "A local visitor study flagged as dated",
+    "Yale's Dewey subscription as an access route"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Where do the \"snowbirds\" visiting Arizona come from?"
+    },
+    {
+     "type": "turn",
+     "message": "Can smartphone-based visit data or migration records show where winter visitors live, month by month?"
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 6,
+    "scope_contains": [
+     33.45,
+     -112.07
+    ],
+    "picks_min": 3,
+    "no_unverified": true,
+    "picks_any": [
+     "cur:dewey",
+     "cur:acs",
+     "agol:7aa22fb92e3f444f8f9dfbe2dcf7a8a2",
+     "agol:1464196481da476e97143fe739912a97"
+    ],
+    "picks_any_2": [
+     "cur:dewey",
+     "method:mobility"
+    ]
+   }
+  },
+  {
+   "id": "mobility_health",
+   "title": "Do daily mobility routines relate to health?",
+   "field": "Health geography",
+   "theme": "health",
+   "who": "Jordan (fictional), epidemiology PhD student.",
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, the Bureau of Transportation Statistics' daily mobility statistics (people staying home, trips per person), the Opportunity Insights GPS mobility index and Census commuting data.",
+   "shows": [
+    "No place given: a starting area, then US counties",
+    "Health estimates by county from CDC PLACES",
+    "Mobility as GPS and trip indexes, not hours",
+    "Area patterns kept apart from individual behavior"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "What is the relationship between people's mobility routines and their health?"
+    },
+    {
+     "type": "turn",
+     "message": "Start with US counties from 2019 to 2022: compare time spent away from home with obesity, diabetes and depression."
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 6,
+    "scope_contains": [
+     39.8,
+     -98.6
+    ],
+    "picks_min": 3,
+    "no_unverified": true,
+    "picks_any": [
+     "cur:places"
+    ],
+    "picks_any_2": [
+     "https://data.bts.gov/d/w96p-f2qv",
+     "https://github.com/opportunityinsights/economictracker",
+     "cur:dewey",
+     "hdx:google-mobility-report",
+     "hub:b212e4c867d943438722f2f275fc3a32",
+     "agol:44d4dcdc864f4b82bccf5bb5455a7ec3"
+    ]
+   }
+  },
+  {
    "id": "refine_student",
    "title": "From a rough idea to a question with data",
    "field": "Health and access",

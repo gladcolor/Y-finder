@@ -892,6 +892,73 @@
    "based_on": "Camp outlines of Rohingya refugees in Cox's Bazar (April 2023) and the existing and planned access-road network (January 2019) from the Rohingya Coordination Platform on HDX, with HeiGIT road-surface data."
   },
   {
+   "id": "beijing_olympics",
+   "title": "How did the 2008 Olympics change Beijing?",
+   "field": "Urban geography",
+   "who": "Lin (fictional), urban geography master's student.",
+   "shows": [
+    "The year each pixel became built-up, from Tsinghua",
+    "Landsat images before and after the Games",
+    "Olympic venues from a university map library",
+    "Past imagery to compare in Google Earth"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "theme": "society",
+   "based_on": "The 2008 Summer Olympics in Beijing: Tsinghua's yearly impervious surface maps, Landsat images from before and after the Games, Olympic venue and railway layers archived by Princeton University Library, and the 2000 census."
+  },
+  {
+   "id": "catalog_arizona",
+   "title": "How does extreme heat affect Arizona?",
+   "field": "Climate and health",
+   "who": "Rosa (fictional), public health master's student in Phoenix.",
+   "shows": [
+    "A broad question narrowed to Maricopa County tracts",
+    "Heat-related deaths by census tract",
+    "Surface temperature kept apart from air temperature",
+    "Heat vulnerability mapped by tract"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "group": "catalogs",
+   "theme": "health",
+   "program": "CDC Heat and Health Tracker",
+   "program_url": "https://ephtracking.cdc.gov/Applications/heatTracker/",
+   "based_on": "Arizona's extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by census tract from Mesa's open data, and Census demographics."
+  },
+  {
+   "id": "az_snowbirds",
+   "title": "Where do Arizona's snowbirds come from?",
+   "field": "Tourism and migration",
+   "who": "Grace (fictional), tourism geography PhD student.",
+   "shows": [
+    "Visitor home areas from smartphone data, by month",
+    "Census moves kept apart from seasonal visits",
+    "A local visitor study flagged as dated",
+    "Yale's Dewey subscription as an access route"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "theme": "society",
+   "based_on": "Arizona's winter visitors: monthly visitor home areas from smartphone-based data (Placer, and Dewey through Yale), Census state-to-state migration flows, ASU's Yuma visitor study and the Arizona Office of Tourism's travel report."
+  },
+  {
+   "id": "mobility_health",
+   "title": "Do daily mobility routines relate to health?",
+   "field": "Health geography",
+   "who": "Jordan (fictional), epidemiology PhD student.",
+   "shows": [
+    "No place given: a starting area, then US counties",
+    "Health estimates by county from CDC PLACES",
+    "Mobility as GPS and trip indexes, not hours",
+    "Area patterns kept apart from individual behavior"
+   ],
+   "recorded": "2026-12-04",
+   "model": "gpt-6.1-terra",
+   "theme": "health",
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, the Bureau of Transportation Statistics' daily mobility statistics (people staying home, trips per person), the Opportunity Insights GPS mobility index and Census commuting data."
+  },
+  {
    "id": "refine_student",
    "title": "From a rough idea to a question with data",
    "field": "Health and access",
