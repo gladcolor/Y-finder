@@ -443,8 +443,9 @@ def run(s):
             cards = parse(r.output_text or '', candidates)
     except Exception:
         warnings.append('The study summaries could not be read. Please try again.')
-    if len(cards) < 10:
-        warnings.append('Fewer than 10 relevant studies could be verified from the available summaries.')
+    if candidates and len(cards) < 5:  # weak matches are left out on purpose, so a short list is normal
+        warnings.append(f'Only {len(cards)} of the papers found match the question closely. '
+                        'A more specific question or other wording for the factors may find more.')
     cost = ((token_cost(usage, model) or 0) + (token_cost(terms_usage, model) or 0 if terms_usage else 0)
             + sum(r['cost_usd'] for r in search_usage))
     result = dict(id=run_id, question=graph['question'], scope=scope, studies=cards, groups=group_data(cards),
