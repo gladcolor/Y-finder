@@ -160,11 +160,40 @@ def _check_code():
         abort(Response(json.dumps({"error": "Access code required"}), 401, mimetype="application/json"))
 
 
+_warm_lock = threading.Lock()
+_warm_started = False
+
+
+def _warm_loop():
+    """Read the harvested index's kinds and access classes now and every 10 minutes (a cheap check unless the
+    nightly build replaced the file), so the first Catalog filter click of the day does not wait for the scan."""
+    from .catalog_index import warm
+    while True:
+        try:
+            warm()
+        except Exception:  # a build in progress or a missing index: try again later
+            pass
+        time.sleep(600)
+
+
+def _start_warm() -> bool:
+    global _warm_started
+    if os.environ.get("YFINDER_WARM", "1") == "0":
+        return False
+    with _warm_lock:
+        if _warm_started:
+            return False
+        threading.Thread(target=_warm_loop, name="yfinder-index-warm", daemon=True).start()
+        _warm_started = True
+    return True
+
+
 def create_app() -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = UPLOAD_MAX_BYTES + 1024 * 64
     catalog.load()  # build the search index at startup, not on the first request
     janitor.start()  # periodic cleanup of expired sessions, downloads and old layers (YFINDER_JANITOR=0 turns it off)
+    _start_warm()  # the harvested index's filter values, read before the first Catalog click (YFINDER_WARM=0 turns it off)
 
     @app.after_request
     def headers(resp):

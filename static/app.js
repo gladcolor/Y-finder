@@ -786,11 +786,15 @@
   }
   function thumbSVG(fc, color) {
     const feats = (fc && fc.features) || []; if (!feats.length) return '';
-    let xs = [], ys = [];
+    let w0 = Infinity, w1 = -Infinity, s0 = Infinity, s1 = -Infinity;
     const walk = (c, fn) => { if (typeof c[0] === 'number') fn(c); else c.forEach((x) => walk(x, fn)); };
-    feats.slice(0, 400).forEach((f) => f.geometry && walk(f.geometry.coordinates, (p) => { xs.push(p[0]); ys.push(p[1]); }));
-    if (!xs.length) return '';
-    const w0 = Math.min(...xs), w1 = Math.max(...xs), s0 = Math.min(...ys), s1 = Math.max(...ys);
+    // Even one detailed polygon can exceed the engine's function argument limit.
+    // Accumulate bounds instead of spreading all vertices into Math.min/max.
+    feats.slice(0, 400).forEach((f) => f.geometry && walk(f.geometry.coordinates, (p) => {
+      if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) return;
+      w0 = Math.min(w0, p[0]); w1 = Math.max(w1, p[0]); s0 = Math.min(s0, p[1]); s1 = Math.max(s1, p[1]);
+    }));
+    if (!Number.isFinite(w0)) return '';
     const kx = Math.cos(((s0 + s1) / 2) * Math.PI / 180); const W = 64, H = 48, pad = 4;
     const sc = Math.min((W - 2 * pad) / Math.max((w1 - w0) * kx, 1e-9), (H - 2 * pad) / Math.max(s1 - s0, 1e-9));
     const X = (x) => (pad + (x - w0) * kx * sc + ((W - 2 * pad) - (w1 - w0) * kx * sc) / 2).toFixed(1);
@@ -876,6 +880,7 @@
   refineToggle.id = 'refineToggle'; refineToggle.type = 'button'; refineToggle.className = 'refine-toggle';
   refineToggle.innerHTML = '<i aria-hidden="true"></i>Refine'; $('#btnAttach').after(refineToggle);
   function refineControls() {
+    const search = $('#graphReading button'); if (search) search.disabled = state.busy;
     const on = state.refineOn;
     document.body.classList.toggle('refine-off', !on);
     refineToggle.setAttribute('aria-pressed', String(on));
@@ -1282,7 +1287,84 @@
     if (state.cyLive) { try { state.cyLive.stop(); } catch { /* already stopped */ } state.cyLive = null; }
     if (state.cy) { state.cy.destroy(); state.cy = null; }
   }
+  function renderGraphReading() {
+    const box = $('#graphReading'), g = state.graph;
+    box.hidden = !(g && g.nodes && g.nodes.length);
+    if (box.hidden) { box.replaceChildren(); return; }
+    const els = graphElements(g, !!state.picks?.length);
+    const outcome = g.nodes.find((n) => els.some((e) => e.data.id === n.id && e.data.target === true))
+      || g.nodes.find((n) => !g.edges.some((e) => e.source === n.id));
+    if (!outcome) { box.hidden = true; box.replaceChildren(); return; }
+    const label = (id) => g.nodes.find((n) => n.id === id)?.label || id;
+    // Hub measure: among factors with a directed path to the outcome, the one with the most
+    // distinct factors before it (ancestors) plus after it on the way to the outcome
+    // (descendants that still reach the outcome). Counting both keeps a factor at the end
+    // of a chain from inheriting its parent's ancestors and winning. At least two
+    // ancestors are needed. Ties: the more balanced one (ancestors x descendants), then
+    // graph order. Visited sets terminate cycles.
+    const reaches = (start, end) => {
+      const seen = new Set([start]), todo = [start];
+      while (todo.length) {
+        const at = todo.pop();
+        for (const e of g.edges.filter((e) => e.source === at)) {
+          if (e.target === end) return true;
+          if (!seen.has(e.target)) { seen.add(e.target); todo.push(e.target); }
+        }
+      }
+      return false;
+    };
+    const factors = g.nodes.filter((n) => n.id !== outcome.id);
+    const onWay = factors.filter((n) => reaches(n.id, outcome.id));
+    const hubs = onWay.map((n) => {
+      const up = factors.filter((a) => a.id !== n.id && reaches(a.id, n.id)).length;
+      const down = onWay.filter((d) => d.id !== n.id && reaches(n.id, d.id)).length;
+      return {n, up, down};
+    }).filter((h) => h.up >= 2).sort((a, b) => (b.up + b.down) - (a.up + a.down) || b.up * b.down - a.up * a.down);
+    const hub = hubs[0];
+    const hubLine = !hub ? '' : ` ${esc(hub.n.label)} is the hub: ${hub.up} factors lead into it${hub.down
+      ? `, and it leads to ${hub.down} other${hub.down === 1 ? '' : 's'}` : ''} on the way to the outcome.`;
+    let html = `<p><b>Reading the graph.</b> ${esc(outcome.label)} is the outcome.${hubLine}</p>`;
+    if (!state.picks?.length) { box.innerHTML = html; return; }
+    // Use the rendered tested edges, including its latest-per-pair selection and
+    // label, so this box cannot disagree with the graph's numbers.
+    const findings = state.explore?.findings || [];
+    const tested = els.filter((e) => String(e.classes || '').includes('tested')).map((e) => ({e,
+      f: [...findings].reverse().find((f) => f.edge?.[0] === e.data.source && f.edge?.[1] === e.data.target)
+    })).filter(({f}) => Number.isFinite(f?.rho)).sort((a, b) => Math.abs(b.f.rho) - Math.abs(a.f.rho)).slice(0, 4);
+    if (tested.length) {
+      const clauses = tested.map(({e, f}) => {
+        const v = Math.abs(f.rho), groups = f.chart?.type === 'groups';
+        const strength = v < .1 ? 'no clear' : v < .3 ? 'a weak' : v < .5 ? 'a moderate' : 'a strong';
+        const kind = groups ? 'difference' : 'relationship';
+        const direction = f.rho === 0 ? '' : groups ? `; ${f.rho > 0 ? 'higher' : 'lower'} inside`
+          : `; higher ${esc(label(e.data.source))} goes with ${f.rho > 0 ? 'higher' : 'lower'} ${esc(label(e.data.target))}`;
+        return `${esc(label(e.data.source))} → ${esc(label(e.data.target))} shows ${strength} ${kind}${direction} (${esc(e.data.rl)})${Number.isFinite(f.n) ? ` across ${f.n} places` : ''}${e.classes.includes('indirect') ? ', compared through other factors' : ''}.`;
+      });
+      html += `<p><b>Checked on the previews:</b> ${clauses.join(' ')}</p>`;
+    }
+    const coverage = (n) => n.data_coverage || 'uncovered';
+    const count = (kind) => g.nodes.filter((n) => coverage(n) === kind).length;
+    const missing = g.nodes.filter((n) => n.core && coverage(n) === 'uncovered');
+    const outcomeMissing = coverage(outcome) === 'uncovered';
+    const search = outcomeMissing ? outcome : missing[0];
+    const nc = count('covered'), np = count('partial'), nu = count('uncovered');
+    const parts = [nc ? `${nc} factor${nc === 1 ? '' : 's'} fully covered` : '', np ? `${np} partly covered` : '',
+      nu ? `${nu} with no data yet` : ''].filter(Boolean);
+    const tally = nc ? parts.join(', ') : `no factor is fully covered yet${parts.length ? '; ' + parts.join(', ') : ''}`;
+    html += `<p><b>Data:</b> ${tally[0].toUpperCase() + tally.slice(1)}.${outcomeMissing
+      ? ` The outcome itself has no data. The question can't be tested end to end until ${esc(outcome.label)} has data.`
+      : missing.length ? ` Core factors without data: ${missing.slice(0, 3).map((n) => esc(n.label)).join(', ')}.`
+      : ' Every core factor has data.'}</p>`;
+    if (search) html += `<button class="btn" type="button"${state.busy ? ' disabled' : ''}>Search data for ${esc(search.label)}</button>`;
+    if (state.explore?.synthesis?.summary) html += '<a href="#tab-insights">See what the findings suggest in Insights</a>';
+    box.innerHTML = html;
+    const button = box.querySelector('button');
+    if (button) button.onclick = () => send(`Find data for "${search.label}": ${search.observable || search.label}`);
+    const link = box.querySelector('a');
+    if (link) link.onclick = (e) => { e.preventDefault(); switchTab('insights'); };
+  }
   function renderGraph() {
+    renderGraphReading();
     const g = state.graph; const has = !!(g && g.nodes && g.nodes.length);
     $('#graphEmpty').hidden = has; $('#graph').hidden = !has; $('#graphLegend').hidden = !has; $('#frameActions').hidden = !has; $('#graphBar').hidden = !has;
     if (!has) return;
@@ -1864,7 +1946,8 @@
     };
     state.xTimer = setTimeout(tick, 900);
   }
-  const xEdgeKey = () => ((state.explore || {}).findings || []).filter((f) => f.edge).map((f) => f.edge.join('>') + f.rho).join('|');
+  const xEdgeKey = () => JSON.stringify(((state.explore || {}).findings || []).filter((f) => f.edge)
+    .map((f) => [f.edge, f.rho, f.chart?.type, f.headline]));
   function xApply(j) {
     const before = ((state.explore || {}).findings || []).length; const edges = xEdgeKey();
     state.explore = j;
@@ -1879,6 +1962,7 @@
   const PAUSE_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"/></svg>';
   const PLAY_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>';
   function renderInsights() {
+    renderGraphReading();
     const x = state.explore || { status: 'idle' }; const fs = x.findings || []; const live = xLive(x.status);
     $('#nIns').hidden = !fs.length; $('#nIns').textContent = fs.length;
     $('.tabs [data-tab=insights]').classList.toggle('running', x.status === 'running' || x.status === 'waiting');
@@ -2611,7 +2695,7 @@
       const end = document.createElement('div'); end.className = 'demo-end';
       end.textContent = state.demo.stop ? 'Demo stopped. Keep asking from here.' : 'Demo done. Ask a follow-up; it continues live.';
       msgs.appendChild(end); scrollChat();
-      state.demo = null; state.busy = false; $('#btnSend').disabled = false; convSave();
+      state.demo = null; state.busy = false; $('#btnSend').disabled = false; refineControls(); convSave();
       if (!state.demo && state.picks && state.picks.length) watchPreviews(true);
     }
   }
