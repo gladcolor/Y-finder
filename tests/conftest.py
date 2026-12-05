@@ -6,6 +6,7 @@ import os
 import re
 
 os.environ.setdefault("YFINDER_JANITOR", "0")  # tests call janitor.sweep() themselves
+os.environ.setdefault("YFINDER_WARM", "0")  # no index warm-up thread; tests call catalog_index.warm() themselves
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # no background network calls; tests run previews.build directly
 os.environ.setdefault("YFINDER_BROWSER", "0")  # no headless browser in tests; they fake browser.find
 os.environ.setdefault("YFINDER_LINKCHECK", "0")  # recommend_data does not open web links in tests
