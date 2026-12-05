@@ -99,6 +99,12 @@ def build_index(paths, target=None):
 _values_cache = {}
 
 
+def warm():
+    """Read the kinds and access classes of the current index file (a 2 to 3 s scan on the server, once per file)."""
+    ix = Index()
+    return ix.values('kind'), ix.values('access')
+
+
 class Index:
     def __init__(self, path=None):
         self.path = Path(path or index_path())

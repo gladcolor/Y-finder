@@ -1,6 +1,6 @@
 # Demo case results
 
-Table updated 2026-12-04 19:49; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
+Table updated 2026-12-04 20:50; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
 
 | Case | Checks passed | Seconds | Failed checks | Recorded |
 |---|---|---|---|---|
@@ -8,7 +8,7 @@ Table updated 2026-12-04 19:49; each row gives its recording date and model. Che
 | smoke | 8/8 | 39 | none | 2026-11-08 gpt-6.1-terra |
 | zoning | 7/7 | 41 | none | 2026-11-08 gpt-6.1-terra |
 | waterfront | 5/5 | 64 | none | 2026-11-09 gpt-6.1-terra |
-| foottraffic | 5/5 | 95 | none | 2026-11-08 gpt-6.1-terra |
+| foottraffic | 5/5 | 64 | none | 2026-12-04 gpt-6.1-terra |
 | kenya | 7/7 | 43 | none | 2026-11-09 gpt-6.1-terra |
 | yale_trees | 8/8 | 50 | none | 2026-11-09 gpt-6.1-terra |
 | yale_atlas | 8/8 | 39 | none | 2026-11-09 gpt-6.1-terra |
@@ -54,6 +54,6 @@ Table updated 2026-12-04 19:49; each row gives its recording date and model. Che
 | catalog_cox | 8/8 | 69 | none | 2026-12-04 gpt-6.1-terra |
 | beijing_olympics | 9/9 | 91 | none | 2026-12-04 gpt-6.1-terra |
 | catalog_arizona | 6/6 | 94 | none | 2026-12-04 gpt-6.1-terra |
-| az_snowbirds | 6/6 | 107 | none | 2026-12-04 gpt-6.1-terra |
-| mobility_health | 7/7 | 229 | none | 2026-12-04 gpt-6.1-terra |
+| az_snowbirds | 6/6 | 98 | none | 2026-12-04 gpt-6.1-terra |
+| mobility_health | 7/7 | 243 | none | 2026-12-04 gpt-6.1-terra |
 | refine_student | 3/3 | 68 | none | 2026-12-04 gpt-6.1-terra |

@@ -268,7 +268,9 @@
     "picks_min": 2,
     "no_unverified": true,
     "picks_any": [
-     "cur:dewey"
+     "cur:dewey",
+     "cur:advan_weekly",
+     "cur:advan_neighborhood"
     ],
     "text_contains_any": [
      "Yale"
@@ -2809,7 +2811,7 @@
    "field": "Tourism and migration",
    "theme": "society",
    "who": "Grace (fictional), tourism geography PhD student.",
-   "based_on": "Arizona's winter visitors: monthly visitor home areas from smartphone-based data (Placer, and Dewey through Yale), Census state-to-state migration flows, ASU's Yuma visitor study and the Arizona Office of Tourism's travel report.",
+   "based_on": "Arizona's winter visitors: visitor home areas by month from Advan's smartphone-based visit data (through Dewey, Yale access), Census migration flows (moves, not visits), ASU's Yuma visitor study (dated) and a local guide's share of Canadian visitors.",
    "shows": [
     "Visitor home areas from smartphone data, by month",
     "Census moves kept apart from seasonal visits",
@@ -2836,12 +2838,16 @@
     "no_unverified": true,
     "picks_any": [
      "cur:dewey",
+     "cur:advan_weekly",
+     "cur:advan_neighborhood",
      "cur:acs",
      "agol:7aa22fb92e3f444f8f9dfbe2dcf7a8a2",
      "agol:1464196481da476e97143fe739912a97"
     ],
     "picks_any_2": [
      "cur:dewey",
+     "cur:advan_weekly",
+     "cur:advan_neighborhood",
      "method:mobility"
     ]
    }
@@ -2852,12 +2858,12 @@
    "field": "Health geography",
    "theme": "health",
    "who": "Jordan (fictional), epidemiology PhD student.",
-   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi's open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly and Neighborhood Patterns through Dewey Data (Yale access) as a licensed visit proxy, Census controls, and a paid search for data that could fill the 2022 gap.",
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi's open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly Patterns through Dewey Data (Yale access) as a licensed visit proxy, BTS daily mobility, EPA walkability, Census controls, and a paid search that adds Medicare chronic-condition files by request and finds no licensed 2022 time-away measure.",
    "shows": [
-    "No place given: a starting area, then US counties",
+    "No place given: a US-wide start with place choices, then counties",
     "Health estimates by county from CDC PLACES",
     "Open time-at-home data end in April 2021; Advan foot traffic through Dewey (Yale access) is offered beside them",
-    "On-demand search for paid mobility data and Yale access routes",
+    "On-demand licensed data search: Medicare condition files by request, Advan through Yale",
     "Area patterns kept apart from individual behavior"
    ],
    "steps": [
@@ -2881,7 +2887,11 @@
     "picks_min": 3,
     "no_unverified": true,
     "picks_any": [
-     "cur:places"
+     "cur:places",
+     "https://data.cdc.gov/d/pqpp-u99h",
+     "https://data.cdc.gov/d/h3ej-a9ec",
+     "https://data.cdc.gov/d/duw2-7jbt",
+     "https://data.cdc.gov/d/swc5-untb"
     ],
     "picks_any_2": [
      "cur:delphi_safegraph",
