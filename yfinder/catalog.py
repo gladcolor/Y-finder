@@ -361,11 +361,15 @@ def fmt_res(m) -> str:
 
 def card(it: dict, f: dict | None = None) -> dict:
     """Compact, model- and UI-friendly view of a catalog item."""
+    from .arcgis_access import blocked_reason
     c = {
         "id": it["id"], "kind": it.get("kind", "dataset"), "title": it.get("title"), "source": it.get("source"),
         "provider": it.get("provider"), "description": (it.get("description") or "")[:240],
         "access": it.get("access"), "access_class": it.get("access_class"), "url": it.get("url"),
     }
+    for key in ('access_evidence', 'access_checked_at'):
+        if it.get(key):
+            c[key] = it[key]
     if c["kind"] == "dataset":
         if it.get('service_url'):
             c['service_url'] = it['service_url']
@@ -375,7 +379,9 @@ def card(it: dict, f: dict | None = None) -> dict:
             c["thumbnail"] = it["thumbnail"]
         if it.get("stac"):
             c["stac_collection"] = it["stac"]["collection"]
-        if it.get("geolibre"):  # a GeoLibre gallery map: drawable here, styled original in GeoLibre
+        if blocked_reason(it):
+            c['map_note'] = blocked_reason(it)
+        elif it.get("geolibre"):  # a GeoLibre gallery map: drawable here, styled original in GeoLibre
             c["map"] = bool(it["geolibre"].get("mappable"))
             c["viewer"] = it["geolibre"].get("viewer")
         elif it.get("service") or drawable_service(it):

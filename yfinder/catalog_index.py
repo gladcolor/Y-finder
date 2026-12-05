@@ -51,8 +51,11 @@ def _box(b):
     return w, s, e, n
 
 
-def build_index(paths, target=None):
+def build_index(paths, target=None, access_overlay=None):
     from .catalog import tokens
+    from .arcgis_access import Overlay, OVERLAY
+    paths = list(paths)
+    overlay = Overlay([access_overlay] if access_overlay is not None else [Path(p).parent / OVERLAY for p in paths])
     target = Path(target or index_path())
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix('.building.sqlite')
@@ -75,6 +78,7 @@ def build_index(paths, target=None):
                         c = json.loads(line)
                     except ValueError:
                         continue  # a half-written last line while a harvest is still writing
+                    c = overlay.apply(c)
                     old = db.execute('SELECT rowid FROM cards WHERE id=?', (c['id'],)).fetchone()
                     if old:
                         db.execute('DELETE FROM search WHERE rowid=?', old)

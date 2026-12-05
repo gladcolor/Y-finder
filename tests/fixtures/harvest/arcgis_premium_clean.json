@@ -1,0 +1,25 @@
+{
+  "id": "7cd2f596f0df45ffb55511ab308ee17b",
+  "title": "2021 USA Tapestry Segmentation",
+  "type": "Map Service",
+  "typeKeywords": [
+    "ArcGIS Server",
+    "Data",
+    "Map Service",
+    "Requires Credits",
+    "Service"
+  ],
+  "url": "https://demographics5.arcgis.com/arcgis/rest/services/USA_Demographics_and_Boundaries_2021/MapServer",
+  "extent": [
+    [
+      -132.75,
+      20.54
+    ],
+    [
+      -60.33,
+      56.88
+    ]
+  ],
+  "access": "public",
+  "owner": "zrhdata_publish"
+}

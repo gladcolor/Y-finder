@@ -290,6 +290,8 @@ def normalize(source, r, **ctx):
                  source='ArcGIS Online' if source == 'agol' else 'ArcGIS Hub', bbox=extent,
                  url='https://www.arcgis.com/home/item.html?id=' + str(cid), service_url=service,
                  type=p.get('type') or 'Service', access='Public service; check license terms', access_class='open')
+        from .arcgis_access import labels
+        c.update(labels(r))
         if p.get('orgId'):
             c['publishing_org_id'] = text(p['orgId'])
         vector_kind = detect(service, p.get('type'))

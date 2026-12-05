@@ -1,0 +1,25 @@
+{
+  "id": "a1ba14d09df14f42ad6ca3c4bcebf3b4",
+  "title": "Terrain - Slope Map",
+  "type": "Image Service",
+  "typeKeywords": [
+    "ArcGIS Server",
+    "Data",
+    "Image Service",
+    "Requires Subscription",
+    "Service"
+  ],
+  "url": "https://elevation.arcgis.com/arcgis/rest/services/WorldElevation/Terrain/ImageServer",
+  "extent": [
+    [
+      -180,
+      -89
+    ],
+    [
+      180,
+      85.0511
+    ]
+  ],
+  "access": "public",
+  "owner": "esri_elevation"
+}

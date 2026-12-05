@@ -264,6 +264,9 @@ def _arcgis_url(s, pick, url, title):
 
 
 def _arcgis(s, pick, meta):
+    from .arcgis_access import blocked_reason, labels
+    if reason := blocked_reason(meta):
+        return {'status': 'none', 'note': reason}
     urls = [pick.get("ref"), meta.get("service_url"), meta.get("url"), pick.get("url")]
     for u in urls:
         u = str(u or "")
@@ -273,6 +276,8 @@ def _arcgis(s, pick, meta):
                 it = requests.get(f"https://www.arcgis.com/sharing/rest/content/items/{mi.group(1)}?f=json", headers=UA, timeout=20).json()
             except (requests.RequestException, ValueError):
                 continue
+            if access := labels(it):
+                return {'status': 'none', 'note': blocked_reason(dict(access, source='ArcGIS Online'))}
             u = it.get("url") or ""
             if it.get("type") == "Feature Service" and re.search(r"/FeatureServer/?$", u):
                 u = u.rstrip("/") + "/0"
@@ -1788,6 +1793,9 @@ def _reason(pick, meta) -> str:
 
 def build(s, pick) -> dict:
     meta = pick.get("meta") or catalog_mod.load().get(pick["ref"]) or {}
+    from .arcgis_access import blocked_reason
+    if reason := blocked_reason(meta):
+        return {'status': 'none', 'note': reason}
     for fn in (_geolibre, _service, _catalog_service, BY_REF.get(pick["ref"]), _worldbank, _socrata, _dataverse, _arcgis, _stac, _gee,
                _malaria_atlas, _direct_file, _landing):
         if fn is None:

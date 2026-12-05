@@ -26,7 +26,17 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "paid_mode_always_on":
+    if MUTANT == 'agol_public_means_open':
+        from yfinder import harvest
+        _normalize_arcgis = harvest.normalize
+        def ignore_arcgis_keywords(source, record, **context):
+            if source in ('agol', 'hub'):
+                record = dict(record, typeKeywords=[])
+                if isinstance(record.get('properties'), dict):
+                    record['properties'] = dict(record['properties'], typeKeywords=[])
+            return _normalize_arcgis(source, record, **context)
+        harvest.normalize = ignore_arcgis_keywords
+    elif MUTANT == "paid_mode_always_on":
         agent.paid_instructions = lambda mode: agent.PAID_INSTRUCTIONS
     elif MUTANT == "paid_focus_keeps_unsourced_urls":
         from yfinder import websearch

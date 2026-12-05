@@ -58,6 +58,9 @@ def usable(s, resolve=True):
 
 
 def available(card, resolve=False):
+    from .arcgis_access import blocked_reason
+    if blocked_reason(card):
+        return []
     entries = card.get('services') or []
     entries = entries if isinstance(entries, list) else []
     out = [s for s in entries[:6] if usable(s, resolve)]

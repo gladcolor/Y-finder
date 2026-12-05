@@ -79,6 +79,7 @@ def main():
     p.add_argument('--source-seconds', type=int, default=3600)
     p.add_argument('--since-days', type=int)
     p.add_argument('--daily', action='store_true')
+    p.add_argument('--refresh-arcgis-access', action='store_true', help='refresh the ArcGIS access overlay from public metadata')
     p.add_argument('--embed', action='store_true', help='embed new or changed cards for semantic search')
     p.add_argument('--capture-fixtures', action='store_true', help=argparse.SUPPRESS)
     a = p.parse_args()
@@ -87,7 +88,7 @@ def main():
     for source in sources:
         if source not in ALL + ('srccoop',):
             p.error('Unknown source: ' + source)
-    embed_only = a.embed and not (sources or a.daily or a.build_index)
+    embed_only = a.embed and not (sources or a.daily or a.build_index or a.refresh_arcgis_access)
     held = lock(directory, '.vectors.lock' if embed_only else '.lock')  # noqa: F841 (released when the process ends)
     if not embed_only and not (directory / 'news.sqlite').exists():
         from yfinder.catalog_news import record_run
@@ -100,6 +101,12 @@ def main():
         a.build_index = True
     else:
         failed = run(directory, sources, a.resume, a.limit, a.source_seconds, a.since_days, a.capture_fixtures)
+    if a.daily or a.refresh_arcgis_access:
+        from yfinder.arcgis_access import refresh
+        access = refresh(directory, force=a.refresh_arcgis_access)
+        print('ArcGIS access: ' + str(access), flush=True)
+        if access['status'] == 'kept':
+            failed.append('arcgis-access')
     if a.build_index:
         print(build_index(sorted(directory.glob('*.jsonl'))), flush=True)
     if not embed_only:
@@ -114,8 +121,8 @@ def main():
         except Exception as e:  # no key or the service is down: keyword search still works
             print('Embedding failed: ' + str(e)[:300], file=sys.stderr, flush=True)
             failed.append('vectors')
-    if not a.sources and not a.build_index and not a.daily and not a.embed:
-        p.error('Specify --sources, --daily, --build-index or --embed')
+    if not a.sources and not a.build_index and not a.daily and not a.embed and not a.refresh_arcgis_access:
+        p.error('Specify --sources, --daily, --build-index, --refresh-arcgis-access or --embed')
     if failed:
         print('Incomplete sources (check state/logs; resume to continue): ' + ', '.join(failed), file=sys.stderr)
         return 1

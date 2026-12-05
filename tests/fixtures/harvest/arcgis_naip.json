@@ -1,0 +1,25 @@
+{
+  "id": "3f8d2d3828f24c00ae279db4af26d566",
+  "title": "USA NAIP Imagery: Natural Color",
+  "type": "Image Service",
+  "typeKeywords": [
+    "ArcGIS Server",
+    "Data",
+    "Image Service",
+    "Requires Subscription",
+    "Service"
+  ],
+  "url": "https://naip.arcgis.com/arcgis/rest/services/NAIP/ImageServer",
+  "extent": [
+    [
+      -124.9454,
+      24.4634
+    ],
+    [
+      -66.8323,
+      49.5033
+    ]
+  ],
+  "access": "public",
+  "owner": "esri_imagery"
+}

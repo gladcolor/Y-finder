@@ -1,0 +1,29 @@
+{
+  "id": "b417519a9c7742ad925e64d21a16fa5c",
+  "title": "2013 USA Alcoholic Beverages Spending",
+  "type": "Map Service",
+  "typeKeywords": [
+    "[u'ArcGIS Server'",
+    "ArcGIS Server",
+    "Data",
+    "Map Service",
+    "Service",
+    "u'Data'",
+    "u'Map Service'",
+    "u'Requires Credits'",
+    "u'Service']"
+  ],
+  "url": "https://demographics2.arcgis.com/arcgis/rest/services/USA_Consumer_Expenditures/MapServer",
+  "extent": [
+    [
+      -180,
+      5
+    ],
+    [
+      -60,
+      72
+    ]
+  ],
+  "access": "public",
+  "owner": "c_api_publisher"
+}

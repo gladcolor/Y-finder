@@ -19,7 +19,7 @@ MUTANTS = ["paid_mode_always_on", "paid_focus_keeps_unsourced_urls", "luna_keeps
            "already_card_without_layer", "acs_ignores_age", "feedback_keeps_everything", "rate_limit_trusts_any_header",
            "gl_style_any_color", "harvest_unsafe_urls", "search_ignores_meaning", "services_accept_http",
            "model_switch_untested", "deepseek_no_credit_no_fallback", "found_keeps_question",
-           "cog_follows_redirects", "cog_accepts_browser_url"]
+           "cog_follows_redirects", "cog_accepts_browser_url", "agol_public_means_open"]
 
 
 def run(mutant=None):
