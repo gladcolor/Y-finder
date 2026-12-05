@@ -363,13 +363,19 @@ def create_app() -> Flask:
         access = access if access in ("any", "open", "yale", "request", "paid", "unknown") else "any"
         s = session.peek(request.args.get("sid", "")) if request.args.get("sid") else None
         limit = min(int(request.args.get("limit", 30) or 30), 60)
+        try:
+            offset = max(0, min(int(request.args.get("offset", 0) or 0), 5000))
+        except ValueError:
+            offset = 0
         if source == "Harvard Dataverse":  # a live search of the repository, not harvested cards
             words = q.strip()[:200]
-            if len(words) < 3:
-                return jsonify(results=[], live=True)
+            if 0 < len(words) < 3:
+                return jsonify(results=[], live=True, more=False)
             from . import sources
-            try:
-                found = sources.dataverse(words, limit=min(limit, 30))
+            per = min(limit, 30)
+            try:  # no words: the newest datasets with map files, so the chip never opens on an empty list
+                found = sources.dataverse(words or sources.DATAVERSE_MAP_QUERY, limit=per, start=min(offset, 1000),
+                                          newest=not words)
             except Exception:
                 return jsonify(error="Harvard Dataverse did not answer. Try again in a moment.", results=[]), 502
             sc = s.scope if s and s.scope else None
@@ -378,22 +384,20 @@ def create_app() -> Flask:
                 if not it.get("ref"):
                     continue
                 it = dict(it, id=it["ref"], kind="dataset")
+                it.pop("data_type", None)  # a repository dataset may hold maps or tables: no Table badge here
                 cards.append(catalog.card(it, fit.assess(it, sc) if sc else None))
-            return jsonify(results=cards, live=True)
+            return jsonify(results=cards, live=True, more=len(found) >= per and offset + per <= 1000)
         cat = catalog.load()
         if not q.strip() and (source != "any" or access != "any" or kind != "any"):
             # browse one source or one filter, e.g. everything collected in GeoLibre or every card with Yale access
-            items = cat.browse(source, kind=kind, access=access)
-            size = {}
-            for it in items:
-                size[it.get("source")] = size.get(it.get("source"), 0) + 1
-            # small groups first (GeoLibre's 6 services before its 105 maps), then by title
-            items.sort(key=lambda it: (size[it.get("source")], it.get("source") or "", it.get("title") or ""))
             limit = min(int(request.args.get("limit", 30) or 30), 150)
+            items = cat.browse(source, kind=kind, access=access, limit=limit + 1, offset=offset)
             sc = s.scope if s and s.scope else None
-            return jsonify(results=[catalog.card(it, fit.assess(it, sc) if sc else None) for it in items[:limit]])
+            return jsonify(results=[catalog.card(it, fit.assess(it, sc) if sc else None) for it in items[:limit]],
+                           more=len(items) > limit)
+        # words: the best matches in one list (the ranking depends on the list's length, so it is not paged)
         res = cat.search(q, kind=kind, access=access, limit=limit, scope=s.scope if s else None, source=source)
-        return jsonify(results=res)
+        return jsonify(results=res, more=False)
 
     @app.get("/api/catalog/item")
     def catalog_item():

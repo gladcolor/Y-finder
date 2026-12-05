@@ -4,7 +4,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const safeUrl = (u) => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+  // a missing link is no link (new URL(undefined) would make it the relative page 'undefined')
+  const safeUrl = (u) => { if (!u) return ''; try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
   const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
   // localStorage keeps conversations across visits (this browser only)
   const local = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
@@ -882,9 +883,22 @@
     $('#refineFirst').hidden = !on || state.busy || $('#q').value.trim().split(/\s+/).filter(Boolean).length < 5;
     $('#tourRefine').checked = on;
   }
+  function noteBeside(el, msg, ms = 4200) {
+    // a short note just above the control it is about; a toast over the map is far from it and easy to miss
+    const host = $('#ask'); let t = host.querySelector(':scope > .near-tip');
+    if (!t) { t = document.createElement('div'); t.className = 'near-tip'; t.setAttribute('role', 'status'); host.appendChild(t); }
+    t.textContent = msg; t.hidden = false;
+    // just above the control, kept inside the ask box's width; the arrow points at the control's middle
+    const w = Math.min(300, host.clientWidth * 0.92); const left = Math.max(0, Math.min(el.offsetLeft - 6, host.clientWidth - w));
+    t.style.width = w + 'px'; t.style.left = left + 'px'; t.style.bottom = (host.clientHeight - el.offsetTop + 9) + 'px';
+    t.style.setProperty('--arrow', `${Math.round(el.offsetLeft + el.offsetWidth / 2 - left)}px`);
+    clearTimeout(noteBeside._t); noteBeside._t = setTimeout(() => { t.hidden = true; }, ms);
+  }
   function setRefine(on) {
     state.refineOn = on; local.set('yf_refine', on ? '1' : '0'); refineControls();
-    if (!on) toast('Refine suggestions are off. Use the Refine switch beside Attach to turn them back on.');
+    const t = $('#ask > .near-tip');
+    if (!on) noteBeside(refineToggle, 'Refine suggestions are off. Click Refine to turn them back on.');
+    else if (t) t.hidden = true;
   }
   refineToggle.onclick = () => setRefine(!state.refineOn);
   $('#q').addEventListener('input', refineControls);
@@ -2062,40 +2076,76 @@
       el.textContent = changed ? `This week: ${(w.new_cards || 0).toLocaleString()} new cards; ${(w.new_portals || 0).toLocaleString()} new portals` : '';
     } catch (_) { $('#catNews').hidden = true; }
   }
+  // Catalog tab: words search the catalog; a chip with no words lists its cards. Results come 30 at a time with a
+  // loading line, and the next page loads when the end of the list scrolls into view.
+  const CAT_PAGE = 30;
+  const cat = { seq: 0, offset: 0, more: false, loading: false, url: '', q: '', live: false, n: 0, byId: new Map() };
+  const catSeen = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) catPage(); }) : null;
+  function catMetaText() {
+    const sc = state.scope ? ' · fit labels use your current scope' : '';
+    const more = cat.more ? '; more load as you scroll' : '';
+    if (cat.live) return cat.q ? `${cat.n} results from Harvard Dataverse${more}${sc}` : `The newest Harvard Dataverse datasets with maps or GIS files${more}. Type a word to search the whole repository.${sc}`;
+    if (cat.q) return `${cat.n} results${more}${sc}`;
+    return `${cat.n} cards${more}. Type a word to search them.${sc}`;
+  }
   async function catSearch() {
     catNews();
     const q = $('#catQ').value.trim(); const srcF = state.catSource || 'any';
     const live = srcF === 'Harvard Dataverse';
+    const seq = ++cat.seq; Object.assign(cat, { offset: 0, more: false, loading: false, q, live, n: 0 }); cat.byId.clear(); if (catSeen) catSeen.disconnect();
+    $('#catMeta').classList.remove('loading');
     if (!q && srcF === 'any' && state.catKind === 'any' && state.catAccess === 'any') {
       const c = state.config?.catalog || {};
       $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${Number(c.counts?.total || 0).toLocaleString()} cards from curated and public data catalogs. Updated ${c.index_updated || c.built}.` : ''; return;
     }
-    if (live && q.length < 3) { $('#catRes').innerHTML = ''; $('#catMeta').textContent = 'Type a word to search Harvard Dataverse. This is a live search of the repository.'; return; }
+    if (live && q && q.length < 3) { $('#catRes').innerHTML = ''; $('#catMeta').textContent = 'Type at least three letters to search Harvard Dataverse.'; return; }
+    cat.url = `api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${CAT_PAGE}`;
+    $('#catRes').innerHTML = '';
+    $('#catMeta').textContent = live ? (q ? 'Searching Harvard Dataverse...' : 'Loading the newest Harvard Dataverse datasets with maps or GIS files...') : q ? 'Searching...' : 'Loading cards...';
+    $('#catMeta').classList.add('loading');
+    await catPage(seq);
+  }
+  async function catPage(seq = cat.seq) {
+    if (cat.loading || seq !== cat.seq || (cat.offset && !cat.more)) return;
+    cat.loading = true;
+    const first = cat.offset === 0; const foot = $('#catMore');
+    if (foot) { foot.textContent = 'Loading more...'; foot.classList.add('loading'); foot.disabled = true; }
     try {
-      const j = await getJSON(`api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${q ? 30 : 150}`);
-      const n = j.results.length;
-      $('#catMeta').textContent = live ? `${n} results from Harvard Dataverse${state.scope ? ' · fit labels use your current scope' : ''}`
-        : q ? `${n} results${state.scope ? ' · fit labels use your current scope' : ''}`
-          : `${n === 150 ? 'The first 150' : n} cards${n ? '. Type a word to search them.' : '.'}`;
-      if (!n) { $('#catRes').innerHTML = `<div class="empty">${q ? 'No cards match. Try other words.' : 'No cards here yet.'}</div>`; return; }
-      $('#catRes').innerHTML = j.results.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
+      const j = await getJSON(`${cat.url}&offset=${cat.offset}`);
+      if (seq !== cat.seq) return;
+      const fresh = j.results.filter((c) => !cat.byId.has(c.id)); fresh.forEach((c) => cat.byId.set(c.id, c));
+      cat.offset += j.results.length; cat.n += fresh.length; cat.more = !!j.more && j.results.length > 0;
+      $('#catMeta').classList.remove('loading');
+      if (first && !cat.n) { $('#catRes').innerHTML = `<div class="empty">${cat.q ? 'No cards match. Try other words.' : 'No cards here yet.'}</div>`; $('#catMeta').textContent = cat.live ? 'Harvard Dataverse sent no results.' : ''; return; }
+      $('#catMeta').textContent = catMetaText();
+      if (foot) { if (catSeen) catSeen.unobserve(foot); foot.remove(); }
+      $('#catRes').insertAdjacentHTML('beforeend', fresh.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
         <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
         <div class="d">${esc(c.description || '')}</div>
-        <div class="row">${c.fit ? fitBadges(c.fit) : badge(c.access_class || 'unknown', accessLabel[c.access_class] || c.access || '', c.access)}${c.map ? '<button class="btn primary" data-act="map" title="Draw its layers on the map">Map</button>' : ''}${safeUrl(c.viewer) ? `<a class="btn" href="${esc(safeUrl(c.viewer))}" target="_blank" rel="noopener" title="The original, styled map in GeoLibre">GeoLibre</a>` : ''}<button class="btn" data-act="ask">Ask Y-finder</button><button class="btn" data-act="hb">How to access</button></div></div>`).join('') || '<div class="empty">No matches. Try other words.</div>';
-      $$('.ccard').forEach((el) => {
-        const c = j.results.find((x) => x.id === el.dataset.id);
+        <div class="row">${c.fit ? fitBadges(c.fit) : badge(c.access_class || 'unknown', accessLabel[c.access_class] || c.access || '', c.access)}${c.map ? '<button class="btn primary" data-act="map" title="Draw its layers on the map">Map</button>' : ''}${safeUrl(c.viewer) ? `<a class="btn" href="${esc(safeUrl(c.viewer))}" target="_blank" rel="noopener" title="The original, styled map in GeoLibre">GeoLibre</a>` : ''}<button class="btn" data-act="ask">Ask Y-finder</button><button class="btn" data-act="hb">How to access</button></div></div>`).join(''));
+      $$('#catRes .ccard:not([data-bound])').forEach((el) => {
+        const c = cat.byId.get(el.dataset.id); el.dataset.bound = '1'; if (!c) return;
         el.querySelector('[data-act=ask]').onclick = () => send(`Does "${c.title}" (${c.id}) fit my study? If there is no study yet, tell me what it is good for.`);
         el.querySelector('[data-act=hb]').onclick = () => openHandbook(c.id, c.title);
         const mb = el.querySelector('[data-act=map]'); if (mb) mb.onclick = () => mapItem(c.id, mb);
       });
-    } catch (err) { $('#catRes').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+      if (cat.more) {
+        $('#catRes').insertAdjacentHTML('beforeend', '<button type="button" id="catMore" class="cat-more">Show more</button>');
+        const b = $('#catMore'); b.onclick = () => catPage(); if (catSeen) catSeen.observe(b);
+      }
+    } catch (err) {
+      if (seq !== cat.seq) return;
+      $('#catMeta').classList.remove('loading');
+      if (first) { $('#catRes').innerHTML = `<div class="empty">${esc(err.message)}</div>`; $('#catMeta').textContent = ''; }
+      else if (foot) { foot.textContent = 'Could not load more. Try again'; foot.classList.remove('loading'); foot.disabled = false; }
+    } finally { if (seq === cat.seq) cat.loading = false; }
   }
   $('#catQ').oninput = () => { clearTimeout(catT); catT = setTimeout(catSearch, 250); };
   $$('#catThemes button').forEach((b) => { b.onclick = () => { $('#catQ').value = b.dataset.q; catSearch(); }; });
   for (const source of ['STAC', 'ArcGIS Online', 'ArcGIS Hub', 'NASA Earthdata', 'HDX', 'OpenGeoMetadata', 'AWS Open Data', 'Harvard Dataverse']) {
     const b = document.createElement('button'); b.textContent = source;
     b.dataset.kind = 'dataset'; b.dataset.access = 'any'; b.dataset.source = source;
-    if (source === 'Harvard Dataverse') b.title = 'A live search of Harvard Dataverse, the largest academic data repository';
+    if (source === 'Harvard Dataverse') b.title = 'Harvard Dataverse, the largest academic data repository: its newest map datasets, or a live search of it';
     $('#catChips').appendChild(b);
   }
   $$('#catChips button').forEach((b) => { b.onclick = () => { $$('#catChips button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); state.catKind = b.dataset.kind; state.catAccess = b.dataset.access; state.catSource = b.dataset.source || 'any'; catSearch(); }; });

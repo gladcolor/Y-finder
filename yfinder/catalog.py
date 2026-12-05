@@ -336,11 +336,21 @@ class Catalog:
             pass
         return meta
 
-    def browse(self, source, kind='any', access='any', limit=150):
+    def browse(self, source, kind='any', access='any', limit=150, offset=0):
+        """The cards of one source or filter in a fixed order, so pages follow on: core cards first (small groups
+        before big ones, e.g. GeoLibre's 6 services before its 105 maps, then by title), then harvested ones."""
         items = [it for it in self.items if (source == 'any' or source.lower() in (it.get('source') or '').lower())
                  and (kind == 'any' or it.get('kind', 'dataset') == kind)
                  and (access == 'any' or it.get('access_class') == access)]
-        return (items + Index().search([], source=source, kind=kind, access=access, limit=limit))[:limit]
+        size = {}
+        for it in items:
+            size[it.get('source')] = size.get(it.get('source'), 0) + 1
+        items.sort(key=lambda it: (size[it.get('source')], it.get('source') or '', it.get('title') or ''))
+        page = items[offset:offset + limit]
+        if len(page) < limit:
+            page += Index().search([], source=source, kind=kind, access=access, limit=limit - len(page),
+                                   offset=max(0, offset - len(items)))
+        return page
 
 
 def fmt_res(m) -> str:

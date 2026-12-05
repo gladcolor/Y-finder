@@ -199,8 +199,8 @@ def test_catalog_harvard_dataverse_is_a_live_search(client, monkeypatch):
     from yfinder import sources
     calls = []
 
-    def fake(query, host="dataverse.harvard.edu", source="Harvard Dataverse", limit=8):
-        calls.append((query, limit))
+    def fake(query, host="dataverse.harvard.edu", source="Harvard Dataverse", limit=8, start=0, newest=False):
+        calls.append((query, limit) if not (start or newest) else (query, limit, start, newest))
         return [{"ref": "https://doi.org/10.7910/DVN/TEST", "title": "Commuting survey", "source": "Harvard Dataverse",
                  "provider": "A. Author", "description": "Trips by mode", "url": "https://doi.org/10.7910/DVN/TEST",
                  "access": "Open to download (check terms)", "access_class": "open", "data_type": "table"},
@@ -211,4 +211,20 @@ def test_catalog_harvard_dataverse_is_a_live_search(client, monkeypatch):
     r = client.get("/api/catalog/search?q=commuting&source=Harvard+Dataverse&limit=30").json
     assert r["live"] and [c["id"] for c in r["results"]] == ["https://doi.org/10.7910/DVN/TEST"]
     assert calls == [("commuting", 30)]
+    # no words: the newest datasets with map files, a page at a time
+    r = client.get("/api/catalog/search?q=&source=Harvard+Dataverse&limit=30&offset=30").json
+    assert r["live"] and r["results"] and calls[-1] == (sources.DATAVERSE_MAP_QUERY, 30, 30, True)
+    assert r["more"] is False  # fewer than a page came back
+
+
+def test_catalog_browse_pages_follow_on(client):
+    """Pages of a filter do not repeat or skip cards, and the last page says there is no more."""
+    whole = client.get("/api/catalog/search?q=&kind=dataset&access=yale&limit=150").json
+    assert whole["more"] is False and len(whole["results"]) > 6
+    ids = [c["id"] for c in whole["results"]]
+    first = client.get("/api/catalog/search?q=&kind=dataset&access=yale&limit=5").json
+    second = client.get("/api/catalog/search?q=&kind=dataset&access=yale&limit=5&offset=5").json
+    assert first["more"] is True and [c["id"] for c in first["results"] + second["results"]] == ids[:10]
+    last = client.get(f"/api/catalog/search?q=&kind=dataset&access=yale&limit=5&offset={len(ids) - 2}").json
+    assert [c["id"] for c in last["results"]] == ids[-2:] and last["more"] is False
 

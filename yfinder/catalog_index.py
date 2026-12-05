@@ -64,6 +64,7 @@ def build_index(paths, target=None):
         db.executescript('''CREATE TABLE cards(id TEXT PRIMARY KEY, kind TEXT, access TEXT, source TEXT, payload TEXT);
             CREATE INDEX filters ON cards(source,access,kind);
             CREATE INDEX source_browse ON cards(source,id);
+            CREATE INDEX access_browse ON cards(access,source,id);
             CREATE TABLE catalog_sources(source TEXT PRIMARY KEY, n INTEGER);
             CREATE VIRTUAL TABLE search USING fts5(title, keywords, description, provider, source, tokenize='unicode61');
             CREATE VIRTUAL TABLE boxes USING rtree(id, w, e, s, n);''')
@@ -95,6 +96,9 @@ def build_index(paths, target=None):
     return {'total': sum(counts.values()), 'sources': counts}
 
 
+_values_cache = {}
+
+
 class Index:
     def __init__(self, path=None):
         self.path = Path(path or index_path())
@@ -107,9 +111,9 @@ class Index:
         finally:
             db.close()
 
-    def search(self, terms, kind='any', access='any', source='any', limit=100, bbox=None):
+    def search(self, terms, kind='any', access='any', source='any', limit=100, bbox=None, offset=0):
         """Cards matching the terms, best first. With a bbox (the study area), the best local matches inside it
-        come first, then the best matches anywhere."""
+        come first, then the best matches anywhere. Offset pages through a browse (no terms)."""
         if not self.path.exists():
             return []
         box = _box(bbox) if bbox else None
@@ -117,9 +121,25 @@ class Index:
             local = self._search(terms, kind, access, source, limit, box)
             ids = {c.get('id') for c in local}
             return local + [c for c in self._search(terms, kind, access, source, limit) if c.get('id') not in ids]
-        return self._search(terms, kind, access, source, limit)
+        return self._search(terms, kind, access, source, limit, offset=offset)
 
-    def _search(self, terms, kind='any', access='any', source='any', limit=100, box=None):
+    def values(self, field):
+        """The kinds or access classes in the index, read once per index file. A filter for a value the harvest
+        never produces (tools, methods, Yale access) then returns at once instead of scanning every card."""
+        if field not in ('kind', 'access') or not self.path.exists():
+            return set()
+        key = (str(self.path), self.path.stat().st_mtime, field)
+        if key not in _values_cache:
+            if len(_values_cache) > 16:
+                _values_cache.clear()
+            with self.connect() as db:
+                _values_cache[key] = {r[0] for r in db.execute('SELECT DISTINCT ' + field + ' FROM cards')}
+        return _values_cache[key]
+
+    def _search(self, terms, kind='any', access='any', source='any', limit=100, box=None, offset=0):
+        for field, value in (('kind', kind), ('access', access)):
+            if value != 'any' and value not in self.values(field):
+                return []
         clauses, args = [], []
         if terms:
             clauses.append('search MATCH ?')
@@ -147,9 +167,9 @@ class Index:
             clauses += ['b.w<=?', 'b.e>=?', 'b.s<=?', 'b.n>=?', 'b.e-b.w<=?']
             args += [box[2], box[0], box[3], box[1], LOCAL_MAX_DEG]
         order = 'rank' if terms else 'c.source,c.id'
-        sql = 'SELECT c.payload FROM cards c' + match + (' WHERE ' + ' AND '.join(clauses) if clauses else '') + ' ORDER BY ' + order + ' LIMIT ?'
+        sql = 'SELECT c.payload FROM cards c' + match + (' WHERE ' + ' AND '.join(clauses) if clauses else '') + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?'
         with self.connect() as db:
-            return [json.loads(r[0]) for r in db.execute(sql, (*args, min(max(1, limit), 600)))]
+            return [json.loads(r[0]) for r in db.execute(sql, (*args, min(max(1, limit), 600), max(0, int(offset or 0))))]
 
     def get_many(self, ids):
         """Cards by id (any order); ids not in the index are left out."""

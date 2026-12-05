@@ -154,6 +154,24 @@ def earth_at(href):
     return (float(m.group(1)), float(m.group(2))) if m else None
 
 
+def catalog_checks(page):
+    """Catalog tab: a chip with no words lists its cards after a loading line, pages follow on, and no card carries a
+    link built from a missing address (a missing viewer once became a GeoLibre button to the page 'undefined')."""
+    page.click(".tabs button[data-tab=catalog]")
+    page.locator("#catQ").fill("")
+    page.evaluate("""() => { const f = window.fetch; window._yfSlow = f;
+        window.fetch = (u, o) => String(u).includes('api/catalog/search') ? new Promise((r) => setTimeout(() => r(f(u, o)), 600)) : f(u, o); }""")
+    page.locator("#catChips button", has_text="Methods").first.click()
+    check("loading" in (page.locator("#catMeta").get_attribute("class") or "") and "Loading" in page.locator("#catMeta").inner_text(),
+          "a Catalog chip shows a loading line while its cards come")
+    page.wait_for_selector("#catRes .ccard"); page.evaluate("() => { window.fetch = window._yfSlow; }")
+    n = page.locator("#catRes .ccard").count()
+    check(n > 0 and "cards" in page.locator("#catMeta").inner_text(), f"the Methods chip lists its cards with nothing typed ({n})")
+    bad = page.evaluate("() => [...document.querySelectorAll('#catRes a')].map((a) => a.getAttribute('href') || '').filter((h) => /undefined|null/.test(h))")
+    check(not bad, f"no catalog card links to a missing address ({bad[:2]})")
+    page.locator("#catChips button", has_text="All").first.click()
+
+
 def earth_checks(page):
     """Past images in Google Earth: the Scope card opens the study area, the Layers panel the current map view."""
     page.click(".tabs button[data-tab=frame]")
@@ -339,6 +357,9 @@ def refine_checks(browser, base, errors):
         page.locator('#q').fill('Does green space make people healthier?')
         check(page.locator('#refineFirst').is_visible(), 'five word draft exposes Refine first')
         page.click('#refineToggle'); check(not page.locator('#refineFirst').is_visible(), 'off hides Refine first')
+        tip = page.locator('#ask > .near-tip'); tb = tip.bounding_box() if tip.count() else None; sw = page.locator('#refineToggle').bounding_box()
+        check(bool(tb) and tip.is_visible() and 0 <= sw['y'] - (tb['y'] + tb['height']) <= 24 and tb['x'] <= sw['x'] + sw['width'] / 2 <= tb['x'] + tb['width'],
+              f"the Refine note sits just above its switch ({tb}, {sw})")
         page.click('#refineToggle'); users = page.locator('.msg.user').count()
         page.click('#refineFirst'); page.wait_for_function('!YF.state.busy')
         check(page.locator('.msg.user').count() == users, 'draft refinement adds no user bubble')
@@ -554,6 +575,7 @@ def main():
         removed_layer_checks(page)
         basemap_checks(page)
         earth_checks(page)
+        catalog_checks(page)
         page.wait_for_timeout(900)   # the attribution box folds a moment after the last source arrives
         boxes = page.evaluate("""() => { const a = document.querySelector('.maplibregl-ctrl-attrib'), s = document.querySelector('.maplibregl-ctrl-scale');
             return a && s ? [a.getBoundingClientRect().left, s.getBoundingClientRect().right] : null; }""")

@@ -189,9 +189,21 @@ def stac_tiles(tilejson_url: str) -> dict | None:
 
 
 # --------------------------------------------------------------------------- Yale Dataverse
-def dataverse(query: str, host: str = "dataverse.harvard.edu", source: str = "Harvard Dataverse", limit: int = 8) -> list[dict]:
-    """Datasets in a Dataverse repository (Harvard's is the largest academic one; Yale has its own)."""
-    d = _cached(f"dv:{host}:{query}", 3600, lambda: _get(f"https://{host}/api/search", {"q": query, "type": "dataset", "per_page": limit}))
+# what the Catalog tab lists from Harvard Dataverse before a word is typed: the newest datasets with map files
+DATAVERSE_MAP_QUERY = 'GIS OR shapefile OR geospatial OR GeoJSON OR GeoTIFF OR "spatial data"'
+
+
+def dataverse(query: str, host: str = "dataverse.harvard.edu", source: str = "Harvard Dataverse", limit: int = 8,
+              start: int = 0, newest: bool = False) -> list[dict]:
+    """Datasets in a Dataverse repository (Harvard's is the largest academic one; Yale has its own).
+    start pages through the results; newest sorts by publication date instead of relevance."""
+    params = {"q": query, "type": "dataset", "per_page": limit}
+    if start:
+        params["start"] = int(start)
+    if newest:
+        params.update(sort="date", order="desc")
+    key = f"dv:{host}:{query}" + (f":{limit}:{int(start)}:{int(newest)}" if start or newest else "")
+    d = _cached(key, 3600, lambda: _get(f"https://{host}/api/search", params))
     out = []
     for it in d.get("data", {}).get("items", []):
         url = it.get("url") or ""

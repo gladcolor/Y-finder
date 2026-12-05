@@ -544,3 +544,20 @@ def test_harvested_arcgis_layers_can_be_drawn_from_their_card(tmp_path, monkeypa
     s = session.get(None)
     res, events, _ = agent.h_map_catalog_layer(s, {'ref': 'agol:abc'})
     assert asked['url'].endswith('/FeatureServer') and events and events[0]['type'] == 'layer'
+
+
+def test_index_browse_pages_and_skips_absent_values(tmp_path, monkeypatch):
+    """A browse pages with an offset; a filter for a value no harvested card has (Yale access, tools) returns at once."""
+    cards = [dict(sample(), id=f'test:{i}', url=f'https://example.com/{i}') for i in range(5)]
+    p = tmp_path / 'cards.jsonl'
+    p.write_text('\n'.join(map(json.dumps, cards)), encoding='utf-8')
+    db = tmp_path / 'index.sqlite'
+    build_index([p], db)
+    ix = Index(db)
+    assert [c['id'] for c in ix.search([], limit=2, offset=3)] == ['test:3', 'test:4']
+    assert ix.values('kind') == {'dataset'} and 'yale' not in ix.values('access')
+    opened = []
+    real = Index.connect
+    monkeypatch.setattr(Index, 'connect', lambda self: opened.append(1) or real(self))
+    assert ix.search([], kind='tool') == [] and ix.search([], access='yale') == [] and opened == []
+
