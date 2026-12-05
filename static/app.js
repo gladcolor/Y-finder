@@ -2751,10 +2751,13 @@
     $('#projectExpiry').textContent = own ? `Expires ${new Date(own.expires).toLocaleDateString()}` : '';
   }
   function projectNotices() {
-    for (const selector of ['#projectPreviewData', '#projectPreviewLayers']) {
+    // The chat gets the same quiet line at the top, so a project opened in the Chat tab explains its empty map.
+    if (state.projectOpen && !$('#projectPreviewChat')) msgs.insertAdjacentHTML('afterbegin', '<div id="projectPreviewChat" class="muted small project-preview project-chat-note"></div>');
+    for (const selector of ['#projectPreviewChat', '#projectPreviewData', '#projectPreviewLayers']) {
       const box = $(selector); if (!box) continue;
       box.hidden = !state.projectOpen;
-      box.innerHTML = state.projectOpen ? 'Map previews are not saved with a project. <button type="button" class="linkbtn" data-redraw>Redraw previews</button>' : '';
+      const from = selector === '#projectPreviewChat' ? (state.conv?.opened_from === 'link' ? 'Opened from a shared link; this is your own copy. ' : 'Opened from a saved project. ') : '';
+      box.innerHTML = state.projectOpen ? from + 'Map previews are not saved with a project. <button type="button" class="linkbtn" data-redraw>Redraw previews</button>' : '';
       if (state.projectOpen && state.conv?.had_uploads) box.appendChild(Object.assign(document.createElement('div'), {textContent: 'Uploaded files are not saved; attach them again to use them.'}));
       if (state.projectOpen && selector === '#projectPreviewLayers') {
         const names = [...new Set(state.conv.turns.flatMap(t => t.ev).filter(e => e.type === 'layer').map(e => e.layer?.title).filter(Boolean))];
@@ -2773,10 +2776,10 @@
       };
     }
   }
-  async function importProject(raw) {
+  async function importProject(raw, from = 'file') {
     if (state.busy) throw new Error('Wait for the current answer to finish.');
     const p = YFProject.validate(raw), now = Date.now();
-    const c = {...p.conversation, id: 'c' + crypto.randomUUID(), created: now, updated: now, portable: true};
+    const c = {...p.conversation, id: 'c' + crypto.randomUUID(), created: now, updated: now, portable: true, opened_from: from === 'link' ? 'link' : 'file'};
     if (!histWrite([...histLoad(), c])) throw new Error('Could not save this project in browser history. Free some browser storage and try again.');
     renderHist(); await openConv(c.id);
     if (state.restoring) await state.restoring;
@@ -2807,7 +2810,7 @@
     catch { $('#dlgTitle').textContent = 'Your conversation link'; $('#dlgBody').innerHTML = ''; $('#dlgBody').appendChild(Object.assign(document.createElement('a'), {href: safeUrl(link), textContent: link})); $('#dlg').showModal(); }
   }
   async function loadProjectLink(id) {
-    try { await importProject(await getJSON('api/share/' + encodeURIComponent(id))); state.pendingProjectLink = null; }
+    try { await importProject(await getJSON('api/share/' + encodeURIComponent(id)), 'link'); state.pendingProjectLink = null; }
     catch (err) {
       if (err.status === 401) { state.pendingProjectLink = id; return; }
       $('#welcome').hidden = true; msgs.textContent = err.status === 404 ? 'This link is gone or has expired.' : err.message;
