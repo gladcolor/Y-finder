@@ -1365,7 +1365,7 @@
     if (link) link.onclick = (e) => { e.preventDefault(); switchTab('insights'); };
   }
   function renderGraph() {
-    renderGraphReading();
+    renderGraphReading(); renderStudiesEntry();
     const g = state.graph; const has = !!(g && g.nodes && g.nodes.length);
     $('#graphEmpty').hidden = has; $('#graph').hidden = !has; $('#graphLegend').hidden = !has; $('#frameActions').hidden = !has; $('#graphBar').hidden = !has;
     if (!has) return;
@@ -1613,16 +1613,29 @@
     }
     return b;
   }
+  function studiesButton(id) {
+    const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'btn ghost';
+    b.textContent = (state.studies || []).some(r => r.question === state.graph.question) ? 'Find similar studies again' : 'Find similar studies';
+    b.title = 'Searches OpenAlex and the web, then reads the study abstracts. About 2 cents a run, so it runs only when you click.';
+    b.disabled = !!state.studiesBusy; b.onclick = startStudies;
+    return b;
+  }
   function renderStudiesEntry() {
+    // Two places offer the same click: a row at the top of the Data tab, and the Studies tab itself, which is
+    // shown as soon as there is a graph (with an explanation until the first run). Nothing runs on its own.
     let row = $('#studiesDataRow');
-    if (!row) { $('#methods').insertAdjacentHTML('beforebegin', '<div id="studiesDataRow" class="earth-note"></div>'); row = $('#studiesDataRow'); }
+    if (!row) { $('#matrix').insertAdjacentHTML('beforebegin', '<div id="studiesDataRow" class="earth-note"></div>'); row = $('#studiesDataRow'); }
     row.hidden = !state.graph;
+    studiesTab().hidden = !state.graph && !(state.studies || []).length;
     row.innerHTML = 'See which data and methods similar published studies used. ';
     if (row.hidden) return;
-    const b = document.createElement('button'); b.id = 'btnStudies'; b.type = 'button'; b.className = 'btn ghost';
-    b.textContent = (state.studies || []).some(r => r.question === state.graph.question) ? 'Find similar studies again' : 'Find similar studies';
-    b.title = 'Search OpenAlex and the web, then read study summaries. Live checks cost about 1 to 3 cents per run.';
-    b.disabled = !!state.studiesBusy; b.onclick = startStudies; row.appendChild(b);
+    row.appendChild(studiesButton('btnStudies'));
+    if (!(state.studies || []).length && !state.studiesBusy) {
+      $('#studiesStatus').textContent = '';
+      $('#studiesResults').innerHTML = `<div class="studies-intro"><p>See how published studies close to your question measured its factors: which data they used, at which unit, place and years, and how they analysed them.</p>
+        <p class="muted small">Y-finder searches OpenAlex (an open index of scholarly papers) and the web, picks up to 20 close studies and reads their abstracts. A run takes about 30 seconds and costs about 2 cents, so it starts only when you click.</p></div>`;
+      $('.studies-intro').appendChild(studiesButton('btnStudiesIntro'));
+    }
   }
   function resetStudies() {
     state.studies = []; state.studiesBusy = false;
@@ -1669,7 +1682,7 @@
     if (!state.graph || state.busy || state.studiesBusy || state.demo) return;
     state.studiesBusy = true; state.busy = true; $('#btnSend').disabled = true;
     const owner = state.conv;
-    studiesTab().hidden = false; switchTab('studies');
+    studiesTab().hidden = false; switchTab('studies'); $('.studies-intro')?.remove();
     $('#studiesStatus').textContent = 'Starting study search'; renderStudiesEntry();
     try {
       if (state.restoring) await state.restoring;
@@ -2756,10 +2769,10 @@
     const head = document.createElement('div'); head.className = 'demo-head';
     const based = demo.program && safeUrl(demo.program_url) ? `<div class="based">Based on <a href="${esc(safeUrl(demo.program_url))}" target="_blank" rel="noopener">${esc(demo.program)}</a>${demo.based_on ? ': ' + esc(demo.based_on) : ''}</div>` : '';
     head.innerHTML = `<div class="field">Demo · ${esc(demo.field)}</div><h3>${esc(demo.title)}</h3><div class="who">${esc(demo.who)}</div>${based}
-      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><span class="demo-ctl-label">Replay speed</span><span class="seg" role="group" aria-label="Replay speed">${[1, 2, 4, 100].map((v) => `<button data-sp="${v}" class="${v === state.demo.speed ? 'on' : ''}" title="${v === 100 ? 'Skip to the end of the recording' : v === 1 ? 'Replay at the recorded speed' : `Replay ${v} times faster`}">${v === 100 ? 'Skip' : v + 'x'}</button>`).join('')}</span>
-        <button class="btn" id="demoStop" title="Stop the replay; then ask your own follow-up questions">Stop</button></div>`;
+      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><label>Replay <select id="demoSpeed" aria-label="Replay speed">${[1, 2, 4, 100].map((v) => `<option value="${v}"${v === state.demo.speed ? ' selected' : ''}>${v === 100 ? 'skip to the end' : v === 1 ? 'at 1x' : `at ${v}x`}</option>`).join('')}</select></label>
+        <button type="button" class="linkbtn" id="demoStop" title="Stop the replay; then ask your own follow-up questions">Stop</button></div>`;
     msgs.appendChild(head);
-    $$('[data-sp]', head).forEach((b) => { b.onclick = () => { if (!state.demo) return; state.demo.speed = +b.dataset.sp; store.set('yf_demo_speed', b.dataset.sp); $$('[data-sp]', head).forEach((x) => x.classList.toggle('on', x === b)); }; });
+    $('#demoSpeed', head).onchange = (e) => { if (!state.demo) return; state.demo.speed = +e.target.value; store.set('yf_demo_speed', e.target.value); };
     $('#demoStop', head).onclick = () => { if (state.demo) state.demo.stop = true; };
     let load = { layers: {} };
     try {
@@ -2821,6 +2834,11 @@
       const end = document.createElement('div'); end.className = 'demo-end';
       end.textContent = state.demo.stop ? 'Demo stopped. Keep asking from here.' : 'Demo done. Ask a follow-up; it continues live.';
       msgs.appendChild(end); scrollChat();
+      const ctl = head.querySelector('.demo-ctl');  // the speed buttons only work while it plays
+      if (ctl) {
+        ctl.innerHTML = '<button type="button" class="linkbtn" title="Play the recording again from the start">Replay this demo</button>';
+        ctl.querySelector('button').onclick = () => playDemo(id);
+      }
       state.demo = null; state.busy = false; $('#btnSend').disabled = false; refineControls(); convSave();
       if (!state.demo && state.picks && state.picks.length) watchPreviews(true);
     }

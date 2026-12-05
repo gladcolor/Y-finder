@@ -235,10 +235,9 @@ body.wide .demo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* mi
 .demo-head h3 { margin: 2px 0 4px; font-size: 15px; }
 .demo-head .who { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
 .demo-head ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
-.demo-ctl { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
-.demo-ctl .seg { box-shadow: none; border: 1px solid var(--line); }
-.demo-ctl-label { color: var(--ink-2); }
-.demo-ctl .seg button { padding: 2px 9px; font-size: 12px; }
+.demo-ctl { display: flex; gap: 12px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.demo-ctl select { font: inherit; color: var(--ink-2); padding: 1px 4px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.demo-ctl .linkbtn { color: var(--ink-2); }
 .demo-note { border-left: 3px solid #d4a017; background: #fffaeb; border-radius: 6px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; color: #5c4400; }
 .demo-note b { color: #8a6500; }
 .demo-end { border: 1px dashed var(--navy-2); border-radius: 10px; padding: 9px 11px; font-size: 13px; color: var(--navy); background: #f6f9fe; }
@@ -280,6 +279,8 @@ body.collapsed #btnCollapse svg { transform: rotate(180deg); }
 .study-card dt { font-weight: 600; color: var(--ink-2); }
 .study-card dd { margin: 0; line-height: 1.45; }
 #studiesStatus { padding-top: 10px; }
+.studies-intro { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0; background: #fff; }
+.studies-intro p { margin: 0 0 8px; line-height: 1.5; }
 .tabs button { border: 0; background: none; padding: 10px 12px 9px; color: var(--ink-2); border-bottom: 2px solid transparent; font-weight: 500; }
 .tabs button.on { color: var(--navy); border-bottom-color: var(--navy); }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--navy); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
@@ -693,7 +694,8 @@ body.wide.hist-open .hist { display: flex; }
   .seg button { padding: 7px 12px; }
   .seg.basemap-grid button { min-height: 34px; padding: 6px 4px; }
   .pill { padding: 8px 13px; }
-  .chips button, .demo-chips button, .themes button, .demo-ctl .seg button { padding: 6px 12px; }
+  .chips button, .demo-chips button, .themes button { padding: 6px 12px; }
+  .demo-ctl select { font-size: 16px; }  /* under 16 px, iOS zooms the page on focus */
   .btn { padding-top: 6px; padding-bottom: 6px; }
 }
 /* iOS zooms the page into any text box under 16 px when it is tapped, and does not zoom back out */

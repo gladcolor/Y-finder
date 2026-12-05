@@ -653,7 +653,12 @@ def studies_checks(browser, base, errors):
     check(page.locator('#studiesTab:visible').count() == 0 and not requests, 'Studies tab hidden and no study request on load')
     page.goto(base + '?demo=yale_trees')
     page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
-    check(not requests and page.locator('#studiesTab:visible').count() == 0, 'demo does not run studies or reveal the Studies tab')
+    check(not requests and page.locator('#studiesTab').is_visible(), 'demo shows the Studies tab but runs no study search')
+    check(page.locator('.demo-ctl button').inner_text() == 'Replay this demo' and page.locator('.demo-ctl [data-sp]').count() == 0,
+          'a finished demo offers Replay instead of the speed buttons')
+    page.click('#studiesTab')
+    check(page.locator('.studies-intro').is_visible() and page.locator('#btnStudiesIntro').is_visible() and not requests,
+          'Studies tab explains the search and waits for a click')
     page.click('.tabs button[data-tab=data]')
     check(page.locator('#studiesDataRow').is_visible() and page.locator('#btnStudies').is_visible(), 'Data tab offers similar studies after a demo')
     shots = Path(os.environ.get('YFINDER_STUDIES_SHOTS', str(ROOT / 'runtime' / 'studies_checks')))
