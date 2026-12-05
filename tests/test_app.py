@@ -184,3 +184,31 @@ def test_dead_web_links_are_marked_unverified(monkeypatch):
         agent.wait_link_checks()
     finally:
         session.reset(s.sid)
+
+
+def test_catalog_filter_without_words_lists_its_cards(client):
+    """Yale access, Open data, Tools and Methods were blank until a word was typed."""
+    r = client.get("/api/catalog/search?q=&kind=dataset&access=yale&limit=150").json["results"]
+    assert r and all(c["access_class"] == "yale" for c in r)
+    r = client.get("/api/catalog/search?q=&kind=method&access=any&limit=150").json["results"]
+    assert r and all(c["kind"] == "method" for c in r)
+    assert client.get("/api/catalog/search?q=&kind=any&access=any").json["results"] == []
+
+
+def test_catalog_harvard_dataverse_is_a_live_search(client, monkeypatch):
+    from yfinder import sources
+    calls = []
+
+    def fake(query, host="dataverse.harvard.edu", source="Harvard Dataverse", limit=8):
+        calls.append((query, limit))
+        return [{"ref": "https://doi.org/10.7910/DVN/TEST", "title": "Commuting survey", "source": "Harvard Dataverse",
+                 "provider": "A. Author", "description": "Trips by mode", "url": "https://doi.org/10.7910/DVN/TEST",
+                 "access": "Open to download (check terms)", "access_class": "open", "data_type": "table"},
+                {"ref": "", "title": "No link"}]
+    monkeypatch.setattr(sources, "dataverse", fake)
+    assert client.get("/api/catalog/search?q=ab&source=Harvard+Dataverse").json["results"] == []
+    assert calls == []  # two letters are not searched
+    r = client.get("/api/catalog/search?q=commuting&source=Harvard+Dataverse&limit=30").json
+    assert r["live"] and [c["id"] for c in r["results"]] == ["https://doi.org/10.7910/DVN/TEST"]
+    assert calls == [("commuting", 30)]
+

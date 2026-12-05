@@ -2031,10 +2031,19 @@
   async function catSearch() {
     catNews();
     const q = $('#catQ').value.trim(); const srcF = state.catSource || 'any';
-    if (!q && srcF === 'any') { $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${state.config.catalog.counts?.total || ''} cards from curated and public data catalogs. Built ${state.config.catalog.built}.` : ''; return; }
+    const live = srcF === 'Harvard Dataverse';
+    if (!q && srcF === 'any' && state.catKind === 'any' && state.catAccess === 'any') {
+      const c = state.config?.catalog || {};
+      $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${Number(c.counts?.total || 0).toLocaleString()} cards from curated and public data catalogs. Updated ${c.index_updated || c.built}.` : ''; return;
+    }
+    if (live && q.length < 3) { $('#catRes').innerHTML = ''; $('#catMeta').textContent = 'Type a word to search Harvard Dataverse. This is a live search of the repository.'; return; }
     try {
       const j = await getJSON(`api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${q ? 30 : 150}`);
-      $('#catMeta').textContent = `${j.results.length} results${state.scope ? ' · fit labels use your current scope' : ''}`;
+      const n = j.results.length;
+      $('#catMeta').textContent = live ? `${n} results from Harvard Dataverse${state.scope ? ' · fit labels use your current scope' : ''}`
+        : q ? `${n} results${state.scope ? ' · fit labels use your current scope' : ''}`
+          : `${n === 150 ? 'The first 150' : n} cards${n ? '. Type a word to search them.' : '.'}`;
+      if (!n) { $('#catRes').innerHTML = `<div class="empty">${q ? 'No cards match. Try other words.' : 'No cards here yet.'}</div>`; return; }
       $('#catRes').innerHTML = j.results.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
         <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
         <div class="d">${esc(c.description || '')}</div>
@@ -2049,9 +2058,10 @@
   }
   $('#catQ').oninput = () => { clearTimeout(catT); catT = setTimeout(catSearch, 250); };
   $$('#catThemes button').forEach((b) => { b.onclick = () => { $('#catQ').value = b.dataset.q; catSearch(); }; });
-  for (const source of ['STAC', 'ArcGIS Online', 'ArcGIS Hub', 'NASA Earthdata', 'HDX', 'OpenGeoMetadata', 'AWS Open Data']) {
+  for (const source of ['STAC', 'ArcGIS Online', 'ArcGIS Hub', 'NASA Earthdata', 'HDX', 'OpenGeoMetadata', 'AWS Open Data', 'Harvard Dataverse']) {
     const b = document.createElement('button'); b.textContent = source;
     b.dataset.kind = 'dataset'; b.dataset.access = 'any'; b.dataset.source = source;
+    if (source === 'Harvard Dataverse') b.title = 'A live search of Harvard Dataverse, the largest academic data repository';
     $('#catChips').appendChild(b);
   }
   $$('#catChips button').forEach((b) => { b.onclick = () => { $$('#catChips button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); state.catKind = b.dataset.kind; state.catAccess = b.dataset.access; state.catSource = b.dataset.source || 'any'; catSearch(); }; });

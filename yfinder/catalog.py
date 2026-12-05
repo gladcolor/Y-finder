@@ -1,6 +1,7 @@
 """Catalog search: BM25 over dataset, tool and method cards, with synonyms and scope-aware ranking."""
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import os
@@ -327,10 +328,16 @@ class Catalog:
         meta['counts'] = dict(meta.get('counts', {}))
         meta['counts']['total'] = len(self.items) + sum(counts.values())
         meta['harvest_sources'] = counts
+        try:  # the public catalogs are rebuilt every night; the curated build date alone looks stale
+            ix = Index().path
+            if ix.exists():
+                meta['index_updated'] = dt.date.fromtimestamp(ix.stat().st_mtime).isoformat()
+        except OSError:
+            pass
         return meta
 
     def browse(self, source, kind='any', access='any', limit=150):
-        items = [it for it in self.items if source.lower() in (it.get('source') or '').lower()
+        items = [it for it in self.items if (source == 'any' or source.lower() in (it.get('source') or '').lower())
                  and (kind == 'any' or it.get('kind', 'dataset') == kind)
                  and (access == 'any' or it.get('access_class') == access)]
         return (items + Index().search([], source=source, kind=kind, access=access, limit=limit))[:limit]

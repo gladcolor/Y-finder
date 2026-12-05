@@ -356,11 +356,31 @@ def create_app() -> Flask:
         kind = request.args.get("kind", "any")
         access = request.args.get("access", "any")
         source = request.args.get("source", "any")
-        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated", "STAC", "ArcGIS Online", "ArcGIS Hub", "NASA Earthdata", "HDX", "OpenGeoMetadata", "AWS Open Data", "World Bank") else "any"
+        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated", "STAC", "ArcGIS Online", "ArcGIS Hub", "NASA Earthdata", "HDX", "OpenGeoMetadata", "AWS Open Data", "World Bank", "Harvard Dataverse") else "any"
+        kind = kind if kind in ("any", "dataset", "tool", "method") else "any"
+        access = access if access in ("any", "open", "yale", "request", "paid", "unknown") else "any"
         s = session.peek(request.args.get("sid", "")) if request.args.get("sid") else None
         limit = min(int(request.args.get("limit", 30) or 30), 60)
+        if source == "Harvard Dataverse":  # a live search of the repository, not harvested cards
+            words = q.strip()[:200]
+            if len(words) < 3:
+                return jsonify(results=[], live=True)
+            from . import sources
+            try:
+                found = sources.dataverse(words, limit=min(limit, 30))
+            except Exception:
+                return jsonify(error="Harvard Dataverse did not answer. Try again in a moment.", results=[]), 502
+            sc = s.scope if s and s.scope else None
+            cards = []
+            for it in found:
+                if not it.get("ref"):
+                    continue
+                it = dict(it, id=it["ref"], kind="dataset")
+                cards.append(catalog.card(it, fit.assess(it, sc) if sc else None))
+            return jsonify(results=cards, live=True)
         cat = catalog.load()
-        if not q.strip() and source != "any":  # browse one source, e.g. everything collected in GeoLibre
+        if not q.strip() and (source != "any" or access != "any" or kind != "any"):
+            # browse one source or one filter, e.g. everything collected in GeoLibre or every card with Yale access
             items = cat.browse(source, kind=kind, access=access)
             size = {}
             for it in items:
@@ -370,9 +390,7 @@ def create_app() -> Flask:
             limit = min(int(request.args.get("limit", 30) or 30), 150)
             sc = s.scope if s and s.scope else None
             return jsonify(results=[catalog.card(it, fit.assess(it, sc) if sc else None) for it in items[:limit]])
-        res = cat.search(q, kind=kind if kind in ("any", "dataset", "tool", "method") else "any",
-                         access=access if access in ("any", "open", "yale", "request", "paid", "unknown") else "any",
-                         limit=limit, scope=s.scope if s else None, source=source)
+        res = cat.search(q, kind=kind, access=access, limit=limit, scope=s.scope if s else None, source=source)
         return jsonify(results=res)
 
     @app.get("/api/catalog/item")
