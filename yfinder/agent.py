@@ -116,10 +116,13 @@ NODE = {"type": "object", "additionalProperties": False, "required": ["id", "lab
 EDGE = {"type": "object", "additionalProperties": False, "required": ["source", "target", "note"],
         "properties": {"source": S, "target": S, "note": {"type": "string", "description": "why this influence exists, one short clause"}}}
 PICK = {"type": "object", "additionalProperties": False,
-        "required": ["ref", "title", "factors", "role", "why", "limitations", "spatial_resolution_m", "time_start", "time_end", "coverage", "data_type"],
+        "required": ["ref", "title", "factors", "role", "why", "limitations", "spatial_resolution_m", "time_start", "time_end", "coverage", "data_type", "access", "access_route"],
         "properties": {
             "ref": {"type": "string", "description": "exact catalog id (e.g. cur:planet, pc:naip, gee:USDA/NAIP/DOQQ) or the exact ref/url from a live search result"},
             "title": S,
+            "access": {"type": ["string", "null"], "enum": ["open", "paid", "yale", "request", "unknown", None],
+                       "description": "Access class for web results, grounded in the page. Null for catalog cards."},
+            "access_route": {"type": ["string", "null"], "description": "Source-stated license, subscription or request route and published price if any. Null for catalog cards."},
             "factors": {"type": "array", "items": S, "description": "ids of graph nodes this dataset measures"},
             "role": {"type": "string", "enum": ["core", "supporting", "alternative"]},
             "why": {"type": "string", "description": "one sentence"},
@@ -956,7 +959,7 @@ def _start_link_checks(picks, catalog):
     worker.start()
 
 
-def h_recommend_data(s: Session, a: dict):
+def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
     node_ids = {n["id"] for n in (s.graph or {}).get("nodes", [])}
     new = []
     for p in a.get("picks", [])[:14]:
@@ -974,6 +977,11 @@ def h_recommend_data(s: Session, a: dict):
                 if v and not meta.get(k) and not (k == "region" and meta.get("bbox")):
                     meta[k] = v
                     filled = True
+        if how == "web":
+            if p.get("access") in ("open", "paid", "yale", "request", "unknown"):
+                meta["access_class"] = p["access"]
+            if isinstance(p.get("access_route"), str) and p["access_route"].strip():
+                meta["access"] = p["access_route"].strip()[:1000]
         if p.get("data_type") == "table":
             meta.setdefault("data_type", "table")
         if meta.get("soda") and meta.get("date_field") and not (meta.get("t0") or meta.get("t1")):
@@ -994,9 +1002,11 @@ def h_recommend_data(s: Session, a: dict):
             "t0": meta.get("t0"), "t1": meta.get("t1"), "bbox": fit.dataset_bbox(meta), "meta": meta})
     dead = _check_web_links(new)  # web links: a dead one never counts as data, and the model is told to replace it
     _start_link_checks(new, catalog_mod.load())  # live-search links and found cards: after the answer, never waited for
+    protected = {p["ref"] for p in s.picks if keep_open and p.get("access_class") == "open"}
     refs = {p["ref"] for p in new}
     s.picks = [p for p in s.picks if p["ref"] not in refs] + new
-    s.picks = s.picks[-25:]
+    recent = {p["ref"] for p in s.picks[-25:]}
+    s.picks = [p for p in s.picks if p["ref"] in recent or p["ref"] in protected]
     cat = catalog_mod.load()
     methods = []
     for m in a.get("methods", [])[:8]:
@@ -1185,8 +1195,39 @@ def _model_cfg(model: str) -> dict:
     return next((m for m in MODELS if m["id"] == model), {"id": model, "effort": "low"})
 
 
-def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, refine: dict | None = None):
+PAID_INSTRUCTIONS = """
+[PAID DATA SEARCH: this turn only]
+Find proprietary, commercial and licensed datasets for the current graph's core factors within the current scope.
+First search_catalog with access paid, yale and request for the core factors. These catalog searches have no web cost.
+Then web_search with focus: "paid" for specific vendor products, data marketplace listings (Dewey Data,
+AWS Data Exchange, Snowflake Marketplace, Datarade), restricted-use archives (ICPSR restricted data,
+federal statistical research data centers) and institution subscriptions. With built-in web search, use those same targets.
+Recommend a specific dataset or product page, not a research-theme article, vendor roundup, marketplace home
+page or general FAQ. If search returns those, follow links or search again for that product's listing or
+technical documentation before recommending it. Restricted data should link dataset-specific access documentation.
+Catalog subscription cards can explain an access route but do not replace a product recommendation.
+Read the source pages before stating coverage or access rules.
+For each source describe what it measures, only the coverage the vendor states, the access route,
+and the gap it fills next to the open data already found. Use an institution subscription when a catalog card
+says so, otherwise an academic license, a data request or contact sales as supported by the page.
+Give a price only if the page publishes it. Never guess a price or imply unconfirmed institution access.
+Keep the open picks. Recommend additions through recommend_data with the right access class and access route.
+Use access and access_route for web picks; catalog access metadata takes priority. Never present a paid source as free.
+Say plainly that paid data cost money and that open data stay the first choice where they fit.
+Do not change the research question or expand the scope for this search.
+"""
+
+
+def paid_instructions(mode):
+    return PAID_INSTRUCTIONS if mode == "paid" else ""
+
+
+def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, refine: dict | None = None, mode: str | None = None):
     """Yield UI events for one user message."""
+    if mode == "paid" and not s.graph:
+        yield {"type": "text", "delta": "Please share your research question first. Then I can search paid and licensed data for its core factors."}
+        yield {"type": "done", "usage": {}, "cost_usd": 0, "elapsed": 0}
+        return
     t_start = time.time()
     from . import models
     model = model or models.current()
@@ -1218,10 +1259,12 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
     usage = {"input": 0, "output": 0, "cached": 0, "steps": 0, "tools": 0}
     tool_log = []
     prev = s.prev_response_id
-    instructions = SYSTEM.format(today=dt.date.today().isoformat())
+    instructions = SYSTEM.format(today=dt.date.today().isoformat()) + paid_instructions(mode)
     emitted_text = False
     answer_parts: list[str] = []
     yield {"type": "status", "text": "Thinking"}
+    if mode == "paid":
+        yield {"type": "text", "delta": "Paid data cost money. Open data stay the first choice where they fit.\n\n"}
     try:
         for step in range(MAX_STEPS):
             last = step == MAX_STEPS - 1
@@ -1315,7 +1358,7 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                         raise ToolError("Unknown tool")
                     with websearch.capture_usage() as search_usage:
                         try:
-                            result, events, summary = fn(s, args)
+                            result, events, summary = fn(s, args, keep_open=True) if name == "recommend_data" and mode == "paid" else fn(s, args)
                         finally:
                             if search_usage:
                                 usage.setdefault("search_usage", []).extend(search_usage)

@@ -103,6 +103,22 @@
     m.seg('earth-note').innerHTML = `<a href="${esc(earthUrl(s.bbox))}" target="_blank" rel="noopener" title="${esc(EARTH_TIP)}">Compare past images of ${esc(place)} in Google Earth</a> <span class="muted">(click Historical imagery or Timelapse at the top left)</span>`;
   }
 
+  const PAID_TIP = 'About $0.12 per search in three live checks; $0.23 in the longer demo. Dataset license fees are separate.';
+  function searchPaid() {
+    return send('Search paid and licensed data for this question', null, 'Paid data search', 'paid');
+  }
+  function paidNote(m) {
+    const g = state.graph; if (!g || m.mode === 'paid') return;
+    const gaps = g.nodes.filter((n) => n.core && !state.picks.some((p) =>
+      p.verified !== 'unverified' && (p.factors || []).includes(n.id) && ['good', 'partial'].includes(p.fit?.overall)));
+    if (!gaps.length || (state.paidShown ||= new Set()).has(g.question)) return;
+    state.paidShown.add(g.question);
+    const row = m.seg('paid-note muted small');
+    row.append(document.createTextNode('Open data leave gaps for: ' + gaps.map((n) => n.label).join(', ') + '. '));
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+    b.textContent = 'Search paid data'; b.title = PAID_TIP; b.onclick = searchPaid; row.appendChild(b);
+  }
+
   // ------------------------------------------------------------------ map
   const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const esriTiles = (service) => [`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`];
@@ -1025,7 +1041,7 @@
     $(`.tabs button[data-tab="${tab}"]`).classList.toggle('done', status === 'done');
   }
 
-  async function send(text, refineHint, tag) {
+  async function send(text, refineHint, tag, mode) {
     text = (text || '').trim(); if (!text || state.busy) return;
     state.busy = true; $('#btnSend').disabled = true; switchTab('chat');
     refineControls(); $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
@@ -1034,8 +1050,9 @@
     userMsg(text, tag); $('#q').value = ''; autosize();
     const m = botMsg(); const turn = convTurn(text); m.turn = state.conv.turns.length - 1;
     if (tag) turn.tag = tag;
+    if (mode === 'paid') { turn.mode = mode; m.mode = mode; }
     try {
-      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text, ...(refineHint ? {refine: refineHint} : {}) }) });
+      const r = await fetch('api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ sid: state.sid, message: text, ...(refineHint ? {refine: refineHint} : {}), ...(mode === 'paid' ? {mode} : {}) }) });
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         if (r.status === 401) { askCode(); }
@@ -1118,6 +1135,11 @@
         if (m.choices && m.choices.options && m.choices.options.length) {
           const box = m.seg('choices');
           m.choices.options.forEach((o) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { box.classList.add('used'); send(o); }; box.appendChild(b); });
+        }
+        if (!m.failed && m.el) {
+          if (m.mode === 'paid' && state.graph) {
+            (state.paidSearched ||= new Set()).add(state.graph.question); renderData();
+          } else paidNote(m);
         }
         if (m.scopeSet && !m.failed && m.el) earthNote(m);
         if (m.graphQuestion && !m.failed && m.el) {
@@ -1429,6 +1451,18 @@
       c.querySelector('[data-act=ask]').onclick = () => { $('#q').value = `About ${p.title}: `; switchTab('chat'); $('#q').focus(); autosize(); };
     });
     bindPreviewButtons();
+    let paid = $('#paidDataRow');
+    if (!paid) {
+      $('#methods').insertAdjacentHTML('beforebegin', '<div id="paidDataRow" class="earth-note"></div>');
+      paid = $('#paidDataRow');
+    }
+    paid.hidden = !(state.graph && ps.length);
+    paid.innerHTML = 'Paid and licensed data can cover what open data miss: vendors and data marketplaces such as Dewey Data. ';
+    if (!paid.hidden) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'btnPaid';
+      b.textContent = state.paidSearched?.has(state.graph.question) ? 'Search paid data again' : 'Search paid data';
+      b.title = PAID_TIP; b.onclick = searchPaid; paid.appendChild(b);
+    }
     const ms = state.methods || [];
     $('#methods').innerHTML = (ms.length ? '<div class="group-h">Methods</div><ul class="mlist">' + ms.map((x) => `<li title="${esc(x.why)}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.tools)}</span></li>`).join('') + '</ul>' : '') +
       ((state.nextSteps || []).length ? '<div class="group-h">Next steps</div><ol class="mlist small">' + state.nextSteps.slice(0, 3).map((s) => `<li>${esc(s)}</li>`).join('') + '</ol>' : '') +
@@ -2254,7 +2288,7 @@
   }
   function clearView() {
     state.pending.length = 0;
-    [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null; state.earthShown = null;
+    [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null; state.earthShown = null; state.paidShown = null; state.paidSearched = null;
     Object.assign(state, { graph: null, scope: null, picks: [], methods: [], nextSteps: [], conv: null, previews: {} });
     clearTimeout(state.pvTimer); state.pvGen = (state.pvGen || 0) + 1;
     state.explore = null; state.xSeen = false; clearTimeout(state.xTimer); state.xGen = (state.xGen || 0) + 1; xMarkers([]);
@@ -2315,7 +2349,7 @@
       if (t.r) { const card = refineCard(t.r); t.ev.forEach((ev) => handleRefine(ev, card)); refineStatus(card); continue; }
       if (t.q == null) { t.ev.forEach((ev) => handle(ev, quiet)); continue; }
       $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
-      userMsg(t.q, t.tag); const m = botMsg(); m.turn = c.turns.indexOf(t);
+      userMsg(t.q, t.tag); const m = botMsg(); m.mode = t.mode; m.turn = c.turns.indexOf(t);
       t.ev.forEach((ev) => handle(ev, m));
       if (!t.ev.some((e) => e.type === 'done')) { $('.st', m.act).className = 'st ok'; $('.lbl', m.act).textContent = 'Interrupted'; }
     }
@@ -2487,8 +2521,10 @@
           await wait(2000 / sp());
         } else if (st.type === 'turn') {
           if (st.note) demoNote(st.note);
-          switchTab('chat'); userMsg(st.message); await wait(500 / sp());
-          const m = botMsg(); const t = convTurn(st.message); m.turn = state.conv.turns.length - 1;
+          switchTab('chat'); userMsg(st.message, st.mode === 'paid' ? 'Paid data search' : undefined); await wait(500 / sp());
+          const m = botMsg(); const t = convTurn(st.message);
+          if (st.mode === 'paid') { m.mode = t.mode = 'paid'; t.tag = 'Paid data search'; }
+          m.turn = state.conv.turns.length - 1;
           for (const ev of st.events) {
             if (state.demo.stop) break; await pace(ev); if (ev.type === 'done') ev.model = 'recorded · ' + (ev.model || '');
             const e2 = sub(ev); convRecord(t, e2); handle(e2, m);

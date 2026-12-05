@@ -105,7 +105,7 @@ def record(case, model):
                                 sources=[n['best']['ref'] for n in r['checks'][i]['needs'] if n['found']],
                                 readiness=r['checks'][i]['readiness'])
         elif st["type"] == "turn":
-            kwargs = {}
+            kwargs = {"mode": "paid"} if st.get("mode") == "paid" else {}
             if st.get('choose'):
                 if selected is None:
                     raise ValueError('No refined version selected.')

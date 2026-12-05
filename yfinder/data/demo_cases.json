@@ -2852,11 +2852,12 @@
    "field": "Health geography",
    "theme": "health",
    "who": "Jordan (fictional), epidemiology PhD student.",
-   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, the Bureau of Transportation Statistics' daily mobility statistics (people staying home, trips per person), the Opportunity Insights GPS mobility index and Census commuting data.",
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi SafeGraph home-dwell metrics, BTS daily mobility statistics, Census controls, and a paid search for data that could fill the 2022 mobility gap.",
    "shows": [
     "No place given: a starting area, then US counties",
     "Health estimates by county from CDC PLACES",
-    "Mobility as GPS and trip indexes, not hours",
+    "Partial home-dwell data and the missing 2022 measurements",
+    "On-demand search for paid mobility data and Yale access routes",
     "Area patterns kept apart from individual behavior"
    ],
    "steps": [
@@ -2867,10 +2868,12 @@
     {
      "type": "turn",
      "message": "Start with US counties from 2019 to 2022: compare time spent away from home with obesity, diabetes and depression."
-    }
+    },
+    {"type": "turn", "message": "Search paid and licensed data for this question", "mode": "paid"}
    ],
    "checks": {
     "graph_min_nodes": 6,
+    "picks_access_any": ["paid", "yale", "request"],
     "scope_contains": [
      39.8,
      -98.6

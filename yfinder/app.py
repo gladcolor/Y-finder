@@ -269,6 +269,8 @@ def create_app() -> Flask:
                 yield f"data: {json.dumps({'type': 'session', 'sid': s.sid})}\n\n"
                 hint = body.get('refine')
                 kwargs = {'refine': hint} if hint is not None else {}
+                if body.get('mode') == 'paid':
+                    kwargs['mode'] = 'paid'
                 for ev in agent.run_turn(s, text, model=model, web=bool(body.get("web", True)), **kwargs):
                     yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
             finally:

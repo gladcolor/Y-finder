@@ -17,7 +17,7 @@ def record_from_events(events: list[dict], session, elapsed: float) -> dict:
     done = next((e for e in reversed(events) if e["type"] == "done"), {})
     return {
         "graph": session.graph, "scope": session.scope,
-        "picks": [{k: p.get(k) for k in ("ref", "title", "role", "verified", "fit", "source", "data_type")} for p in session.picks],
+        "picks": [{k: p.get(k) for k in ("ref", "title", "role", "verified", "fit", "source", "data_type", "access_class")} for p in session.picks],
         "methods": session.methods,
         "tools": [e["name"] for e in events if e["type"] == "tool" and e.get("state") in ("done", "error")],
         "tool_errors": [f"{e['name']}: {e.get('summary', '')}" for e in events if e["type"] == "tool" and e.get("state") == "error"],
@@ -73,6 +73,9 @@ def check(rec: dict, name: str, arg) -> tuple[bool, str]:
     if name == "scope_unit_any":
         u = (sc.get("unit_of_analysis") or "").lower()
         return any(w in u for w in arg), f"unit '{u}'"
+    if name == "picks_access_any":
+        classes = [p.get("access_class") for p in rec["picks"]]
+        return any(c in arg for c in classes), "access classes: " + ", ".join(c or "unknown" for c in classes)
     if name == "picks_min":
         return len(rec["picks"]) >= arg, f"{len(rec['picks'])} picks"
     if name in ("picks_any", "picks_any_2"):

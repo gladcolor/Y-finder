@@ -26,6 +26,7 @@ def rec(**kw):
 
 
 CASES = [
+    ("picks_access_any", ["paid", "yale", "request"], rec(picks=[{"access_class": "paid"}]), rec(picks=[{"access_class": "open"}])),
     ("graph_min_nodes", 6, rec(), rec(graph={"nodes": [{"id": "a"}]})),
     ("scope_contains", [41.308, -72.925], rec(), rec(scope={"bbox": [34, -1, 35, 1]})),
     ("scope_inside", [-74, 40, -71, 43], rec(), rec(scope={"bbox": [-80, 40, -71, 43]})),

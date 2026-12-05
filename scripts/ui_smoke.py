@@ -384,6 +384,70 @@ def refine_checks(browser, base, errors):
     ctx.close()
 
 
+def paid_checks(browser, base, errors):
+    """Both paid entry points, gaps, errors and persistence through the real UI."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 1000})
+    ctx.add_init_script("window.YF_TEST = true; sessionStorage.setItem('yf_demo_speed', '100')")
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('paid: ' + str(e)))
+    page.goto(base + '?demo=foottraffic')
+    page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
+    covered = page.evaluate("YF.state.graph.nodes.filter(n => n.core).every(n => YF.state.picks.some(p => p.factors.includes(n.id) && ['good','partial'].includes(p.fit.overall)))")
+    check(covered and page.locator('.msg.bot').last.locator('.paid-note').count() == 0, 'covered demo answer has no paid gap note')
+    page.click('.tabs button[data-tab="data"]')
+    check(page.locator('#paidDataRow').is_visible() and page.locator('#btnPaid').is_visible(), 'Data tab offers paid search after demo')
+    check(page.locator('#paidDataRow').evaluate("e => !!(e.compareDocumentPosition(document.querySelector('#methods')) & Node.DOCUMENT_POSITION_FOLLOWING)"), 'paid row precedes Methods')
+    shots = ROOT / 'runtime' / 'paid_checks'
+    shots.mkdir(parents=True, exist_ok=True)
+    page.locator('#paidDataRow').scroll_into_view_if_needed()
+    page.screenshot(path=str(shots / 'data-entry.png'))
+    pick = page.evaluate('YF.state.picks[0]')
+    graph = dict(question='A fully covered question?', outcome='a', edges=[], nodes=[
+        dict(id='a', label='Visits', role='outcome', core=True), dict(id='b', label='Health', role='driver', core=True)])
+    pick['factors'] = ['a', 'b']; pick['fit']['overall'] = 'good'
+    requests = []
+    def fake(route):
+        req = route.request.post_data_json; requests.append(req)
+        g = dict(graph)
+        if req['message'] in ('Gaps', 'Gaps again'):
+            g['question'] = 'A question with gaps?'
+            picks = [dict(pick, factors=['a'])]
+        else:
+            picks = [pick]
+        if req['message'] == 'Dead pick':
+            g['question'] = 'A question with dead data?'; picks = [dict(pick, verified='unverified')]
+        if req['message'] == 'Failed gap':
+            g['question'] = 'A failed question?'; picks = []
+        events = [dict(type='graph', graph=g), dict(type='recommendations', picks=picks, methods=[])]
+        events += [dict(type='error', message='Faked failure')] if req['message'] == 'Failed gap' else [dict(type='text', delta='Done.')]
+        events.append(dict(type='done', usage={}, elapsed=1))
+        route.fulfill(status=200, content_type='text/event-stream', body=''.join('data: ' + json.dumps(e) + '\n\n' for e in events))
+    page.route('**/api/chat', fake)
+    page.click('#btnPaid'); page.wait_for_function('!YF.state.busy')
+    check(requests[-1].get('mode') == 'paid' and requests[-1]['message'] == 'Search paid and licensed data for this question', 'Data paid button sends mode and visible message')
+    check(page.locator('.refined-tag').last.inner_text() == 'Paid data search', 'paid turn shows its tag')
+    check(page.locator('#btnPaid').inner_text() == 'Search paid data again', 'completed paid turn changes button label')
+    page.evaluate("history.replaceState(null, '', location.pathname)")
+    page.reload(); page.wait_for_selector('.refined-tag')
+    check('Paid data search' in page.locator('.refined-tag').all_text_contents(), 'saved conversation keeps paid tag')
+    before = page.locator('.paid-note').count()
+    page.evaluate("YF.send('Covered')"); page.wait_for_function('!YF.state.busy')
+    check(page.locator('.paid-note').count() == before, 'fully covered core factors add no chat gap note')
+    page.evaluate("YF.send('Gaps')"); page.wait_for_function('!YF.state.busy')
+    check(page.locator('.paid-note').count() == before + 1 and 'Health' in page.locator('.paid-note').last.inner_text(), 'chat gap note names uncovered core factor')
+    page.locator('.paid-note').last.scroll_into_view_if_needed()
+    page.screenshot(path=str(shots / 'chat-entry.png'))
+    page.evaluate("YF.send('Gaps again')"); page.wait_for_function('!YF.state.busy')
+    check(page.locator('.paid-note').count() == before + 1, 'chat gap note appears once per question')
+    page.locator('.paid-note button').last.click(); page.wait_for_function('!YF.state.busy')
+    check(requests[-1].get('mode') == 'paid' and page.locator('.msg.bot').last.locator('.paid-note').count() == 0, 'chat link sends paid mode and paid answer has no gap note')
+    page.evaluate("YF.send('Failed gap')"); page.wait_for_function('!YF.state.busy')
+    check(page.locator('.msg.bot').last.locator('.paid-note').count() == 0, 'failed answer has no paid invitation')
+    page.evaluate("YF.send('Dead pick')"); page.wait_for_function('!YF.state.busy')
+    check(page.locator('.msg.bot').last.locator('.paid-note').count() == 1, 'unverified picks cannot hide a core gap')
+    ctx.close()
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):   # the cost line has a cent sign; Windows consoles are not always UTF-8
         if hasattr(stream, "reconfigure"):
@@ -400,6 +464,7 @@ def main():
     errors = []
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        paid_checks(b, base, errors)
         refine_checks(b, base, errors)
         ctx = b.new_context(viewport={"width": 1600, "height": 900})
         ctx.add_init_script("try { sessionStorage.setItem('yf_demo_speed', '100'); } catch (e) {}")  # replay at once

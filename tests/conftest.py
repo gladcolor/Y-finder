@@ -26,7 +26,21 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "luna_keeps_unsourced_urls":
+    if MUTANT == "paid_mode_always_on":
+        agent.paid_instructions = lambda mode: agent.PAID_INSTRUCTIONS
+    elif MUTANT == "paid_focus_keeps_unsourced_urls":
+        from yfinder import websearch
+        original_luna = websearch._luna_search
+        def paid_luna(*a, **kw):
+            original_guard = websearch._sourced_url
+            if kw.get("focus") == "paid":
+                websearch._sourced_url = lambda url, allowed: True
+            try:
+                return original_luna(*a, **kw)
+            finally:
+                websearch._sourced_url = original_guard
+        websearch._luna_search = paid_luna
+    elif MUTANT == "luna_keeps_unsourced_urls":
         from yfinder import websearch
         websearch._sourced_url = lambda url, allowed: True
     elif MUTANT == "read_page_follows_private_redirect":
