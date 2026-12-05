@@ -6,6 +6,7 @@ Exit code 0 only when the clean run passes and every mutant is killed.
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MUTANTS = ["studies_model_links_trusted", "studies_run_without_click", "paid_mode_always_on", "paid_focus_keeps_unsourced_urls", "luna_keeps_unsourced_urls", "read_page_follows_private_redirect", 'refine_web_dead_links_kept', 'refine_web_makes_ready', 'refine_missing_is_found', 'refine_browser_hint_trusted', "resolution_always_good", "extent_ignored", "time_ignored", "overall_best_not_worst", "everything_verified",
@@ -22,12 +23,57 @@ MUTANTS = ["studies_model_links_trusted", "studies_run_without_click", "paid_mod
            "cog_follows_redirects", "cog_accepts_browser_url", "agol_public_means_open"]
 
 
+MUTANTS += ['share_ignores_delete_token', 'import_trusts_layer_urls']
+
+# Try each guard's owning tests first. A survivor still runs the complete suite.
+# The clean baseline always runs the complete suite too.
+FOCUS = {}
+for names, files in [
+    ('studies_model_links_trusted studies_run_without_click', 'test_studies'),
+    ('paid_mode_always_on paid_focus_keeps_unsourced_urls', 'test_paid_search test_luna_web'),
+    ('luna_keeps_unsourced_urls read_page_follows_private_redirect', 'test_luna_web'),
+    ('refine_web_dead_links_kept refine_web_makes_ready refine_missing_is_found refine_browser_hint_trusted', 'test_refine'),
+    ('resolution_always_good extent_ignored time_ignored overall_best_not_worst', 'test_fit'),
+    ('everything_verified tokenizer_drops_sensor_names no_synonyms graph_keeps_bad_edges', 'test_catalog_agent'),
+    ('no_url_safety', 'test_sources_safety'),
+    ('downloads_kept_after_session download_follows_redirects', 'test_downloads'),
+    ('geolibre_any_url', 'test_geolibre'),
+    ('previews_not_session_only', 'test_previews'),
+    ('browser_cookies_to_any_site browser_opens_licensed_pages', 'test_browser'),
+    ('dead_links_trusted', 'test_app'),
+    ('explore_ignores_pause explore_hides_uneven_sample explore_no_stand_in_note', 'test_explore test_audit_fixes'),
+    ('acs_always_income acs_ignores_age socrata_first_rows geocode_takes_first_answer us_box_spans_globe already_card_without_layer tables_without_years', 'test_audit_fixes test_nonspatial'),
+    ('dataverse_no_join', 'test_nonspatial'),
+    ('feedback_keeps_everything rate_limit_trusts_any_header', 'test_guide_cost_feedback test_app'),
+    ('gl_style_any_color', 'test_gl_style'),
+    ('harvest_unsafe_urls search_ignores_meaning', 'test_harvest test_harvest_services'),
+    ('services_accept_http', 'test_services'),
+    ('model_switch_untested', 'test_models'),
+    ('deepseek_no_credit_no_fallback', 'test_websearch'),
+    ('found_keeps_question', 'test_discovery test_discovery_round2'),
+    ('cog_follows_redirects cog_accepts_browser_url', 'test_catalog_previews'),
+    ('agol_public_means_open', 'test_arcgis_access'),
+    ('share_ignores_delete_token', 'test_projects'),
+    ('import_trusts_layer_urls', 'test_project_browser'),
+]:
+    for name in names.split():
+        FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]
+
+
 def run(mutant=None):
     env = dict(os.environ)
     env.pop("YF_MUTANT", None)
     if mutant:
         env["YF_MUTANT"] = mutant
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests", "-p", "no:cacheprovider"], cwd=ROOT, env=env, capture_output=True, text=True)
+    def execute(paths):
+        return subprocess.run([sys.executable, '-m', 'pytest', '-q', '-x', *paths, '-p', 'no:cacheprovider'],
+                              cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = execute(FOCUS.get(mutant, ['tests']))
+    if mutant and r.returncode == 0 and mutant in FOCUS:
+        r = execute(['tests'])
+    logs = Path(ROOT) / 'runtime' / 'mutation_results'
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / ((mutant or 'clean') + '.log')).write_text(r.stdout + r.stderr, encoding='utf-8')
     last = (r.stdout.strip().splitlines() or [""])[-1]
     return r.returncode, last
 

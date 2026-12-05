@@ -23,7 +23,8 @@ from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, jani
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 from .config import REFINE_RATE_PER_HOUR, REFINE_DAILY_CAP
-from . import studies
+from . import studies, projects, shares
+from .config import PUBLIC_BASE
 from .config import STUDIES_RATE_PER_HOUR, STUDIES_DAILY_CAP
 
 _studies_rate: dict[str, deque] = defaultdict(deque)
@@ -214,6 +215,47 @@ def _start_warm() -> bool:
 def create_app() -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = UPLOAD_MAX_BYTES + 1024 * 64
+
+    @app.errorhandler(shares.ShareError)
+    def share_error(err):
+        return jsonify(error=err.message), err.status
+
+    def project_body():
+        if (request.content_length or 0) > shares.MAX_REQUEST:
+            abort(Response(json.dumps({'error': 'This project is too large to share or export.'}), 413, mimetype='application/json'))
+        # Also bound streaming requests without a Content-Length.
+        raw = request.stream.read(shares.MAX_REQUEST + 1)
+        if len(raw) > shares.MAX_REQUEST:
+            raise shares.ShareError('This project is too large to share or export.', 413)
+        try:
+            return projects.validate(json.loads(raw))
+        except (ValueError, TypeError, RecursionError):
+            raise shares.ShareError('Choose a valid Y-finder project file with version 1.', 400) from None
+
+    @app.post('/api/share')
+    def share_create():
+        _check_code()
+        j = shares.save(project_body(), _client_ip())
+        j['url'] = (PUBLIC_BASE.rstrip('/') + '/' if PUBLIC_BASE else '') + '?p=' + j['id']
+        return jsonify(j), 201
+
+    @app.route('/api/share/<path:ident>', methods=['GET', 'PUT', 'DELETE'])
+    def share_item(ident):
+        _check_code()
+        if request.method == 'GET':
+            return jsonify(shares.get(ident)), 200, {'Cache-Control': 'no-store'}
+        token = request.headers.get('X-Delete-Token', '')
+        if request.method == 'DELETE':
+            shares.delete(ident, token)
+            return jsonify(ok=True)
+        j = shares.save(project_body(), _client_ip(), ident, token)
+        j['url'] = (PUBLIC_BASE.rstrip('/') + '/' if PUBLIC_BASE else '') + '?p=' + j['id']
+        return jsonify(j)
+
+    @app.post('/api/project/notebook')
+    def project_notebook():
+        _check_code()
+        return jsonify(projects.notebook(project_body()))
     catalog.load()  # build the search index at startup, not on the first request
     janitor.start()  # periodic cleanup of expired sessions, downloads and old layers (YFINDER_JANITOR=0 turns it off)
     _start_warm()  # the harvested index's filter values, read before the first Catalog click (YFINDER_WARM=0 turns it off)
@@ -228,7 +270,7 @@ def create_app() -> Flask:
         """Content hash of the front-end files. Cloudflare caches .js and .css for hours regardless of our
         headers, so asset URLs carry ?v=<hash> and change whenever the files change."""
         h = hashlib.sha1()
-        for name in ("app.js", "app.css", "demos/index.json"):
+        for name in ("app.js", "projects.js", "app.css", "demos/index.json"):
             p = STATIC_DIR / name
             if p.exists():
                 h.update(p.read_bytes())
@@ -239,6 +281,7 @@ def create_app() -> Flask:
         v = _asset_version()
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
         html = html.replace('src="static/app.js"', f'src="static/app.js?v={v}"')
+        html = html.replace('src="static/projects.js"', f'src="static/projects.js?v={v}"')
         html = html.replace('href="static/app.css"', f'href="static/app.css?v={v}"')
         html = html.replace("</head>", f'<script>window.YF_VERSION="{v}";window.YF_PRICES={json.dumps(PRICES)};</script>\n</head>', 1)
         resp = Response(html, mimetype="text/html")
@@ -296,6 +339,7 @@ def create_app() -> Flask:
                        access_code=bool(ACCESS_CODE), handbooks=handbooks.count(),
                        handbook_ondemand=handbooks.can_generate(), watch_email=watch.smtp_ready(),
                        watch_consent=watch.CONSENT_TEXT, web_search=websearch.provider(),
+                       share_days=shares.SHARE_DAYS,
                        prices={**PRICES, model: price_for(model)}
                        if price_for(model) else PRICES)
 
@@ -549,7 +593,15 @@ def create_app() -> Flask:
             return jsonify(error="Not found"), 404
         if request.method == "POST":
             _check_code()
-            previews.start(s)
+            body = request.get_json(silent=True) or {}
+            if 'refs' in body:
+                refs = body['refs']
+                if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+                    return jsonify(error='Choose dataset references to redraw.'), 400
+                if refs:
+                    previews.start(s, refs=refs[:25])
+            else:
+                previews.start(s)
         return jsonify(previews.public(s))
 
     @app.route("/api/session/<sid>/explore", methods=["GET", "POST"])

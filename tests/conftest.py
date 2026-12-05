@@ -228,5 +228,22 @@ if MUTANT:
     elif MUTANT == "tables_without_years":
         from yfinder import sources
         sources.socrata_span = lambda soda, field: None
+    elif MUTANT == 'share_ignores_delete_token':
+        from yfinder import shares
+        shares._authorized = lambda record, token: True
+    elif MUTANT == 'import_trusts_layer_urls':
+        import pytest
+        from pathlib import Path
+        from yfinder.config import STATIC_DIR
+
+        @pytest.fixture(autouse=True)
+        def import_layer_mutant(monkeypatch):
+            original = Path.read_text
+            def read(path, *args, **kw):
+                value = original(path, *args, **kw)
+                if path == STATIC_DIR / 'projects.js':
+                    value = value.replace("if (obj(v)) out[k] = Object.fromEntries", "if (obj(v)) out[k] = v; else out[k] = Object.fromEntries")
+                return value
+            monkeypatch.setattr(Path, 'read_text', read)
     else:
         raise SystemExit(f"unknown mutant {MUTANT}")

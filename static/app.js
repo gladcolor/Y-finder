@@ -46,7 +46,8 @@
   function md(text) {
     const html = DOMPurify.sanitize(marked.parse(text || '', { breaks: false, gfm: true }));
     const d = document.createElement('div'); d.innerHTML = html;
-    $$('a', d).forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
+    $$('a', d).forEach((a) => { const u = safeUrl(a.getAttribute('href')); if (u) a.href = u; else a.removeAttribute('href'); a.target = '_blank'; a.rel = 'noopener'; });
+    if (state.projectOpen) $$('img,video,audio,iframe', d).forEach(e => e.remove());
     return d.innerHTML;
   }
   const fitLabel = { good: 'Fits', partial: 'Partly fits', poor: 'Poor fit', unknown: 'Not checked' };
@@ -1118,6 +1119,7 @@
           () => { switchTab('frame'); setTimeout(() => $('#scopeCard').scrollIntoView({ behavior: 'smooth' }), 60); });
       } break;
       case 'layer': {
+        if (state.replayingProject) break; // Portable layer records are legend text, never map sources.
         const pill = (e) => {
           if (ev.layer.style === 'scope' || !m.pill) return;
           m.layers++;
@@ -1996,13 +1998,15 @@
     }; });
   }
   async function watchPreviews(start) {
+    if (state.previewsPaused) return;
     if (!state.sid) return;
     clearTimeout(state.pvTimer); const gen = state.pvGen = (state.pvGen || 0) + 1; const t0 = Date.now();
     const applied = new Set([...state.layers.keys()]);
     const tick = async (first) => {
       if (gen !== state.pvGen) return;
       let j;
-      try { j = await (await fetch(`api/session/${encodeURIComponent(state.sid)}/previews`, { method: first && start ? 'POST' : 'GET', headers: headers() })).json(); }
+      try { j = await (await fetch(`api/session/${encodeURIComponent(state.sid)}/previews`, { method: first && start ? 'POST' : 'GET', headers: headers(),
+        ...(first && start && state.projectOpen ? {body: JSON.stringify({refs: state.picks.filter(p => p.role === 'core').map(p => p.ref)})} : {}) })).json(); }
       catch { j = null; }
       if (gen !== state.pvGen || !j || !j.items) return;
       const fresh = [];
@@ -2541,6 +2545,7 @@
       const r = await fetch('api/upload', { method: 'POST', body: fd, headers: state.code ? { 'X-Access-Code': state.code } : {} });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
       state.sid = j.sid; store.set('yf_sid', j.sid);
+      state.hadUploads = true; if (state.conv) { state.conv.had_uploads = true; convSave(); }
       $('#attachInfo').innerHTML = `Attached <b>${esc(j.name)}</b> (${j.words.toLocaleString()} words). It is read with your next message. <button type="button" id="attachX">remove</button>`;
       $('#attachX').onclick = () => {
         fetch(`api/session/${encodeURIComponent(state.sid)}/proposal/clear`, { method: 'POST', headers: headers() }).catch(() => {});
@@ -2559,6 +2564,7 @@
     renderHist();
   }
   function clearView() {
+    state.projectOpen = false; state.previewsPaused = false; state.hadUploads = false; projectNotices();
     resetStudies();
     state.pending.length = 0;
     [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null; state.earthShown = null; state.paidShown = null; state.paidSearched = null;
@@ -2613,7 +2619,7 @@
     if (KEEP_LAST.has(ev.type)) { const i = t.ev.findIndex((x) => x.type === ev.type); if (i >= 0) { t.ev[i] = ev; return; } }
     t.ev.push(ev);
   }
-  function convSave() { const c = state.conv; if (!c) return; c.sid = state.sid; c.model = state.model; c.studies = state.studies || []; histPut(c); }
+  function convSave() { const c = state.conv; if (!c) return; c.sid = state.sid; c.model = state.model; c.studies = state.studies || []; if (state.hadUploads) c.had_uploads = true; histPut(c); }
 
   function replayConv(c) {
     $('#welcome').hidden = true;
@@ -2635,15 +2641,17 @@
     const c = histLoad().find((x) => x.id === id); if (!c) return;
     clearView();
     state.conv = c; store.set('yf_conv', c.id);
+    state.projectOpen = !!c.portable; state.previewsPaused = !!c.portable; state.replayingProject = !!c.portable;
     state.sid = c.sid || ''; store.set('yf_sid', state.sid);
     replayConv(c); state.studies = c.studies || []; renderStudies(); renderStudiesEntry(); renderHist();
+    state.replayingProject = false; projectNotices();
     if (c.explore) { state.explore = { ...c.explore, status: xLive(c.explore.status) ? 'stopped' : c.explore.status }; state.xSeen = true; renderInsights(); if (state.graph) renderGraph(); }
     if (!isWide()) setHist(false);
-    if (state.sid) { const p = ensureSession(c); state.restoring = p; p.finally(() => { if (state.restoring === p) state.restoring = null; }); }
+    if (state.sid || c.portable) { const p = ensureSession(c); state.restoring = p; p.finally(() => { if (state.restoring === p) state.restoring = null; }); }
   }
   // Server sessions end after 6 hours or a restart; rebuild one from what this browser kept so follow-ups keep their context.
   async function ensureSession(c) {
-    try {
+    if (c.sid) try {
       const live = await getJSON(`api/session/${encodeURIComponent(c.sid)}`);
       if (state.conv === c && live.studies?.length) {
         state.studies = live.studies; c.studies = live.studies;
@@ -2654,8 +2662,8 @@
     const said = (t) => t.ev.filter((e) => e.type === 'text').map((e) => e.delta).join('').trim().slice(0, 700);
     const layers = []; const ids = new Set();
     c.turns.forEach((t) => t.ev.forEach((e) => { if (e.type === 'layer' && e.layer && !ids.has(e.layer.id)) { ids.add(e.layer.id); layers.push(e.layer); } }));
-    const body = { sid: c.sid, model: c.model || state.model, prev_response_id: c.rid || null, graph: state.graph, scope: state.scope,
-      picks: state.picks, methods: state.methods, next_steps: state.nextSteps, layers, studies: c.studies || [],
+    const body = { sid: c.sid, model: c.portable ? undefined : c.model || state.model, prev_response_id: c.portable ? null : c.rid || null, graph: state.graph, scope: state.scope,
+      picks: state.picks, methods: state.methods, next_steps: state.nextSteps, layers: c.portable ? [] : layers, studies: c.studies || [],
       recap: c.turns.filter((t) => t.q).slice(-4).map((t) => ({ q: t.q.slice(0, 500), a: said(t) })) };
     try {
       const r = await fetch('api/session/restore', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
@@ -2705,6 +2713,154 @@
   $('.pmain').addEventListener('pointerdown', () => { if (!isWide() && document.body.classList.contains('hist-open')) setHist(false); });
   // Large chat by default on big screens; the choice is remembered.
   { const pref = local.get('yf_wide'); if (innerWidth > 980 && (pref === '1' || (pref == null && innerWidth >= 1280))) setWide(true); else { restorePanelWidth(); renderHist(); } }
+
+  // ------------------------------------------------------------------ portable projects and small share copies
+  function projectSnapshot() {
+    if (!state.conv?.turns.length) throw new Error('Start a conversation first.');
+    convSave();
+    const c = JSON.parse(JSON.stringify(state.conv));
+    // Capture edits and the most recent analysis even if they arrived outside a chat turn.
+    c.turns.push({q: null, ev: [state.graph && {type: 'graph', graph: state.graph}, state.scope && {type: 'scope', scope: state.scope},
+      {type: 'recommendations', picks: state.picks, methods: state.methods, next_steps: state.nextSteps}].filter(Boolean)});
+    c.explore = state.explore || c.explore; c.studies = state.studies || [];
+    c.had_uploads = !!(c.had_uploads || state.hadUploads || c.turns.some(t => t.ev.some(e => e.type === 'layer' && /upload|attach/i.test(e.layer?.source || ''))));
+    c.turns.forEach(t => t.ev.forEach(e => { if (e.type === 'done' && e.cost_usd == null) e.cost_usd = turnCost(e.usage, e.model); }));
+    return YFProject.validate({format: 'yfinder-project', version: 1, saved_at: new Date().toISOString(), app_version: window.YF_VERSION || '', conversation: c});
+  }
+  function projectDownload(content, suffix, type = 'application/json') {
+    const blob = new Blob([typeof content === 'string' ? content : JSON.stringify(content, null, 2)], {type});
+    const href = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = href; a.download = YFProject.slug(state.conv?.title) + suffix; a.click();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+  }
+  function ownLinks() { try { return JSON.parse(local.get('yf_share_links_v1') || '{}'); } catch { return {}; } }
+  function rememberLink(value, owner = state.conv?.id) {
+    const links = ownLinks(); if (value) links[owner] = value; else delete links[owner];
+    if (!local.set('yf_share_links_v1', JSON.stringify(links))) toast('The link could not be remembered in this browser.');
+  }
+  function projectMenu(open) {
+    const menu = $('#projectMenu'); menu.hidden = !open; $('#btnProject').setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    const own = ownLinks()[state.conv?.id], ready = !!state.conv?.turns.length && !state.busy && !state.restoring;
+    const reasons = {share: ready ? '' : 'Start a conversation or wait for it to finish.', save: ready ? '' : 'Start a conversation or wait for it to finish.',
+      csv: state.picks.length ? '' : 'No picked datasets yet.', ris: state.studies?.length ? '' : 'Find similar studies first.',
+      notebook: state.picks.some(p => ['core', 'supporting'].includes(p.role)) ? '' : 'No core or supporting datasets yet.', graph: state.graph ? '' : 'No influence graph yet.', open: state.busy ? 'Wait for the current answer to finish.' : ''};
+    $$('[data-project]', menu).forEach(b => { b.disabled = !!reasons[b.dataset.project]; b.title = reasons[b.dataset.project] || ''; });
+    $('[data-project=delete]', menu).hidden = !own;
+    $('#projectExpiry').hidden = !own;
+    $('#projectExpiry').textContent = own ? `Expires ${new Date(own.expires).toLocaleDateString()}` : '';
+  }
+  function projectNotices() {
+    for (const selector of ['#projectPreviewData', '#projectPreviewLayers']) {
+      const box = $(selector); if (!box) continue;
+      box.hidden = !state.projectOpen;
+      box.innerHTML = state.projectOpen ? 'Map previews are not saved with a project. <button type="button" class="linkbtn" data-redraw>Redraw previews</button>' : '';
+      if (state.projectOpen && state.conv?.had_uploads) box.appendChild(Object.assign(document.createElement('div'), {textContent: 'Uploaded files are not saved; attach them again to use them.'}));
+      if (state.projectOpen && selector === '#projectPreviewLayers') {
+        const names = [...new Set(state.conv.turns.flatMap(t => t.ev).filter(e => e.type === 'layer').map(e => e.layer?.title).filter(Boolean))];
+        if (names.length) box.appendChild(Object.assign(document.createElement('div'), {textContent: 'Saved layer names: ' + names.join('; ')}));
+      }
+      const b = $('[data-redraw]', box);
+      if (b) b.onclick = async () => {
+        b.disabled = true;
+        try {
+          if (state.restoring) await state.restoring;
+          if (!state.sid) await ensureSession(state.conv);
+          if (!state.sid) throw new Error('Could not restore this conversation. Try again.');
+          state.previewsPaused = false; watchPreviews(true);
+        } catch (err) { toast(err.message); }
+        finally { b.disabled = false; }
+      };
+    }
+  }
+  async function importProject(raw) {
+    if (state.busy) throw new Error('Wait for the current answer to finish.');
+    const p = YFProject.validate(raw), now = Date.now();
+    const c = {...p.conversation, id: 'c' + crypto.randomUUID(), created: now, updated: now, portable: true};
+    if (!histWrite([...histLoad(), c])) throw new Error('Could not save this project in browser history. Free some browser storage and try again.');
+    renderHist(); await openConv(c.id);
+    if (state.restoring) await state.restoring;
+    return c;
+  }
+  function shareConsent() {
+    return new Promise(resolve => {
+      const dlg = $('#dlg'); $('#dlgTitle').textContent = 'Share this conversation?';
+      $('#dlgBody').innerHTML = `<p>Anyone with the link can open a copy of this conversation: the questions, the datasets found and the studies. No data files are stored. The copy is kept for ${state.config?.share_days || 90} days; you can delete it at any time.</p><div class="actions"><button type="button" class="btn primary" id="shareConfirm">Copy link</button><button type="button" class="btn ghost" id="shareCancel">Cancel</button></div>`;
+      let agreed = false;
+      dlg.addEventListener('close', () => resolve(agreed), {once: true});
+      $('#shareConfirm').onclick = () => { agreed = true; dlg.close(); };
+      $('#shareCancel').onclick = () => dlg.close(); dlg.showModal();
+    });
+  }
+  async function copyProjectLink() {
+    const owner = state.conv.id; let own = ownLinks()[owner];
+    if (!own && !await shareConsent()) return;
+    if (state.conv?.id !== owner) return;
+    if (own && Date.parse(own.expires) < Date.now()) own = null;
+    const r = await fetch(own ? `api/share/${encodeURIComponent(own.id)}` : 'api/share', {
+      method: own ? 'PUT' : 'POST', headers: {...headers(), ...(own ? {'X-Delete-Token': own.token} : {})}, body: JSON.stringify(projectSnapshot())});
+    const j = await r.json();
+    if (!r.ok) { if (r.status === 404) rememberLink(null, owner); throw new Error(j.error || 'Could not share this conversation.'); }
+    const link = new URL(j.url || '?p=' + j.id, location.href).href;
+    rememberLink({id: j.id, token: j.delete_token, expires: j.expires}, owner);
+    try { await navigator.clipboard.writeText(link); toast(own ? 'Link copied and updated.' : 'Link copied.'); }
+    catch { $('#dlgTitle').textContent = 'Your conversation link'; $('#dlgBody').innerHTML = ''; $('#dlgBody').appendChild(Object.assign(document.createElement('a'), {href: safeUrl(link), textContent: link})); $('#dlg').showModal(); }
+  }
+  async function loadProjectLink(id) {
+    try { await importProject(await getJSON('api/share/' + encodeURIComponent(id))); state.pendingProjectLink = null; }
+    catch (err) {
+      if (err.status === 401) { state.pendingProjectLink = id; return; }
+      $('#welcome').hidden = true; msgs.textContent = err.status === 404 ? 'This link is gone or has expired.' : err.message;
+    }
+  }
+  $('#btnProject').onclick = () => projectMenu($('#projectMenu').hidden);
+  $('#btnProject').onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); projectMenu(true); $('#projectMenu button:not(:disabled)').focus(); } };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.project-controls')) projectMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#projectMenu').hidden) { projectMenu(false); $('#btnProject').focus(); } });
+  $('#projectMenu').onkeydown = e => {
+    const buttons = $$('button:not(:disabled)', $('#projectMenu')).filter(b => !b.hidden);
+    const index = buttons.indexOf(document.activeElement);
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault(); const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+    }
+    if (e.key === 'Tab') projectMenu(false);
+  };
+  $('#projectFile').onchange = async e => {
+    const file = e.target.files[0];
+    try { if (file) { if (file.size > YFProject.MAX) throw new Error('This project is too large. The file limit is 2 MB.'); await importProject(JSON.parse(await file.text())); toast('Project opened.'); } }
+    catch (err) { toast(err.message); }
+    e.target.value = '';
+  };
+  $('#histOpenProject').onclick = () => $('#projectFile').click();
+  $('#projectMenu').onclick = async e => {
+    const action = e.target.closest('[data-project]')?.dataset.project; if (!action) return;
+    projectMenu(false);
+    try {
+      if (action === 'open') $('#projectFile').click();
+      if (action === 'save') projectDownload(projectSnapshot(), '.yfinder.json');
+      if (action === 'csv') projectDownload(YFProject.csv(state.picks), '-datasets.csv', 'text/csv;charset=utf-8');
+      if (action === 'ris') projectDownload(YFProject.ris(state.studies.at(-1)), '-studies.ris', 'application/x-research-info-systems');
+      if (action === 'share') await copyProjectLink();
+      if (action === 'delete') {
+        const owner = state.conv.id, own = ownLinks()[owner];
+        if (!own) return;
+        const r = await fetch(`api/share/${encodeURIComponent(own.id)}`, {method: 'DELETE', headers: {...headers(), 'X-Delete-Token': own.token}});
+        if (!r.ok && r.status !== 404) throw new Error((await r.json()).error);
+        rememberLink(null, owner); toast('Link deleted.');
+      }
+      if (action === 'notebook') {
+        const r = await fetch('api/project/notebook', {method: 'POST', headers: headers(), body: JSON.stringify(projectSnapshot())});
+        const nb = await r.json(); if (!r.ok) throw new Error(nb.error); projectDownload(nb, '.ipynb');
+      }
+      if (action === 'graph') {
+        if (state.restoring) await state.restoring;
+        if (!state.sid) await ensureSession(state.conv);
+        const r = await fetch(`api/session/${encodeURIComponent(state.sid)}/graph.graphml`, {headers: headers(false)});
+        if (!r.ok) throw new Error('Could not export the graph.'); projectDownload(await r.text(), '.graphml', 'application/xml');
+      }
+    } catch (err) { toast(err.message); }
+  };
 
   // ------------------------------------------------------------------ demo cases (recorded runs, replayed, then live)
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2869,7 +3025,7 @@
     const tourButton = document.createElement('button'); tourButton.className = 'btn ghost'; tourButton.textContent = 'Take the tour'; tourButton.onclick = openTour; $('#dlgBody').appendChild(tourButton);
   };
   function askCode() {
-    const c = prompt('This Y-finder server needs an access code:'); if (c) { state.code = c; store.set('yf_code', c); }
+    const c = prompt('This Y-finder server needs an access code:'); if (c) { state.code = c; store.set('yf_code', c); if (state.pendingProjectLink) loadProjectLink(state.pendingProjectLink); }
   }
 
   // examples
@@ -2888,7 +3044,9 @@
   // restore this tab's conversation after a page reload (full history), or an older session without one
   const lastConv = store.get('yf_conv');
   const sharedStudiesSession = new URLSearchParams(location.search).get('session');
-  if (sharedStudiesSession) openStudiesSession(sharedStudiesSession);
+  const sharedProject = new URLSearchParams(location.search).get('p');
+  if (sharedProject) loadProjectLink(sharedProject);
+  else if (sharedStudiesSession) openStudiesSession(sharedStudiesSession);
   else if (lastConv && histLoad().some((x) => x.id === lastConv)) openConv(lastConv);
   else if (state.sid) getJSON(`api/session/${encodeURIComponent(state.sid)}`).then((s) => {
     if (!s.turns) return;
@@ -2899,7 +3057,7 @@
   }).catch(() => { state.sid = ''; store.set('yf_sid', ''); });
 
   const opening = new URLSearchParams(location.search);
-  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('session') && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
-  if (opening.has('demo')) playDemo(opening.get('demo'));
-  window.YF = { state, send, map, addLayer, removeLayer, toggleLayer, startRefine, openTour }; // for debugging and browser tests
+  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('p') && !opening.has('session') && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
+  if (opening.has('demo') && !sharedProject) playDemo(opening.get('demo'));
+  window.YF = { state, send, map, addLayer, removeLayer, toggleLayer, startRefine, openTour, projectSnapshot, importProject }; // for debugging and browser tests
 })();

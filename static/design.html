@@ -57,6 +57,7 @@
     <li><b>Fit.</b> Rules, not the model, label each dataset for area, time, detail and access, with the reason in plain words. The overall label is the worst known one.</li>
     <li><b>Preview and insights.</b> Online services are drawn on the map directly; otherwise a small slice (up to 100 MB) is downloaded for the session. While the user looks, Y-finder explores the previews along the graph (distributions, highest and lowest places, clustering, rank correlations after map joins) and reports findings with their caveats. Sources that need a person to download are tried by Y-finder's own browser, which reports what it found on the card.</li>
     <li><b>Similar studies (only when asked).</b> A button in the Data tab finds published studies close to the question through OpenAlex and one web search, and the cheap model reads the data, scope and methods from each abstract. Studies are chosen by index from the records found, so the model cannot invent a paper or a link; the data used most often across them become Catalog searches. About 2 cents a run.</li>
+    <li><b>Save and share (no account).</b> One small menu saves the conversation to a file or to a link kept 90 days, and exports the datasets (CSV), the studies (RIS), a starter Python notebook and the graph (GraphML). A project is the record only: questions, answers, the graph and scope with the user's edits, the datasets found and their fit, studies and insights, typically 60 to 90 KB. No data files are kept, neither in the file nor on the server; previews are redrawn from their sources when the user clicks. The server stores a shared link as one small compressed file, never fetches anything for it, keeps only a hash of the delete token and strips session ids, response ids and layer URLs, even from a crafted request; caps on size, rate and total space keep it light.</li>
     <li><b>Hand-off.</b> A printable data guide, the same layers, in the style set on Y-finder's map, in the GeoLibre web GIS, a link to past images of the study area in Google Earth (Historical imagery and Timelapse, offered under the answer when the question is about change over years), access handbooks in the Agent-Skill style, a consultation summary for a data consultant, and opt-in follow-up searches.</li>
   </ol>
 
@@ -73,8 +74,8 @@
   <h2>How it was tested</h2>
   <table>
     <tr><th>What</th><th>Result</th></tr>
-    <tr><td>Unit and API tests, no model calls</td><td>659 pass</td></tr>
-    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>49 of 49 caught by the tests</td></tr>
+    <tr><td>Unit and API tests, no model calls</td><td>674 pass</td></tr>
+    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>51 of 51 caught by the tests</td></tr>
     <tr><td>Broken text in the demos (template leftovers, dead link targets)</td><td>53 of 53 demos clean, every tab opened in headless Chromium</td></tr>
     <tr><td>Demo cases from real research programs</td><td>53 cases: 38 based on Yale programs, 11 whose best data come from the public catalogs, asked as plain questions, 3 broad questions asked plainly, and 1 that refines a rough question; each recording read in full, its previews and insights inspected; every check passes</td></tr>
     <tr><td>Fictional users (10 personas, automatic checks)</td><td>190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes</td></tr>

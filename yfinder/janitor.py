@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import downloads, geolibre, session
+from . import downloads, geolibre, session, shares
 
 INTERVAL = 600
 ORPHAN_GRACE = 30 * 60
@@ -53,6 +53,7 @@ def sweep(now: float | None = None) -> dict:
     now = now or time.time()
     rep = {"sessions_ended": 0, "orphan_downloads": 0, "layers": 0, "geolibre": 0, "bytes_freed": 0}
     with _sweep_lock:
+        rep['shares'] = shares.sweep(now)
         rep["sessions_ended"] = session.sweep()
         live = session.live_ids()
         if downloads.DOWNLOAD_DIR.exists():

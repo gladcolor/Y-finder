@@ -29,6 +29,10 @@ REFINE_RATE_PER_HOUR = int(os.environ.get('YFINDER_REFINE_RATE_PER_HOUR', '80'))
 REFINE_DAILY_CAP = int(os.environ.get('YFINDER_REFINE_DAILY_CAP', '1200'))
 STUDIES_RATE_PER_HOUR = int(os.environ.get('YFINDER_STUDIES_RATE_PER_HOUR', '10'))
 STUDIES_DAILY_CAP = int(os.environ.get('YFINDER_STUDIES_DAILY_CAP', '100'))
+SHARE_DAYS = int(os.environ.get('YFINDER_SHARE_DAYS', '90'))
+SHARE_MAX_BYTES = int(os.environ.get('YFINDER_SHARE_MAX_BYTES', str(200 * 1024 * 1024)))
+SHARE_RATE_PER_HOUR = int(os.environ.get('YFINDER_SHARE_RATE_PER_HOUR', '10'))
+SHARE_DAILY_CAP = int(os.environ.get('YFINDER_SHARE_DAILY_CAP', '100'))
 ACCESS_CODE = os.environ.get("YFINDER_ACCESS_CODE", "")             # optional shared code; empty = open
 LOG_TURNS = os.environ.get("YFINDER_LOG_TURNS", "0") == "1"         # write turn logs to runtime/logs
 PUBLIC_BASE = os.environ.get("YFINDER_PUBLIC_BASE", "")             # e.g. https://app.researcharchitect.ai/y-finder/

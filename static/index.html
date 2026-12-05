@@ -24,6 +24,24 @@
     <img class="brand-logo" src="static/brand/logo.png" alt="" onerror="this.remove()">
     <div class="logo" aria-hidden="true">Y</div>
     <div class="brand-text"><b>Y-finder</b><span>Geospatial data guide</span></div>
+    <div class="project-controls">
+      <button id="btnProject" class="icon-btn" type="button" aria-label="Save or share" title="Save or share" aria-expanded="false" aria-controls="projectMenu" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>
+      </button>
+      <div id="projectMenu" class="project-menu" role="menu" aria-label="Save or share" hidden>
+        <button type="button" role="menuitem" data-project="share">Copy link</button>
+        <span id="projectExpiry" class="muted small" hidden></span>
+        <button type="button" role="menuitem" data-project="delete" hidden>Delete link</button>
+        <button type="button" role="menuitem" data-project="save">Save to file</button>
+        <button type="button" role="menuitem" data-project="open">Open a saved file</button>
+        <hr role="separator">
+        <button type="button" role="menuitem" data-project="csv">Datasets (CSV)</button>
+        <button type="button" role="menuitem" data-project="ris">Studies (RIS)</button>
+        <button type="button" role="menuitem" data-project="notebook">Starter notebook</button>
+        <button type="button" role="menuitem" data-project="graph">Influence graph (GraphML)</button>
+      </div>
+    </div>
+    <input id="projectFile" type="file" accept=".yfinder.json,.json,application/json" hidden>
     <button id="btnNew" class="icon-btn" title="New conversation">
       <svg viewBox="0 0 24 24" width="19" height="19"><path d="M12 4H6.5A2.5 2.5 0 004 6.5v11A2.5 2.5 0 006.5 20h11a2.5 2.5 0 002.5-2.5V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17.6 3.6a1.9 1.9 0 012.8 2.8L13 13.8l-3.6.8.8-3.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
     </button>
@@ -40,7 +58,7 @@
     <button id="histNew" class="hist-new" type="button">
       <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>New conversation</button>
     <div id="histList" class="hist-list"></div>
-    <div class="hist-foot">Saved in this browser only. <button id="histClear" type="button" class="linkbtn">Clear all</button></div>
+    <div class="hist-foot">Saved in this browser only. <button id="histOpenProject" type="button" class="linkbtn">Open a saved file</button> <button id="histClear" type="button" class="linkbtn">Clear all</button></div>
   </aside>
   <div class="pmain">
   <nav class="tabs" role="tablist">
@@ -126,6 +144,7 @@
       <div id="matrix"></div>
       <label id="hidePoorWrap" class="toggle" hidden><input type="checkbox" id="hidePoor"> Hide poor fits</label>
       <div id="picks"></div>
+      <div id="projectPreviewData" class="muted small project-preview" hidden></div>
       <div id="methods"></div>
     </div>
 
@@ -234,6 +253,7 @@
       <button type="button" id="baseDark" data-base="dark" aria-pressed="false">Dark</button>
     </div>
     <div class="lp-head"><b>Layers</b><span id="nLayers" class="muted"></span></div>
+    <div id="projectPreviewLayers" class="muted small project-preview" hidden></div>
     <div id="layerList"><div class="muted small">Layers that Y-finder adds appear here.</div></div>
     <form id="dlForm" class="dl-form" title="GeoJSON, CSV with latitude and longitude, KML/KMZ or a zipped shapefile, up to 50 MB">
       <input id="dlUrl" type="url" placeholder="Add data from a link (https://...)" aria-label="Link to a data file" required>
@@ -267,6 +287,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="static/vendor/pmtiles.js"></script>
+<script src="static/projects.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>
