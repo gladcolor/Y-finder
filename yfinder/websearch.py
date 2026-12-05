@@ -207,12 +207,18 @@ def _luna_search(query: str, count: int, question: str | None = None, focus: str
             "restricted-use archives and institution subscriptions. Prefer pages about one dataset. Return specific product listings or technical documentation rather than research-theme articles or vendor roundups. "
             "Look for Dewey Data, AWS Data Exchange, Snowflake Marketplace, Datarade and relevant vendors. "
             "Report only stated coverage, access routes and published prices; never guess a price.")
+    if focus == "studies":
+        prompt = prompt.replace("Prefer original data portals, datasets and documentation.",
+            "Prefer peer-reviewed papers, preprints, theses and agency or research reports studying the same "
+            "outcome, factors or place. Prefer each study's landing page: DOI, journal, arXiv, SSRN or an "
+            "institutional repository. Exclude news, blogs and lists. Return the paper title exactly as published.")
     if question:
         prompt += "\nResearch context: " + question[:500]
     try:
         r = client().responses.create(model=model, input=prompt, tools=[{"type": "web_search"}],
             tool_choice="required", include=["web_search_call.action.sources"],
-            reasoning={"effort": "low"}, max_output_tokens=3000)
+            reasoning={"effort": "low"}, max_output_tokens=3000,
+            **({'max_tool_calls': 1} if focus == 'studies' else {}))
     except Exception as e:
         raise WebError(f"Web search did not answer ({type(e).__name__}); try again") from e
     output = _value(r, "output", []) or []
@@ -401,6 +407,8 @@ def _read_page(url: str) -> dict:
 
 
 def search(query: str, count: int = 8, question: str | None = None, focus: str = "open") -> list[dict]:
+    if focus == 'studies':
+        return _luna_search(query, count, question, focus=focus)
     if provider() == "deepseek":
         return _deepseek_search(query, count, question)
     return _luna_search(query, count, question, focus=focus)

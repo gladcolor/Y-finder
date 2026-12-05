@@ -1094,6 +1094,7 @@
   }
 
   function handle(ev, m) {
+    if (ev.type === 'studies') { handleStudies(ev); return; }
     switch (ev.type) {
       case 'session': state.sid = ev.sid; store.set('yf_sid', ev.sid); break;
       case 'text': m.addText(ev.delta); break;
@@ -1414,6 +1415,7 @@
     }; });
   }
   function renderData() {
+    renderStudiesEntry();
     const ps = state.picks || []; const hide = $('#hidePoor').checked;
     const order = { core: 0, supporting: 1, alternative: 2 };
     renderMatrix(ps.slice().sort((a, b) => (order[a.role] ?? 1) - (order[b.role] ?? 1)));
@@ -1517,6 +1519,118 @@
     } catch (err) { m.fb.innerHTML = `<span>${esc(err.message || err)}</span>`; }
   }
 
+  // ------------------------------------------------------------------ similar studies (only the invitation starts a request)
+  function studiesTab() {
+    let b = $('#studiesTab');
+    if (!b) {
+      b = document.createElement('button'); b.id = 'studiesTab'; b.dataset.tab = 'studies';
+      b.setAttribute('role', 'tab'); b.hidden = true;
+      b.innerHTML = 'Studies <span id="nStudies" class="count" hidden></span>';
+      b.onclick = () => switchTab('studies');
+      $('.tabs button[data-tab="insights"]').after(b);
+    }
+    return b;
+  }
+  function renderStudiesEntry() {
+    let row = $('#studiesDataRow');
+    if (!row) { $('#methods').insertAdjacentHTML('beforebegin', '<div id="studiesDataRow" class="earth-note"></div>'); row = $('#studiesDataRow'); }
+    row.hidden = !state.graph;
+    row.innerHTML = 'See which data and methods similar published studies used. ';
+    if (row.hidden) return;
+    const b = document.createElement('button'); b.id = 'btnStudies'; b.type = 'button'; b.className = 'btn ghost';
+    b.textContent = (state.studies || []).some(r => r.question === state.graph.question) ? 'Find similar studies again' : 'Find similar studies';
+    b.title = 'Search OpenAlex and the web, then read study summaries. Live checks cost about 1 to 3 cents per run.';
+    b.disabled = !!state.studiesBusy; b.onclick = startStudies; row.appendChild(b);
+  }
+  function resetStudies() {
+    state.studies = []; state.studiesBusy = false;
+    studiesTab().hidden = true; $('#studiesResults').innerHTML = ''; $('#studiesStatus').textContent = '';
+  }
+  function renderStudies() {
+    const r = (state.studies || []).at(-1); if (!r) return;
+    studiesTab().hidden = false;
+    $('#nStudies').hidden = false; $('#nStudies').textContent = (r.studies || []).length;
+    $('#studiesStatus').textContent = `Similar studies for: ${r.question}`;
+    const groups = (r.groups || []).map((g, i) => `<li>${esc(g.name)}: ${Number(g.count)} ${Number(g.count) === 1 ? 'study' : 'studies'} <button type="button" class="linkbtn" data-study-data="${i}">Find in Y-finder</button></li>`).join('');
+    $('#studiesResults').innerHTML = (r.warnings || []).map(w => `<p class="muted small">${esc(w)}</p>`).join('') +
+      `<section class="studies-data"><h3>Data used most often</h3>${groups ? `<ul>${groups}</ul>` : '<p>No named data sources were stated in these summaries.</p>'}</section>` +
+      (r.studies || []).map(c => {
+        const link = safeUrl(c.url), free = safeUrl(c.free_url);
+        const authors = (c.authors || []).slice(0, 2).join(', ') + ((c.authors || []).length > 2 ? ' et al.' : '');
+        return `<article class="study-card"><h3>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}</h3>
+          <p class="muted small">${esc([authors, c.year, c.venue, c.citations == null ? '' : `${c.citations} citations`].filter(Boolean).join(' · '))}
+          ${c.open_access ? (free ? `<a class="badge good" href="${esc(free)}" target="_blank" rel="noopener">Free copy</a>` : '<span class="badge good">Open access</span>') : ''}</p>
+          <p class="muted small">Found on ${(c.found_on || []).map(s => esc(s === 'web' ? 'the web' : s)).join(' and ')}${c.evidence_kind === 'page' ? '. Found on the web; details read from the page' : ''}</p>
+          <dl><dt>Data</dt><dd>${esc((c.data || []).map(d => d.name).join('; ') || 'not stated')}</dd>
+          <dt>Scope</dt><dd>${esc([c.unit, c.place, c.years].filter((v) => v && v !== 'not stated').join('; ') || 'not stated')}</dd>
+          <dt>Methods</dt><dd>${esc(c.methods)}</dd><dt>Why similar</dt><dd>${esc(c.why_similar)}</dd></dl></article>`;
+      }).join('') + `<p class="muted small">Found with OpenAlex and the web. Data and methods are read from the abstracts or study pages by the AI model; check the paper before relying on them.</p>
+      <p class="muted small">${esc(r.elapsed)} s · Estimated cost $${Number(r.cost_usd || 0).toFixed(4)}, including web search · ${Number(r.usage?.input || 0).toLocaleString()} input and ${Number(r.usage?.output || 0).toLocaleString()} output tokens, plus web search tokens.</p>
+      <p class="muted small"><a href="?session=${encodeURIComponent(state.sid)}">Session link</a> restores these results while this server session is available.</p>`;
+    $$('[data-study-data]').forEach(b => { b.onclick = () => findStudyData(r.groups[Number(b.dataset.studyData)].name); });
+  }
+  function findStudyData(name) {
+    state.catKind = 'any'; state.catAccess = 'any'; state.catSource = '';
+    $$('#catChips button').forEach(b => b.classList.toggle('on', b.dataset.kind === 'any'));
+    state.studyCatalogName = name; $('#catQ').value = name; switchTab('catalog');
+  }
+  function handleStudies(ev) {
+    studiesTab().hidden = false;
+    if (ev.type === 'status') $('#studiesStatus').textContent = ev.text;
+    if (ev.type === 'error') $('#studiesStatus').textContent = ev.message;
+    if (ev.type === 'studies') {
+      state.studies = [...(state.studies || []), ev.result].slice(-3);
+      renderStudies(); renderStudiesEntry();
+    }
+  }
+  async function startStudies() {
+    if (!state.graph || state.busy || state.studiesBusy || state.demo) return;
+    state.studiesBusy = true; state.busy = true; $('#btnSend').disabled = true;
+    const owner = state.conv;
+    studiesTab().hidden = false; switchTab('studies');
+    $('#studiesStatus').textContent = 'Starting study search'; renderStudiesEntry();
+    try {
+      if (state.restoring) await state.restoring;
+      const response = await fetch('api/studies', {method: 'POST', headers: headers(), body: JSON.stringify({sid: state.sid})});
+      if (!response.ok) { if (response.status === 401) askCode(); throw new Error((await response.json()).error || response.statusText); }
+      const reader = response.body.getReader(), decoder = new TextDecoder(); let buf = '', completed = false;
+      for (;;) {
+        const {value, done} = await reader.read(); if (done) break; buf += decoder.decode(value, {stream: true});
+        let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          for (const line of chunk.split('\n')) if (line.startsWith('data: ')) {
+            const ev = JSON.parse(line.slice(6));
+            if (state.conv === owner) handleStudies(ev);
+            if (ev.type === 'studies' || ev.type === 'error') completed = true;
+          }
+        }
+      }
+      if (!completed) throw new Error('Study search interrupted. Please try again.');
+    } catch (err) { $('#studiesStatus').textContent = err.message; }
+    finally { state.studiesBusy = false; state.busy = false; $('#btnSend').disabled = false; renderStudiesEntry(); convSave(); }
+  }
+  function appendStudiesGuide(lines) {
+    const r = (state.studies || []).at(-1); if (!r) return;
+    lines.push('', '## Similar studies', '', `Question: ${r.question}`, '');
+    for (const c of r.studies || []) lines.push(`- ${c.title} (${c.year || 'year not stated'}): <${safeUrl(c.url)}>`,
+      `  Data: ${(c.data || []).map(d => d.name).join('; ') || 'not stated'}. Scope: ${[c.unit, c.place, c.years].filter((v) => v && v !== 'not stated').join('; ') || 'not stated'}. Methods: ${c.methods}`);
+    lines.push('', 'Found with OpenAlex and the web. Check each paper before relying on these summaries.', '');
+  }
+  async function openStudiesSession(sid) {
+    try {
+      const s = await getJSON(`api/session/${encodeURIComponent(sid)}`);
+      clearView(); state.sid = s.sid; store.set('yf_sid', s.sid);
+      state.graph = s.graph; state.scope = s.scope; state.picks = s.picks || []; state.methods = s.methods || [];
+      state.studies = s.studies || []; convStart(s.graph?.question || 'Shared session');
+      // Keep graph and picks as events so the shared session can also reopen from browser history.
+      state.conv.turns.push({q: null, ev: [{type: 'graph', graph: s.graph}, {type: 'scope', scope: s.scope},
+        {type: 'recommendations', picks: state.picks, methods: state.methods}]});
+      renderGraph(); renderScope(); renderData(); renderStudies();
+      (s.layers || []).forEach(l => addLayer(l)); convSave();
+      if (state.studies.length) switchTab('studies');
+    } catch (err) { if (err.status === 401) askCode(); toast('This session link is unavailable. Sessions expire after six hours without activity.'); }
+  }
+
   // ------------------------------------------------------------------ the data guide: one document to keep, print or send
   function guideMarkdown() {
     const g = state.graph || {}; const s = state.scope || {}; const ps = (state.picks || []).slice();
@@ -1567,6 +1681,7 @@
       L.push('', 'These findings come from the map previews, which are samples, not from the full datasets. A correlation across places is a lead to check, not a test of the link.', '');
     }
     if (cites.length) { L.push('## Sources read', ''); cites.slice(0, 15).forEach((k) => L.push(`- ${k.title || k.url}: <${safeUrl(k.url)}>`)); L.push(''); }
+    appendStudiesGuide(L);
     return L.join('\n');
   }
   function guideOpen() {
@@ -2099,7 +2214,7 @@
       $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${Number(c.counts?.total || 0).toLocaleString()} cards from curated and public data catalogs. Updated ${c.index_updated || c.built}.` : ''; return;
     }
     if (live && q && q.length < 3) { $('#catRes').innerHTML = ''; $('#catMeta').textContent = 'Type at least three letters to search Harvard Dataverse.'; return; }
-    cat.url = `api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${CAT_PAGE}`;
+    cat.url = `api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${CAT_PAGE}${q === state.studyCatalogName ? '&keywords_only=1' : ''}`;
     $('#catRes').innerHTML = '';
     $('#catMeta').textContent = live ? (q ? 'Searching Harvard Dataverse...' : 'Loading the newest Harvard Dataverse datasets with maps or GIS files...') : q ? 'Searching...' : 'Loading cards...';
     $('#catMeta').classList.add('loading');
@@ -2347,6 +2462,7 @@
     renderHist();
   }
   function clearView() {
+    resetStudies();
     state.pending.length = 0;
     [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null; state.earthShown = null; state.paidShown = null; state.paidSearched = null;
     Object.assign(state, { graph: null, scope: null, picks: [], methods: [], nextSteps: [], conv: null, previews: {} });
@@ -2400,7 +2516,7 @@
     if (KEEP_LAST.has(ev.type)) { const i = t.ev.findIndex((x) => x.type === ev.type); if (i >= 0) { t.ev[i] = ev; return; } }
     t.ev.push(ev);
   }
-  function convSave() { const c = state.conv; if (!c) return; c.sid = state.sid; c.model = state.model; histPut(c); }
+  function convSave() { const c = state.conv; if (!c) return; c.sid = state.sid; c.model = state.model; c.studies = state.studies || []; histPut(c); }
 
   function replayConv(c) {
     $('#welcome').hidden = true;
@@ -2423,19 +2539,26 @@
     clearView();
     state.conv = c; store.set('yf_conv', c.id);
     state.sid = c.sid || ''; store.set('yf_sid', state.sid);
-    replayConv(c); renderHist();
+    replayConv(c); state.studies = c.studies || []; renderStudies(); renderStudiesEntry(); renderHist();
     if (c.explore) { state.explore = { ...c.explore, status: xLive(c.explore.status) ? 'stopped' : c.explore.status }; state.xSeen = true; renderInsights(); if (state.graph) renderGraph(); }
     if (!isWide()) setHist(false);
     if (state.sid) { const p = ensureSession(c); state.restoring = p; p.finally(() => { if (state.restoring === p) state.restoring = null; }); }
   }
   // Server sessions end after 6 hours or a restart; rebuild one from what this browser kept so follow-ups keep their context.
   async function ensureSession(c) {
-    try { await getJSON(`api/session/${encodeURIComponent(c.sid)}`); return; } catch (err) { if (err.status !== 404) return; }
+    try {
+      const live = await getJSON(`api/session/${encodeURIComponent(c.sid)}`);
+      if (state.conv === c && live.studies?.length) {
+        state.studies = live.studies; c.studies = live.studies;
+        renderStudies(); renderStudiesEntry(); histPut(c);
+      }
+      return;
+    } catch (err) { if (err.status !== 404) return; }
     const said = (t) => t.ev.filter((e) => e.type === 'text').map((e) => e.delta).join('').trim().slice(0, 700);
     const layers = []; const ids = new Set();
     c.turns.forEach((t) => t.ev.forEach((e) => { if (e.type === 'layer' && e.layer && !ids.has(e.layer.id)) { ids.add(e.layer.id); layers.push(e.layer); } }));
     const body = { sid: c.sid, model: c.model || state.model, prev_response_id: c.rid || null, graph: state.graph, scope: state.scope,
-      picks: state.picks, methods: state.methods, next_steps: state.nextSteps, layers,
+      picks: state.picks, methods: state.methods, next_steps: state.nextSteps, layers, studies: c.studies || [],
       recap: c.turns.filter((t) => t.q).slice(-4).map((t) => ({ q: t.q.slice(0, 500), a: said(t) })) };
     try {
       const r = await fetch('api/session/restore', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
@@ -2571,6 +2694,9 @@
         if (st.type === 'upload') {
           $('#attachInfo').hidden = false; $('#attachInfo').innerHTML = `Attached <b>${esc(st.name)}</b> (${esc(st.words)} words).`;
           demoNote(`${demo.who.split(' (')[0]} attaches a proposal (${st.words} words). Y-finder reads it with the next message.`); await wait(2200 / sp());
+        } else if (st.type === 'studies') {
+          for (const ev of st.events || []) handleStudies(ev);
+          switchTab('studies');
         } else if (st.type === 'refine') {
           switchTab('chat'); demoNote(st.note || 'Start with a rough idea and compare questions the catalog can support.');
           const request = {question: st.question, direction: st.direction, draft: st.draft};
@@ -2659,16 +2785,19 @@
 
   // restore this tab's conversation after a page reload (full history), or an older session without one
   const lastConv = store.get('yf_conv');
-  if (lastConv && histLoad().some((x) => x.id === lastConv)) openConv(lastConv);
+  const sharedStudiesSession = new URLSearchParams(location.search).get('session');
+  if (sharedStudiesSession) openStudiesSession(sharedStudiesSession);
+  else if (lastConv && histLoad().some((x) => x.id === lastConv)) openConv(lastConv);
   else if (state.sid) getJSON(`api/session/${encodeURIComponent(state.sid)}`).then((s) => {
     if (!s.turns) return;
     state.graph = s.graph; state.scope = s.scope && Object.keys(s.scope).length ? s.scope : null; state.picks = s.picks || []; state.methods = s.methods || [];
+    state.studies = s.studies || []; renderStudies();
     renderGraph(); renderScope(); renderData(); (s.layers || []).forEach((l) => addLayer(l));
     $('#welcome').hidden = true; msgs.innerHTML = '<div class="muted small">Restored your last session. Earlier messages are not shown.</div>';
   }).catch(() => { state.sid = ''; store.set('yf_sid', ''); });
 
   const opening = new URLSearchParams(location.search);
-  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
+  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('session') && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
   if (opening.has('demo')) playDemo(opening.get('demo'));
   window.YF = { state, send, map, addLayer, removeLayer, toggleLayer, startRefine, openTour }; // for debugging and browser tests
 })();

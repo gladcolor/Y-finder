@@ -469,6 +469,109 @@ def paid_checks(browser, base, errors):
     ctx.close()
 
 
+def studies_checks(browser, base, errors):
+    """No billable request until a click; separate results and catalog shortcuts survive reload."""
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 950})
+    ctx.add_init_script("window.YF_TEST = true; sessionStorage.setItem('yf_demo_speed', '100')")
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('studies: ' + str(e)))
+    requests = []
+    card = dict(title='Trees and summer heat', url='https://doi.org/10.1234/example', doi='10.1234/example',
+                authors=['A Researcher', 'B Researcher', 'C Researcher'], year=2020, venue='Research Journal',
+                citations=12, open_access=True, free_url='https://example.org/paper', found_on=['OpenAlex', 'web'],
+                evidence_kind='abstract', abstract='Landsat measured heat across neighborhoods.',
+                data=[dict(name='Landsat', canonical='Landsat')], unit='neighborhoods', place='not stated',
+                years='not stated', methods='Compared canopy and heat across neighborhoods.', why_similar='Shared tree canopy and heat measures.')
+    def fake(route):
+        requests.append(route.request.post_data_json)
+        question = page.evaluate('YF.state.graph.question')
+        result = dict(question=question, studies=[card], groups=[dict(name='Landsat', count=1)], warnings=[],
+                      cost_usd=.014, elapsed=12, usage=dict(input=2000, output=300))
+        events = [dict(type='status', text='Searching OpenAlex'), dict(type='studies', result=result)]
+        route.fulfill(status=200, content_type='text/event-stream', body=''.join('data: ' + json.dumps(e) + '\n\n' for e in events))
+    page.route('**/api/studies', fake)
+    page.goto(base + '?test=1')
+    page.wait_for_function('window.YF')
+    check(page.locator('#studiesTab:visible').count() == 0 and not requests, 'Studies tab hidden and no study request on load')
+    page.goto(base + '?demo=yale_trees')
+    page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
+    check(not requests and page.locator('#studiesTab:visible').count() == 0, 'demo does not run studies or reveal the Studies tab')
+    page.click('.tabs button[data-tab=data]')
+    check(page.locator('#studiesDataRow').is_visible() and page.locator('#btnStudies').is_visible(), 'Data tab offers similar studies after a demo')
+    shots = Path(os.environ.get('YFINDER_STUDIES_SHOTS', str(ROOT / 'runtime' / 'studies_checks')))
+    shots.mkdir(parents=True, exist_ok=True)
+    page.locator('#studiesDataRow').scroll_into_view_if_needed()
+    page.screenshot(path=str(shots / 'studies-data-desktop.png'))
+    page.click('#btnStudies')
+    page.wait_for_selector('.study-card')
+    check(len(requests) == 1 and page.locator('#studiesTab').is_visible(), 'one click starts exactly one study request and reveals tab')
+    check(page.locator('.studies-data').is_visible() and 'Data used most often' in page.locator('.studies-data').inner_text(), 'study data summary renders')
+    check('Landsat' in page.locator('.study-card').inner_text(), 'study card includes extracted data and methods')
+    saved = page.evaluate('({sid:YF.state.sid,graph:YF.state.graph,scope:YF.state.scope,picks:YF.state.picks,methods:YF.state.methods,studies:YF.state.studies,turns:1,layers:[]})')
+    page.screenshot(path=str(shots / 'studies-desktop.png'))
+    with page.expect_request('**/api/catalog/search?*') as catalog_request:
+        page.locator('[data-study-data]').click()
+    check('keywords_only=1' in catalog_request.value.url, 'study data shortcut uses Catalog without paid query embeddings')
+    check(page.locator('#catQ').input_value() == 'Landsat' and page.locator('#tab-catalog').is_visible(), 'Find in Y-finder fills Catalog search without another study request')
+    page.evaluate("history.replaceState(null, '', location.pathname)")
+    page.reload()
+    page.wait_for_selector('#studiesTab', state='visible')
+    check(len(requests) == 1, 'reload restores studies without running a search')
+    page.click('#studiesTab')
+    check(page.locator('.study-card').count() == 1, 'saved conversation restores study cards')
+    page.click('.tabs button[data-tab=data]')
+    with page.expect_popup() as popup:
+        page.click('#btnGuide')
+    guide = popup.value
+    guide.wait_for_selector('#src', state='attached')
+    check('## Similar studies' in guide.locator('#src').text_content() and 'Landsat' in guide.locator('#src').text_content(),
+          'downloaded guide includes study data and methods')
+    guide.close()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    if page.locator('#btnHist').get_attribute('aria-expanded') == 'true':
+        page.click('#btnHist')
+    page.click('.tabs button[data-tab=data]')
+    page.locator('#studiesDataRow').scroll_into_view_if_needed()
+    page.screenshot(path=str(shots / 'studies-data-phone.png'))
+    page.locator('#studiesTab').scroll_into_view_if_needed()
+    page.click('#studiesTab')
+    page.screenshot(path=str(shots / 'studies-phone.png'))
+    check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Studies tab does not overflow phone viewport')
+    check(page.locator('.tabs').evaluate("e => e.scrollWidth <= e.clientWidth || getComputedStyle(e).overflowX === 'auto'"), 'phone tabs scroll sideways without shrinking labels')
+    # Reconcile a cost checkpoint saved by the server after a stream was interrupted.
+    partial = dict(saved['studies'][0], studies=[], groups=[], cost_usd=.0123,
+                   warnings=['This search was interrupted. The stored cost covers completed calls.'])
+    checkpoint = dict(saved, studies=[partial])
+    page.route('**/api/session/' + saved['sid'], lambda route: route.fulfill(json=checkpoint))
+    page.reload()
+    page.wait_for_function('YF.state.studies?.at(-1)?.cost_usd === 0.0123')
+    page.locator('#studiesTab').scroll_into_view_if_needed(); page.click('#studiesTab')
+    check('0.0123' in page.locator('#studiesResults').inner_text() and len(requests) == 1,
+          'reload reconciles an interrupted run and its cost from the server without a search')
+    shared = browser.new_context(viewport={'width': 1440, 'height': 950})
+    shared.add_init_script('window.YF_TEST = true')
+    other = shared.new_page()
+    other.on('pageerror', lambda e: errors.append('shared studies: ' + str(e)))
+    other.route('**/api/session/' + saved['sid'], lambda route: route.fulfill(json=saved))
+    other.route('**/api/studies', lambda route: (requests.append('unexpected'), route.abort()))
+    other.goto(base + '?session=' + saved['sid'])
+    other.wait_for_selector('.study-card')
+    check(other.locator('#tab-studies').is_visible() and len(requests) == 1,
+          'shared session link restores study cards without a model call')
+    demo = page.request.get(base + 'static/demos/yale_trees.json').json()
+    demo['steps'].append(dict(type='studies', events=[dict(type='studies', result=saved['studies'][0])]))
+    demo['final_state']['studies'] = saved['studies']
+    other.route('**/static/demos/studies_fixture.json*', lambda route: route.fulfill(json=demo))
+    other.route('**/api/demo/studies_fixture/load', lambda route: route.fulfill(json=dict(sid=saved['sid'], layers={})))
+    other.evaluate("sessionStorage.setItem('yf_demo_speed', '100')")
+    other.goto(base + '?demo=studies_fixture')
+    other.wait_for_selector('.demo-end', state='attached', timeout=180_000)
+    check(other.locator('.study-card').count() == 1 and len(requests) == 1,
+          'recorded studies step replays without a live study request')
+    shared.close()
+    ctx.close()
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):   # the cost line has a cent sign; Windows consoles are not always UTF-8
         if hasattr(stream, "reconfigure"):
@@ -485,6 +588,7 @@ def main():
     errors = []
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        studies_checks(b, base, errors)
         paid_checks(b, base, errors)
         refine_checks(b, base, errors)
         ctx = b.new_context(viewport={"width": 1600, "height": 900})

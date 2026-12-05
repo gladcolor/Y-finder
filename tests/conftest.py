@@ -26,7 +26,23 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
-    if MUTANT == "paid_mode_always_on":
+    if MUTANT == 'studies_model_links_trusted':
+        from yfinder import studies
+        studies.model_fields = lambda item: dict(item)
+    elif MUTANT == 'studies_run_without_click':
+        from yfinder.config import STATIC_DIR
+        import pytest
+        @pytest.fixture(autouse=True)
+        def studies_auto_mutant(monkeypatch):
+            from pathlib import Path
+            original = Path.read_text
+            def read(path, *a, **kw):
+                value = original(path, *a, **kw)
+                if path == STATIC_DIR / 'app.js':
+                    value += '\nsetTimeout(startStudies, 0);\n'
+                return value
+            monkeypatch.setattr(Path, 'read_text', read)
+    elif MUTANT == "paid_mode_always_on":
         agent.paid_instructions = lambda mode: agent.PAID_INSTRUCTIONS
     elif MUTANT == "paid_focus_keeps_unsourced_urls":
         from yfinder import websearch

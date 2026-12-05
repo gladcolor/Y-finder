@@ -27,6 +27,8 @@ RATE_PER_HOUR = int(os.environ.get("YFINDER_RATE_PER_HOUR", "40"))  # chat turns
 DAILY_CAP = int(os.environ.get("YFINDER_DAILY_CAP", "600"))         # chat turns per day, all users
 REFINE_RATE_PER_HOUR = int(os.environ.get('YFINDER_REFINE_RATE_PER_HOUR', '80'))
 REFINE_DAILY_CAP = int(os.environ.get('YFINDER_REFINE_DAILY_CAP', '1200'))
+STUDIES_RATE_PER_HOUR = int(os.environ.get('YFINDER_STUDIES_RATE_PER_HOUR', '10'))
+STUDIES_DAILY_CAP = int(os.environ.get('YFINDER_STUDIES_DAILY_CAP', '100'))
 ACCESS_CODE = os.environ.get("YFINDER_ACCESS_CODE", "")             # optional shared code; empty = open
 LOG_TURNS = os.environ.get("YFINDER_LOG_TURNS", "0") == "1"         # write turn logs to runtime/logs
 PUBLIC_BASE = os.environ.get("YFINDER_PUBLIC_BASE", "")             # e.g. https://app.researcharchitect.ai/y-finder/
@@ -98,6 +100,18 @@ def turn_cost(usage: dict, model: str) -> float | None:
     return round(tokens + float(usage.get("side_cost_usd") or 0) + int(usage.get("web_search_calls") or 0) * WEB_SEARCH_CALL_USD, 4)
 
 _KEY_RE = re.compile(r"sk-[A-Za-z0-9_\-]{20,}")
+
+
+def openalex_key() -> str | None:
+    """OpenAlex needs a free API key since February 2026 (without one the daily budget is tiny). From the
+    environment (OPENALEX_API_KEY) or a local, git-ignored OpenAlex_key.txt; never logged or shown."""
+    env = os.environ.get("OPENALEX_API_KEY")
+    if env:
+        return env.strip()
+    p = ROOT / "OpenAlex_key.txt"
+    if p.exists():
+        return p.read_text(encoding="utf-8").strip() or None
+    return None
 
 
 def openai_key() -> str | None:
