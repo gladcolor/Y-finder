@@ -148,6 +148,51 @@ def basemap_checks(page):
 
 
 
+def earth_at(href):
+    """lat, lon from a Google Earth web link, or None."""
+    m = re.match(r"https://earth\.google\.com/web/@(-?[\d.]+),(-?[\d.]+),", href or "")
+    return (float(m.group(1)), float(m.group(2))) if m else None
+
+
+def earth_checks(page):
+    """Past images in Google Earth: the Scope card opens the study area, the Layers panel the current map view."""
+    page.click(".tabs button[data-tab=frame]")
+    a = page.locator("#scopeEarth")
+    href = a.get_attribute("href") if a.count() else None
+    bbox = page.evaluate("() => (window.YF && window.YF.state.scope && window.YF.state.scope.bbox) || null")
+    at = earth_at(href)
+    check(at is not None and a.get_attribute("target") == "_blank" and "noopener" in (a.get_attribute("rel") or ""),
+          f"the Scope card links to past images in Google Earth ({href})")
+    if at and bbox:
+        check(bbox[1] <= at[0] <= bbox[3] and bbox[0] <= at[1] <= bbox[2], "the Google Earth link opens inside the study area")
+    if not page.locator("#layerPanel").is_visible():
+        page.click("#btnLayers")
+    v = page.locator("#earthView")
+    check(v.is_visible() and earth_at(v.get_attribute("href")) is not None, "the Layers panel links the map view to Google Earth")
+    check(page.locator(".msg.bot .earth-note").count() == 0, "no Google Earth note under a question that is not about change")
+
+
+def earth_note_checks(browser, base, errors):
+    """A question about change over years (Beijing and the 2008 Olympics) gets one Google Earth note under the answer."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 1000})
+    ctx.add_init_script("window.YF_TEST = true")
+    ctx.add_init_script("try { sessionStorage.setItem('yf_demo_speed', '100');  } catch (e) {}")
+    page = ctx.new_page(); page.on("pageerror", lambda e: errors.append("earth: " + str(e)))
+    page.goto(base); page.wait_for_selector("#demos .demo-card")
+    card = page.locator("#demos .demo-card[data-id='beijing_olympics']").first
+    if not card.count():
+        print("skip  earth note: no beijing_olympics demo"); ctx.close(); return
+    if not card.is_visible():
+        page.locator("details.more-demos summary").first.click(); page.wait_for_timeout(300)
+    card.click()
+    page.wait_for_selector(".demo-end", timeout=180_000)
+    notes = page.locator(".msg.bot .earth-note a")
+    at = earth_at(notes.first.get_attribute("href")) if notes.count() else None
+    check(notes.count() == 1 and at is not None and 39 < at[0] < 41.5 and 115 < at[1] < 118,
+          f"one Google Earth note over Beijing under the change question ({notes.count()}, {at})")
+    ctx.close()
+
+
 def removed_layer_checks(page):
     """A layer the user removes can come back: Undo right away, or Add back from the Removed layers list."""
     count = lambda: page.locator("#layerList .lrow").count()
@@ -443,6 +488,7 @@ def main():
         style_checks(page)
         removed_layer_checks(page)
         basemap_checks(page)
+        earth_checks(page)
         page.wait_for_timeout(900)   # the attribution box folds a moment after the last source arrives
         boxes = page.evaluate("""() => { const a = document.querySelector('.maplibregl-ctrl-attrib'), s = document.querySelector('.maplibregl-ctrl-scale');
             return a && s ? [a.getBoundingClientRect().left, s.getBoundingClientRect().right] : null; }""")
@@ -463,6 +509,8 @@ def main():
         resp = d.goto(base + "design")
         check(resp.status == 200 and d.locator("h1").inner_text() == "Y-finder design notes", "the design notes open")
         d.close()
+
+        earth_note_checks(b, base, errors)
 
         phone = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
         phone.add_init_script('window.YF_TEST = true')

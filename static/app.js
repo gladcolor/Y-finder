@@ -70,6 +70,39 @@
     try { map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: padding(), maxZoom: 16, duration: 900 }); } catch { /* invalid bounds */ }
   }
 
+  // Past images in Google Earth: a link to Google Earth on the web at an area, where Historical imagery and
+  // Timelapse (top left there) step through the years. Only a link; nothing from Google loads in Y-finder.
+  const EARTH_TIP = 'Opens Google Earth on the web at this area. Click Historical imagery or Timelapse at the top left to compare images from past years.';
+  function earthKm(b) {  // width and height of a bbox in km
+    const lat = (b[1] + b[3]) / 2;
+    return [Math.abs(b[2] - b[0]) * 111.32 * Math.cos(lat * Math.PI / 180), Math.abs(b[3] - b[1]) * 110.57];
+  }
+  function earthUrl(b) {
+    if (!b || b.length !== 4 || !b.every(Number.isFinite)) return '';
+    const [w, h] = earthKm(b);
+    // camera distance that shows the whole area with Google Earth's 35 degree view (0.63 of the distance is in view)
+    const d = Math.round(Math.min(Math.max(Math.max(h, w * 0.6) * 1000 / 0.63 * 1.1, 1500), 2e7));
+    return `https://earth.google.com/web/@${((b[1] + b[3]) / 2).toFixed(5)},${((b[0] + b[2]) / 2).toFixed(5)},0a,${d}d,35y,0h,0t,0r`;
+  }
+  function earthViewUrl() {
+    if (!state.mapReady) return 'https://earth.google.com/web/';
+    const v = map.getBounds(); return earthUrl([v.getWest(), v.getSouth(), v.getEast(), v.getNorth()]) || 'https://earth.google.com/web/';
+  }
+  // Under an answer: only when the question is about visible change on the ground over two or more years,
+  // the area is a city or region (not a continent), the years reach the satellite era, and only once per area.
+  const CHANGE_WORDS = /\b(chang|grow|expan|develop|sprawl|built|build|construct|urbani[sz]|land[ -]?(use|cover)|deforest|forest loss|shorelin|coastlin|erosion|glacier|retreat|flood|fire|burn|mining|mine[sd]?\b|dam\b|reservoir|transform|rebuil|damage|destroy|redevelop|demoli|reclaim|regenerat|olympic)/i;
+  function earthNote(m) {
+    const s = state.scope; if (!s || !s.bbox) return;
+    const y0 = parseInt(String(s.time_start || ''), 10), y1 = parseInt(String(s.time_end || ''), 10);
+    const [w, h] = earthKm(s.bbox);
+    const q = [m.graphQuestion || state.graph?.question || '', m.userText || ''].join(' ');
+    if (!(y1 - y0 >= 2 && y1 >= 1985 && Math.max(w, h) <= 1500 && CHANGE_WORDS.test(q))) return;
+    const key = `${s.extent_name}|${s.bbox.map((x) => Number(x).toFixed(2)).join(',')}`;
+    state.earthShown = state.earthShown || new Set(); if (state.earthShown.has(key)) return; state.earthShown.add(key);
+    const place = (s.extent_name || 'the study area').split(',')[0];
+    m.seg('earth-note').innerHTML = `<a href="${esc(earthUrl(s.bbox))}" target="_blank" rel="noopener" title="${esc(EARTH_TIP)}">Compare past images of ${esc(place)} in Google Earth</a> <span class="muted">(click Historical imagery or Timelapse at the top left)</span>`;
+  }
+
   // ------------------------------------------------------------------ map
   const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const esriTiles = (service) => [`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`];
@@ -170,6 +203,8 @@
     state.basemap = name; local.set('yf_basemap', name); attribSoon();
   }
   $$('.basemap-grid button').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
+  map.on('moveend', () => { $('#earthView').href = earthViewUrl(); });
+  $('#earthView').onclick = (e) => { e.currentTarget.href = earthViewUrl(); };
   // Phones: a map tool that needs the room the chat sheet takes (Layers, Full GIS) folds the sheet like a map app,
   // and closing the tool unfolds the sheet again if that tool was what folded it.
   function foldFor(tool, on) {
@@ -760,12 +795,13 @@
   function userMsg(text, tag) {
     $('#welcome').hidden = true;
     const d = document.createElement('div'); d.className = 'msg user'; d.textContent = text; msgs.appendChild(d); scrollChat();
+    state.lastUserText = text;
     if (tag) { const t = document.createElement('small'); t.className = 'refined-tag'; t.textContent = tag; d.prepend(t); }
   }
   // A bot message is: one collapsible status line, a row of result pills, the answer text, quick replies, sources.
   function botMsg() {
     const el = document.createElement('div'); el.className = 'msg bot'; msgs.appendChild(el);
-    const m = { el, chips: {}, raw: '', tools: 0, pills: {}, start: Date.now() };
+    const m = { el, chips: {}, raw: '', tools: 0, pills: {}, start: Date.now(), userText: state.lastUserText || '' };
     el.innerHTML = `<details class="act"><summary><span class="st run"></span><span class="lbl">Thinking</span><span class="cnt"></span></summary><div class="steps"></div></details>
       <div class="strip" hidden></div><div class="md"></div><div class="tail"></div>`;
     m.act = $('.act', el); m.steps = $('.steps', el); m.strip = $('.strip', el); m.text = $('.md', el); m.tail = $('.tail', el);
@@ -1039,7 +1075,7 @@
       case 'choices': m.choices = ev; break;
       case 'graph': m.graphQuestion = ev.graph.question; state.graph = ev.graph; renderGraph(); step('frame', 'done');
         if (m.pill) m.pill('graph', `<b>Graph</b> ${ev.graph.nodes.length} factors`, () => switchTab('frame')); break;
-      case 'scope': state.scope = ev.scope; renderScope(); step('scope', 'done'); if (m.pill) {
+      case 'scope': state.scope = ev.scope; m.scopeSet = true; renderScope(); step('scope', 'done'); if (m.pill) {
         const s = ev.scope; const t0 = String(s.time_start || '').slice(0, 7), t1 = String(s.time_end || '').slice(0, 7);
         m.pill('scope', `<b>Scope</b> ${esc((s.extent_name || 'Study area').split(',')[0])} · ${esc(t0)}${t1 && t1 !== t0 ? '–' + esc(t1) : ''}${s.spatial_resolution_m ? ' · ' + esc(s.spatial_resolution_m) + ' m' : ''}`,
           () => { switchTab('frame'); setTimeout(() => $('#scopeCard').scrollIntoView({ behavior: 'smooth' }), 60); });
@@ -1083,6 +1119,7 @@
           const box = m.seg('choices');
           m.choices.options.forEach((o) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { box.classList.add('used'); send(o); }; box.appendChild(b); });
         }
+        if (m.scopeSet && !m.failed && m.el) earthNote(m);
         if (m.graphQuestion && !m.failed && m.el) {
           $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
           const row = directionChips(m.graphQuestion, false); row.classList.add('refine-row'); m.tail.appendChild(row);
@@ -1274,7 +1311,7 @@
     const a = new Set(s.assumed || []); const tag = (k) => a.has(k) ? '<span class="assumed" title="Y-finder chose this default; edit it if it is wrong">default</span>' : '';
     el.innerHTML = `<h4>Scope <button class="btn primary" id="scopeSave" type="button">Update fit</button></h4>
       <div class="scope-grid">
-        <label>Area${tag('extent')}</label><div>${esc(s.extent_name || '')} <a href="#" id="scopeZoom" class="small">zoom</a></div>
+        <label>Area${tag('extent')}</label><div>${esc(s.extent_name || '')} <a href="#" id="scopeZoom" class="small">zoom</a>${earthUrl(s.bbox) ? ` · <a href="${esc(earthUrl(s.bbox))}" id="scopeEarth" class="small" target="_blank" rel="noopener" title="${esc(EARTH_TIP)}">past images (Google Earth)</a>` : ''}</div>
         <label for="sc_t0">From${tag('time')}</label><input id="sc_t0" value="${esc(s.time_start || '')}" placeholder="YYYY or YYYY-MM-DD">
         <label for="sc_t1">To</label><input id="sc_t1" value="${esc(s.time_end || '')}" placeholder="YYYY or YYYY-MM-DD">
         <label for="sc_res">Detail (m)${tag('resolution')}</label><input id="sc_res" type="number" min="0" step="any" value="${esc(s.spatial_resolution_m ?? '')}" placeholder="blank = reporting units">
@@ -2217,7 +2254,7 @@
   }
   function clearView() {
     state.pending.length = 0;
-    [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null;
+    [...state.layers.keys()].forEach(removeLayer); state.removed.clear(); state.undoId = null; state.earthShown = null;
     Object.assign(state, { graph: null, scope: null, picks: [], methods: [], nextSteps: [], conv: null, previews: {} });
     clearTimeout(state.pvTimer); state.pvGen = (state.pvGen || 0) + 1;
     state.explore = null; state.xSeen = false; clearTimeout(state.xTimer); state.xGen = (state.xGen || 0) + 1; xMarkers([]);
@@ -2489,13 +2526,13 @@
 
 **How it works (tri-projection).** Y-finder turns a research question into an *influence graph* of factors, agrees a *scope* with you (area, time window, resolution, unit of analysis), then searches for *data* and labels how each source fits that scope. The fit labels come from catalog metadata and simple rules, not from the language model.
 
-**Where the data comes from.** ${state.config ? Number(state.config.catalog.counts?.total || 0).toLocaleString() : '3,000+'} catalog cards: hand-curated cards (some with Yale access routes), Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in [GeoLibre](https://geolibre.app/), World Bank indicators, and public catalogs collected ahead of time (STAC catalogs, ArcGIS Online and Hub, NASA Earthdata, HDX, university map libraries and AWS Open Data). Live searches cover Yale Dataverse, Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (including Connecticut Open Data), Planetary Computer imagery and the web (DeepSeek search).
+**Where the data comes from.** ${state.config ? Number(state.config.catalog.counts?.total || 0).toLocaleString() : '3,000+'} catalog cards: hand-curated cards (some with Yale access routes), Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in [GeoLibre](https://geolibre.app/), World Bank indicators, and public catalogs collected ahead of time (STAC catalogs, ArcGIS Online and Hub, NASA Earthdata, HDX, university map libraries and AWS Open Data). Live searches cover Yale Dataverse, Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (including Connecticut Open Data), Planetary Computer imagery and the web.
 
 **Maps and tables.** Many factors are measured by tables (statistics, surveys, records) as well as maps; Y-finder looks for both and marks tables with a *Table* badge.
 
 **Previews.** For each recommended dataset Y-finder draws an online map service directly, or downloads a small slice for your study area (up to 100 MB) and shows it on the map or as a table preview with a CSV. Licensed and account-only sources say why there is no preview.
 
-**Map and GIS.** Layers you see can be downloaded as GeoJSON, or opened in [GeoLibre](https://web.geolibre.app/) with *Full GIS*. Influence graphs export to [Research Architect](https://app.researcharchitect.ai/).
+**Map and GIS.** Layers you see can be downloaded as GeoJSON, or opened in [GeoLibre](https://web.geolibre.app/) with *Full GIS*. *Past images* (in the Scope card and the Layers panel) opens the study area or the map view in [Google Earth](https://earth.google.com/web/) on the web, where *Historical imagery* and *Timelapse* compare images over the years. Influence graphs export to [Research Architect](https://app.researcharchitect.ai/).
 
 **Access handbooks.** Each data source can have a handbook in the style of an Agent Skill: access route, endpoint, a Python example and pitfalls. It extends the handbooks of [LLM-Find](https://github.com/gladcolor/llm-find).
 

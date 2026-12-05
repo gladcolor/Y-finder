@@ -475,6 +475,8 @@ body.collapsed .layers-box { left: 12px; }
   font-size: 11px; font-weight: 600; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
 .layer-panel { position: absolute; left: 0; bottom: 72px; width: 340px; max-height: 50vh; overflow-y: auto; background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 10px 12px; }
 .lp-head { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; }
+.lp-head .lp-link { font-size: 11.5px; font-weight: 400; }
+.tail .earth-note { margin-top: 8px; font-size: 12px; line-height: 1.45; }
 .lrow { display: flex; align-items: flex-start; gap: 7px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
 .gl { width: 20px; height: 16px; flex: none; display: inline-block; vertical-align: middle; overflow: visible; }
 .lrow .gl { margin-top: 1px; }
