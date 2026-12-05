@@ -561,3 +561,15 @@ def test_index_browse_pages_and_skips_absent_values(tmp_path, monkeypatch):
     monkeypatch.setattr(Index, 'connect', lambda self: opened.append(1) or real(self))
     assert ix.search([], kind='tool') == [] and ix.search([], access='yale') == [] and opened == []
 
+
+def test_warm_reads_the_filter_values_once_per_index_file(tmp_path, monkeypatch):
+    from yfinder import catalog_index
+    p = tmp_path / 'cards.jsonl'
+    p.write_text(json.dumps(sample()), encoding='utf-8')
+    db = tmp_path / 'index.sqlite'
+    build_index([p], db)
+    monkeypatch.setenv('YFINDER_CATALOG_INDEX', str(db))
+    kinds, access = catalog_index.warm()
+    assert kinds == {'dataset'} and access
+    assert any(k[0] == str(db) for k in catalog_index._values_cache)
+
