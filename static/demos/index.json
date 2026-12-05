@@ -950,13 +950,14 @@
    "shows": [
     "No place given: a starting area, then US counties",
     "Health estimates by county from CDC PLACES",
-    "Mobility as GPS and trip indexes, not hours",
+    "Partial home-dwell data and the missing 2022 measurements",
+    "On-demand search for paid mobility data and Yale access routes",
     "Area patterns kept apart from individual behavior"
    ],
    "recorded": "2026-12-04",
    "model": "gpt-6.1-terra",
    "theme": "health",
-   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, the Bureau of Transportation Statistics' daily mobility statistics (people staying home, trips per person), the Opportunity Insights GPS mobility index and Census commuting data."
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi SafeGraph home-dwell metrics, BTS daily mobility statistics, Census controls, and a paid search for data that could fill the 2022 mobility gap."
   },
   {
    "id": "refine_student",
