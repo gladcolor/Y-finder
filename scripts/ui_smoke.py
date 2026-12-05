@@ -271,6 +271,9 @@ def style_checks(page):
     page.reload()
     page.wait_for_selector(".msg.bot .fb")
     page.wait_for_function("(id) => !!document.querySelector(`#layerList .lrow[data-id='${id}'] svg.gl`)", arg=lid, timeout=60_000)
+    # Another layer can redraw the list while this GeoJSON is still fetching.
+    # Its provisional glyph exists before addLayer restores the saved style.
+    page.wait_for_function("(id) => !!YF.state.layers.get(id)?.sty", arg=lid, timeout=60_000)
     check("#123456" in glyph(), "a reload keeps the style")
     page.click("#btnLayers")
     page.wait_for_timeout(300)
@@ -405,6 +408,161 @@ def refine_checks(browser, base, errors):
     ctx.close()
 
 
+def graph_reading_checks(browser, base, errors):
+    """Real replay and restored findings, then a search through the normal chat stream.
+
+    The current recordings contain no relate findings, so restore deterministic
+    preview findings over the real mobility demo without changing its recording.
+    """
+    ctx = browser.new_context(viewport={"width":1440,"height":950})
+    ctx.add_init_script("window.YF_TEST=true; sessionStorage.setItem('yf_demo_speed','100'); localStorage.setItem('yf_explore_auto','0')")
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('graph reading: ' + str(e)))
+    page.goto(base)
+    check(page.locator('#graphReading:visible').count() == 0, 'no graph explanation before a graph exists')
+    from demo_text_check import scan
+    page.evaluate("""() => {
+        const el=document.createElement('section'); el.id='text-check-fixture';
+        el.innerHTML='<span>undefined s</span><span>$NaN</span><span>[object Object]</span><span>(null)</span>'
+          +'<a href="">Empty</a><a href="/undefined">Missing</a><img src="/null">'
+          +'<span hidden>Infinity</span><span>A null hypothesis test</span>';
+        document.body.append(el);
+    }""")
+    found = scan(page, 'fixture', 'Chat')
+    check(len(found) == 7, 'text sweep detects visible broken values and targets, ignoring hidden text and null hypothesis')
+    page.locator('#text-check-fixture').evaluate('e=>e.remove()')
+    thumb_source = (ROOT / 'static/app.js').read_text(encoding='utf-8').split('  function thumbSVG(',1)[1].split('\n  //',1)[0].strip()
+    thumb_result = page.evaluate("""source => {
+        try {
+          const thumb=new Function('return (function thumbSVG('+source+')')();
+          const ring=Array.from({length:200000},(_,i)=>[Math.cos(i/1000),Math.sin(i/1000)]);
+          const svg=thumb({features:[{geometry:{type:'Polygon',coordinates:[ring]}}]},'#123456');
+          return svg.startsWith('<svg') && !/NaN|Infinity/.test(svg);
+        } catch { return false; }
+    }""",thumb_source)
+    check(thumb_result, 'detailed geometry produces a finite thumbnail without overflowing the argument stack')
+    page.goto(base + '?demo=mobility_health')
+    page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
+    page.click('.tabs button[data-tab="frame"]')
+    check(page.locator('#graphReading').is_visible(), 'demo renders graph explanation')
+    if not page.locator('#graphReading').count():
+        ctx.close()
+        return
+    # Build findings from real graph links, including an indirect pair.
+    sample = page.evaluate("""() => {
+        const g=YF.state.graph, es=g.edges.slice(0,2);
+        const fs=es.map((e,i)=>({id:'reading-'+i,kind:'relate',edge:[e.source,e.target],rho:i ? .01 : .55,
+          chart:i ? null : {type:'groups',inside:[],outside:[]},n:40,headline:'Preview comparison',detail:'Sample only'}));
+        const outcome=g.nodes.find(n=>n.id===g.outcome || n.role==='outcome');
+        const c=YF.state.conv; c.explore={status:'done',findings:fs,synthesis:{summary:'A preview lead to check.'}};
+        // Deliberate missing outcome to exercise the search entry point even
+        // when a newer recording happens to have data for every core factor.
+        for (const t of c.turns) for (const ev of t.ev) if (ev.type==='graph')
+          ev.graph.nodes.filter(n=>n.id===outcome.id).forEach(n=>n.data_coverage='uncovered');
+        localStorage.setItem('yf_conversations_v1',JSON.stringify([c]));
+        return {outcome:outcome.label,findings:fs};
+    }""")
+    page.goto(base + '?test=1')
+    page.wait_for_function('YF.state.explore?.findings?.length === 2')
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check(sample['outcome'] in text, 'explanation names restored outcome')
+    labels = page.evaluate("YF.state.cy.edges('.tested').map(e=>e.data('rl'))")
+    check(len(labels) == 2 and all(label in text for label in labels), 'tested prose matches graph numeric labels')
+    check('strong difference' in text and 'higher inside' in text and 'no clear relationship' in text and 'across 40 places' in text,
+          'tested prose includes strength, effect direction and sample size')
+    page.locator('#graphReading a').click()
+    check(page.locator('#tab-insights').evaluate("e=>e.classList.contains('on')"), 'explanation links to Insights')
+    page.click('.tabs button[data-tab="frame"]')
+    requests = []
+    def fake_chat(route):
+        requests.append(route.request.post_data_json)
+        check(page.locator('#graphReading button').is_disabled(), 'graph search is disabled while a turn runs')
+        events = [dict(type='text',delta='Search received.'),dict(type='done',elapsed=1,usage={})]
+        route.fulfill(status=200,content_type='text/event-stream',body=''.join('data: '+json.dumps(e)+'\n\n' for e in events))
+    page.route('**/api/chat', fake_chat)
+    button = page.locator('#graphReading button')
+    label = button.inner_text().removeprefix('Search data for ')
+    button.click()
+    page.wait_for_function('!YF.state.busy')
+    check(bool(requests) and requests[-1]['message'].startswith('Find data for "'+label+'":'), 'graph search button sends a chat turn')
+    check(not button.is_disabled(), 'graph search is enabled after a turn ends')
+    # A synthesis-only or chart-type update must refresh prose even when rho is unchanged.
+    updated = dict(status='done',findings=sample['findings'])
+    updated['findings'][0]['chart'] = None
+    page.route('**/api/session/*/explore', lambda route: route.fulfill(json=updated))
+    page.click('.tabs button[data-tab="insights"]')
+    page.locator('#insHead [data-xa=start]').click()
+    page.wait_for_function("!YF.state.explore.synthesis")
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check('ρ +0.55' in text and page.locator('#graphReading a').count() == 0,
+          'same-value finding type and synthesis changes refresh prose')
+    check(page.evaluate("YF.state.cy.edges('.tested').some(e=>e.data('rl')==='ρ +0.55')"),
+          'same-value finding type update refreshes graph label')
+    graph = dict(question='Hub and thresholds',outcome='o',nodes=[
+        dict(id=i,label=label,core=True,data_coverage='covered')
+        for i,label in [('a','Upstream A'),('b','Upstream B'),('h','Hub'),('z','Upstream Z'),('o','Outcome')]],
+        edges=[dict(source=a,target=b) for a,b in [('a','b'),('b','h'),('z','h'),('h','o')]])
+    def fixture_chat(route):
+        events = [dict(type='graph',graph=graph),dict(type='done',elapsed=1,usage={})]
+        route.fulfill(content_type='text/event-stream',body=''.join('data: '+json.dumps(e)+'\n\n' for e in events))
+    page.unroute('**/api/chat', fake_chat)
+    page.route('**/api/chat', fixture_chat)
+    page.evaluate("YF.state.picks=[]; YF.send('Hub fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check('Hub is the hub: 3 factors lead into it on the way to the outcome.' in text and 'Data:' not in text
+          and 'Checked on' not in text, 'hub counts distinct upstream factors and no picks shows only graph structure')
+    findings = [dict(id='cut-'+str(i),kind='relate',edge=[e['source'],e['target']],rho=value,headline='Threshold',detail='Sample')
+                for i,(e,value) in enumerate(zip(graph['edges'],[.099,.1,.3,-.5]))]
+    page.evaluate("fs=>{YF.state.picks=[{}]; YF.state.explore={status:'done',findings:fs};}", findings)
+    page.evaluate("YF.send('Threshold fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check(all(w in text for w in ['no clear relationship','weak relationship','moderate relationship','strong relationship'])
+          and text.index('ρ -0.5') < text.index('ρ +0.3') < text.index('ρ +0.1') < text.index('ρ +0.099'),
+          'strength boundaries and descending absolute-value ordering')
+    check('higher Hub goes with lower Outcome' in text and page.locator('#graphReading button').count() == 0,
+          'negative rank direction and fully covered core has no search')
+    findings.append(dict(id='indirect',kind='relate',edge=['a','o'],rho=.9,headline='Indirect',detail='Sample'))
+    page.evaluate("fs=>YF.state.explore.findings=fs",findings)
+    page.evaluate("YF.send('Indirect fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check('compared through other factors' in text and 'ρ +0.099' not in text,
+          'indirect comparisons are named and limited to four tested links')
+    graph['edges'].append(dict(source='h',target='b'))
+    page.evaluate("YF.send('Cycle fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    check('3 factors lead into it, and it leads to 1 other' in page.locator('#graphReading').inner_text(),
+          'cycles terminate without duplicate ancestor counts')
+    graph.pop('outcome')
+    graph['edges'] = [dict(source='a',target='o')]
+    # Remove the other isolated nodes so the unambiguous sink is the outcome.
+    graph['nodes'] = [n for n in graph['nodes'] if n['id'] in ('a','o')]
+    page.evaluate("YF.send('Sink fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    check('Outcome is the outcome.' in page.locator('#graphReading').inner_text(), 'sink fallback identifies an unmarked outcome')
+    graph['nodes'][0]['data_coverage'] = 'uncovered'
+    page.evaluate("YF.send('Core gap fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    check(page.locator('#graphReading button').inner_text() == 'Search data for Upstream A'
+          and "can't be tested end to end" not in page.locator('#graphReading').inner_text(),
+          'covered outcome searches the first uncovered core factor without an outcome warning')
+    graph['nodes'][0]['data_coverage'] = 'partial'
+    page.evaluate("YF.send('Partial core fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    text = page.locator('#graphReading').inner_text()
+    check(page.locator('#graphReading button').count() == 0 and '1 factor fully covered, 1 partly covered.' in text
+          and 'Every core factor has data.' in text, 'partial core has data and needs no missing-data button')
+    page.evaluate("YF.state.picks=[]; YF.send('No datasets fixture')")
+    page.click('.tabs button[data-tab="frame"]')
+    check('Checked on' not in page.locator('#graphReading').inner_text() and 'Data:' not in page.locator('#graphReading').inner_text(),
+          'existing findings remain hidden until datasets are checked')
+    ctx.close()
+
+
 def paid_checks(browser, base, errors):
     """Both paid entry points, gaps, errors and persistence through the real UI."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 1000})
@@ -486,6 +644,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         paid_checks(b, base, errors)
+        graph_reading_checks(b, base, errors)
         refine_checks(b, base, errors)
         ctx = b.new_context(viewport={"width": 1600, "height": 900})
         ctx.add_init_script("try { sessionStorage.setItem('yf_demo_speed', '100'); } catch (e) {}")  # replay at once
@@ -563,7 +722,10 @@ def main():
                   "No and its comment share one id and name their own turn")
 
         page.click("#btnLayers")
-        page.wait_for_timeout(400)
+        # Restoring text finishes before the map style and GeoJSON fetches.
+        # Wait for actual layers rather than sampling an empty/provisional list.
+        page.wait_for_function("""() => YF.state.mapReady && !YF.state.pending.length && YF.state.layers.size > 0
+            && [...YF.state.layers.values()].every(e => e.sty && e.ids.length)""", timeout=60_000)
         lrows = page.evaluate("""() => [...document.querySelectorAll('#layerList .lrow')].map(r => ({
             glyph: (r.querySelector('svg.gl') || {}).getAttribute ? r.querySelector('svg.gl').getAttribute('aria-label') : null,
             eye: Math.round(r.querySelector('[data-act=vis]').getBoundingClientRect().left),

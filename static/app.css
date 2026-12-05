@@ -418,6 +418,11 @@ body.wide .how { grid-template-columns: repeat(4, 1fr); }
 .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); display: inline-block; }
 .node-info { border: 1px solid var(--card-line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 13px; line-height: 1.45; background: #fff; box-shadow: var(--lift-1); }
 .node-info h4 { margin: 0 0 4px; font-size: 14px; }
+.graph-reading { border: 1px solid var(--card-line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: #fff; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.graph-reading p { margin: 0 0 5px; }
+.graph-reading p:last-child { margin-bottom: 0; }
+.graph-reading .btn { white-space: normal; text-align: left; padding: 4px 8px; font-size: inherit; }
+.graph-reading a { display: block; margin-top: 4px; }
 .scope-card { border: 1px solid var(--card-line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: #fff; box-shadow: var(--lift-1); }
 .scope-card h4 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
 .scope-grid { display: grid; grid-template-columns: 96px 1fr; gap: 6px 8px; align-items: center; font-size: 13px; }
