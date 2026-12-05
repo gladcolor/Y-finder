@@ -1,6 +1,6 @@
 # Demo case results
 
-Table updated 2026-12-04 19:09; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
+Table updated 2026-12-04 19:12; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
 
 | Case | Checks passed | Seconds | Failed checks | Recorded |
 |---|---|---|---|---|
