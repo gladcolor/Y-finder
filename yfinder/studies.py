@@ -323,7 +323,7 @@ def run(s):
             rows.extend(record(w, 'OpenAlex') for w in future.result())
         except requests.RequestException as e:
             if getattr(getattr(e, 'response', None), 'status_code', None) == 429:
-                warnings.append('OpenAlex is rate limited. These results may be incomplete. Please try again later.')
+                warnings.append('OpenAlex is busy or its free daily allowance is used up, so these results come mostly from the web search. Try again later.')
             else:
                 warnings.append('An OpenAlex search was unavailable.')
     oa_count = len(merge(rows, limit=None))

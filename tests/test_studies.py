@@ -253,7 +253,7 @@ def test_openalex_rate_limit_is_visible(monkeypatch):
     monkeypatch.setattr(studies, 'openalex', limited)
     monkeypatch.setattr(websearch, 'search', lambda *a, **kw: [])
     result = list(studies.run(s))[-1]['result']
-    assert any('rate limited' in w for w in result['warnings'])
+    assert any('free daily allowance' in w for w in result['warnings'])
     assert result['studies'] == []
 
 
