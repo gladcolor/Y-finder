@@ -639,6 +639,9 @@ def h_map_catalog_layer(s: Session, a: dict):
             raise ToolError("Use a valid imagery date in YYYY-MM-DD format")
     ref = str(a.get("ref") or "").strip()
     it = catalog_mod.load().get(ref)
+    from .arcgis_access import blocked_reason
+    if it and blocked_reason(it):  # ArcGIS subscriber or premium content: needs an organizational account
+        raise ToolError(blocked_reason(it))
     if not it or not mappable(it):
         raise ToolError("Only catalog items marked \"map\": true in search_catalog (GeoLibre maps and services, "
                         "curated cards with a map service) can be drawn this way")

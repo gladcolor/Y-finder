@@ -92,7 +92,7 @@ def test_restricted_cards_cannot_draw_or_preview(name, monkeypatch):
     assert not s.layers
     monkeypatch.setattr(agent.catalog_mod, 'load', lambda: SimpleNamespace(get=lambda ref: card))
     assert not agent.mappable(card)
-    with pytest.raises(agent.ToolError):
+    with pytest.raises(agent.ToolError, match='organizational account'):
         agent.h_map_catalog_layer(s, {'ref': card['id']})
 
 
