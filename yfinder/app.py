@@ -23,6 +23,29 @@ from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, jani
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 from .config import REFINE_RATE_PER_HOUR, REFINE_DAILY_CAP
+from . import studies
+from .config import STUDIES_RATE_PER_HOUR, STUDIES_DAILY_CAP
+
+_studies_rate: dict[str, deque] = defaultdict(deque)
+_studies_day = {'date': time.strftime('%Y-%m-%d'), 'n': 0}
+
+
+def _allow_studies():
+    now = time.time()
+    with _rate_lock:
+        today = time.strftime('%Y-%m-%d')
+        if _studies_day['date'] != today:
+            _studies_day.update(date=today, n=0)
+        if _studies_day['n'] >= STUDIES_DAILY_CAP:
+            return 'Similar studies reached today\'s usage limit. Try again tomorrow.'
+        q = _studies_rate[_client_ip()]
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if len(q) >= STUDIES_RATE_PER_HOUR:
+            return 'Many study searches this hour. Please wait a few minutes.'
+        q.append(now)
+        _studies_day['n'] += 1
+    return None
 
 _rate: dict[str, deque] = defaultdict(deque)
 _day = {"date": time.strftime("%Y-%m-%d"), "n": 0}
@@ -308,6 +331,44 @@ def create_app() -> Flask:
         return Response(stream_with_context(gen()), mimetype="text/event-stream",
                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+    @app.post('/api/studies')
+    def similar_studies():
+        _check_code()
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get('sid'), str):
+            return jsonify(error='Give a valid session.'), 400
+        s = session.peek(body['sid'])
+        if not s or not s.graph or not s.graph.get('nodes'):
+            return jsonify(error='Ask a research question first.'), 400
+        if not s.studies_lock.acquire(blocking=False):
+            return jsonify(error='A study search is already running.'), 409
+        limit = _allow_studies()
+        if limit:
+            s.studies_lock.release()
+            return jsonify(error=limit), 429
+
+        released = False
+        def release():
+            nonlocal released
+            if not released:
+                released = True
+                s.studies_lock.release()
+
+        def gen():
+            try:
+                for ev in studies.run(s):
+                    s.last = time.time()
+                    yield 'data: ' + json.dumps(ev, ensure_ascii=False) + '\n\n'
+            except Exception:
+                app.logger.exception('Study search failed')
+                yield 'data: ' + json.dumps(dict(type='error', message='Could not find studies. Please try again.')) + '\n\n'
+            finally:
+                release()
+        response = Response(stream_with_context(gen()), mimetype='text/event-stream',
+                            headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+        response.call_on_close(release)
+        return response
+
     @app.post('/api/refine')
     def refine_question():
         _check_code()
@@ -425,7 +486,8 @@ def create_app() -> Flask:
             return jsonify(results=[catalog.card(it, fit.assess(it, sc) if sc else None) for it in items[:limit]],
                            more=len(items) > limit)
         # words: the best matches in one list (the ranking depends on the list's length, so it is not paged)
-        res = cat.search(q, kind=kind, access=access, limit=limit, scope=s.scope if s else None, source=source)
+        options = {'semantic': False} if request.args.get('keywords_only') == '1' else {}
+        res = cat.search(q, kind=kind, access=access, limit=limit, scope=s.scope if s else None, source=source, **options)
         return jsonify(results=res, more=False)
 
     @app.get("/api/catalog/item")
@@ -520,6 +582,7 @@ def create_app() -> Flask:
 
     @app.get("/api/session/<sid>")
     def session_state(sid):
+        _check_code()
         s = session.peek(sid)
         if not s:
             return jsonify(error="Not found"), 404
@@ -699,6 +762,7 @@ def create_app() -> Flask:
         s = session.get(None)
         s.graph, s.scope, s.picks, s.methods = fs["graph"], fs["scope"] or {}, fs["picks"], fs["methods"]
         s.next_steps = fs.get("next_steps", [])
+        s.studies = studies.restore(fs.get('studies', []))
         s.prev_response_id, s.model, s.turns = fs.get("prev_response_id"), fs.get("model"), 1
         s.citations = set()
         # Recordings are trusted server files, unlike browser restore bodies.

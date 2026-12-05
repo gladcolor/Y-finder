@@ -1121,6 +1121,8 @@ def restore(s: Session, b: dict) -> None:
     The client sends the end state it shows (graph, scope, picks, layers) plus a short recap of the last turns.
     Everything is size-limited and re-checked: catalog picks get their catalog metadata back, layers must be
     files in this server's layer store (or https tiles), and a bad response id is dropped."""
+    from . import studies
+    s.studies = studies.restore(b.get('studies'))
     b = _plain(b) or {}
     g = b.get("graph")
     if isinstance(g, dict) and isinstance(g.get("nodes"), list) and isinstance(g.get("edges"), list):

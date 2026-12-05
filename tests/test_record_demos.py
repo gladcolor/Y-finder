@@ -61,3 +61,18 @@ def test_refine_recording_checks_its_choice_and_source_retention():
     picks = next(e['picks'] for e in reversed(turn['events']) if e['type'] == 'recommendations')
     assert refs & {p['ref'] for p in picks}
     assert d['refine_validation']['retained']
+
+
+def test_recorder_preserves_explicit_studies_step(tmp_path, monkeypatch):
+    monkeypatch.setattr(record_demos, 'OUT', str(tmp_path))
+    result = dict(question='Trees?', studies=[], groups=[], cost_usd=.012)
+    def run(s):
+        s.studies = [result]
+        yield dict(type='studies', result=result)
+    monkeypatch.setattr(record_demos.studies, 'run', run)
+    case = dict(id='studies_test', title='Study test', field='Environment', who='Researcher',
+                shows=[], checks={}, steps=[dict(type='studies')])
+    record_demos.record(case, 'gpt-6.1-terra')
+    saved = json.loads((tmp_path / 'studies_test.json').read_text(encoding='utf-8'))
+    assert saved['steps'][0]['events'] == [dict(type='studies', result=result)]
+    assert saved['final_state']['studies'] == [result]

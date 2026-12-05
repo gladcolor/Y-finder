@@ -48,6 +48,7 @@
     <button data-tab="frame" role="tab">Frame</button>
     <button data-tab="data" role="tab">Data <span id="nData" class="count" hidden></span></button>
     <button data-tab="insights" role="tab" title="What Y-finder finds when it explores the previews">Insights <span id="nIns" class="count" hidden></span></button>
+    <button id="studiesTab" data-tab="studies" role="tab" hidden>Studies <span id="nStudies" class="count" hidden></span></button>
     <button data-tab="catalog" role="tab">Catalog</button>
   </nav>
 
@@ -136,6 +137,11 @@
       <div id="insSyn"></div>
       <div id="insList"></div>
       <div id="insFoot"></div>
+    </div>
+
+    <div id="tab-studies" class="tab">
+      <div id="studiesStatus" class="muted small" role="status" aria-live="polite"></div>
+      <div id="studiesResults"></div>
     </div>
 
     <div id="tab-catalog" class="tab">

@@ -190,13 +190,13 @@ class Catalog:
         return weights
 
     def search(self, query: str, kind: str = "any", access: str = "any", limit: int = 10,
-               scope: dict | None = None, source: str = "any") -> list[dict]:
+               scope: dict | None = None, source: str = "any", semantic: bool = True) -> list[dict]:
         q = self._expand(query)
         if not q:
             return []
         phrase = re.sub(r"\s+", " ", query.lower()).strip()
         k1, b = 1.2, 0.75
-        vec = vectors.shared() if SEMANTIC else None
+        vec = vectors.shared() if SEMANTIC and semantic else None
         qv = vectors.query_vector(query) if vec is not None and len(vec) else None
         sem = vec.similarity(qv, [it["id"] for it in self.items]) if qv is not None else {}
         near = []  # harvested cards close in meaning, worldwide and inside the study area

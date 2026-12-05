@@ -19,7 +19,7 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # recordings capture the agent only; previews run live in the app
-from yfinder import agent, fit, models, refine, session  # noqa: E402
+from yfinder import agent, fit, models, refine, session, studies  # noqa: E402
 from yfinder.config import DATA_DIR  # noqa: E402
 from yfinder.personas import evaluate, record_from_events  # noqa: E402
 from yfinder.session import Session  # noqa: E402
@@ -88,6 +88,8 @@ def record(case, model):
             text = open(os.path.join(DATA_DIR, st.pop("text_file")), encoding="utf-8").read()
             s.proposal = {"name": st["name"], "text": text, "used": False}
             st["words"] = len(text.split())
+        elif st['type'] == 'studies':
+            st['events'] = list(studies.run(s))
         elif st['type'] == 'refine':
             q = st.get('question') or (s.graph or {}).get('question')
             st['question'] = q
@@ -147,7 +149,7 @@ def record(case, model):
     rec["eval"] = evaluate(rec, case.get("checks", {}))
     final = {"graph": s.graph, "scope": s.scope, "picks": s.picks, "methods": s.methods,
              "next_steps": getattr(s, "next_steps", []), "prev_response_id": s.prev_response_id, "model": model,
-             "layers": s.layers}
+             "layers": s.layers, "studies": s.studies}
     demo = {k: case[k] for k in ("id", "title", "field", "who", "shows")}
     demo.update({k: case[k] for k in ("group", "theme", "program", "program_url", "based_on") if case.get(k)})  # Yale research cases name their real program
     demo.update({"recorded": dt.date.today().isoformat(), "model": model, "seconds": round(time.time() - t0),
