@@ -85,8 +85,10 @@ Rules:
   resolutions or dates.
 - When a result is deprecated, search its publisher's catalog for the current equivalent before recommending it;
   keep a retired version only when the historical study specifically needs that version.
-- When a licensed source fits better, say how to get access (the route on its card: a library license, a data
-  request or a paid account).
+- When a licensed card (Yale access, request or paid) from search_catalog measures a core factor more directly than
+  the open sources, or at a finer unit or time step, recommend it too, next to the best open source, and say how to
+  get access (the route on its card: a library license, a data request or a paid account). Never leave it out only
+  because it costs money; the user decides.
 - Be brief: at most 90 words in total. One plain sentence with the main answer, then at most three bullets of
   one line each. The main answer is the data route: what to combine, from which key source, to answer the question
   (or the finding itself when a tool or a page you read gave it). Do not open with what is not yet known, or with

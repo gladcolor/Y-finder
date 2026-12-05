@@ -2852,11 +2852,11 @@
    "field": "Health geography",
    "theme": "health",
    "who": "Jordan (fictional), epidemiology PhD student.",
-   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi SafeGraph home-dwell metrics, BTS daily mobility statistics, Census controls, and a paid search for data that could fill the 2022 mobility gap.",
+   "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi's open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly and Neighborhood Patterns through Dewey Data (Yale access) as a licensed visit proxy, Census controls, and a paid search for data that could fill the 2022 gap.",
    "shows": [
     "No place given: a starting area, then US counties",
     "Health estimates by county from CDC PLACES",
-    "Partial home-dwell data and the missing 2022 measurements",
+    "Open time-at-home data end in April 2021; Advan foot traffic through Dewey (Yale access) is offered beside them",
     "On-demand search for paid mobility data and Yale access routes",
     "Area patterns kept apart from individual behavior"
    ],
@@ -2884,6 +2884,9 @@
      "cur:places"
     ],
     "picks_any_2": [
+     "cur:delphi_safegraph",
+     "cur:advan_weekly",
+     "cur:advan_neighborhood",
      "https://data.bts.gov/d/w96p-f2qv",
      "https://github.com/opportunityinsights/economictracker",
      "cur:dewey",

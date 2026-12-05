@@ -1,6 +1,6 @@
 # Demo case results
 
-Table updated 2026-12-04 19:31; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
+Table updated 2026-12-04 19:49; each row gives its recording date and model. Checks are defined in yfinder/data/demo_cases.json and scored by yfinder/personas.py.
 
 | Case | Checks passed | Seconds | Failed checks | Recorded |
 |---|---|---|---|---|
@@ -55,5 +55,5 @@ Table updated 2026-12-04 19:31; each row gives its recording date and model. Che
 | beijing_olympics | 9/9 | 91 | none | 2026-12-04 gpt-6.1-terra |
 | catalog_arizona | 6/6 | 94 | none | 2026-12-04 gpt-6.1-terra |
 | az_snowbirds | 6/6 | 107 | none | 2026-12-04 gpt-6.1-terra |
-| mobility_health | 7/7 | 221 | none | 2026-12-04 gpt-6.1-terra |
+| mobility_health | 7/7 | 229 | none | 2026-12-04 gpt-6.1-terra |
 | refine_student | 3/3 | 68 | none | 2026-12-04 gpt-6.1-terra |
