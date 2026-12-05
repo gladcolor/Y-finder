@@ -663,7 +663,8 @@ def studies_checks(browser, base, errors):
     page.click('#btnStudies')
     page.wait_for_selector('.study-card')
     check(len(requests) == 1 and page.locator('#studiesTab').is_visible(), 'one click starts exactly one study request and reveals tab')
-    check(page.locator('.studies-data').is_visible() and 'Data used most often' in page.locator('.studies-data').inner_text(), 'study data summary renders')
+    check(page.locator('.studies-data').is_visible() and 'Data named in these studies' in page.locator('.studies-data').inner_text(),
+          'study data summary renders (one study per source: "named", not "most often")')
     check('Landsat' in page.locator('.study-card').inner_text(), 'study card includes extracted data and methods')
     saved = page.evaluate('({sid:YF.state.sid,graph:YF.state.graph,scope:YF.state.scope,picks:YF.state.picks,methods:YF.state.methods,studies:YF.state.studies,turns:1,layers:[]})')
     page.screenshot(path=str(shots / 'studies-desktop.png'))

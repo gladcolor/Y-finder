@@ -194,6 +194,7 @@ def test_interrupted_search_keeps_web_cost(monkeypatch):
         return []
     monkeypatch.setattr(websearch, 'search', search)
     gen = studies.run(s)
+    assert next(gen)['text'] == 'Choosing search words'
     assert next(gen)['text'] == 'Searching OpenAlex'
     assert next(gen)['text'] == 'Searching the web for studies'
     assert next(gen)['text'] == 'Checking studies found on the web'
@@ -262,8 +263,9 @@ def test_openalex_key_is_sent_but_never_cached_or_in_errors(monkeypatch):
     studies._cache.clear()
     def get(url, **kw):
         calls.append(kw)
-        return Obj(status_code=429 if len(calls) == 1 else 200, json=lambda: dict(results=[work()]))
+        return Obj(status_code=429 if len(calls) <= 2 else 200, headers={}, json=lambda: dict(results=[work()]))
     monkeypatch.setattr(studies.requests, 'get', get)
+    monkeypatch.setattr(studies.time, 'sleep', lambda s: None)
     monkeypatch.setattr(studies, 'openalex_key', lambda: 'k-secret')
     try:
         studies.openalex(dict(search='trees'))
@@ -279,4 +281,57 @@ def test_selection_prompt_does_not_pad_with_weak_matches():
     text = studies.prompt({'question': 'q', 'nodes': []}, {}, [])
     assert 'fewer than 10 is fine' in text and 'never add weak matches' in text
     assert 'minItems' not in studies.SCHEMA['properties']['studies']
+
+
+def test_model_written_terms_search_titles_and_abstracts(monkeypatch):
+    s = Session('termsrun', graph=dict(question='Mobility and health?', outcome='o', nodes=[
+        dict(id='o', label='Obesity, diabetes and depression', core=True),
+        dict(id='m', label='Time spent away from home', core=True)]),
+        scope=dict(place='Contiguous United States; Alaska and Hawaii require separate runs'))
+    monkeypatch.setenv('YFINDER_STUDIES_TERMS', '1')
+    seen, searched = [], []
+    monkeypatch.setattr(studies, 'openalex', lambda p: seen.append(p) or [work()])
+    monkeypatch.setattr(websearch, 'search', lambda q, *a, **kw: searched.append(q) or [])
+    def create(**kw):
+        if kw['text']['format']['name'] == 'study_searches':
+            assert 'Alaska and Hawaii' in kw['input']  # given as data; the prompt says never to copy scope notes
+            return Obj(output_text=json.dumps(dict(queries=['("human mobility" OR "time at home") AND (depression, OR obesity)'],
+                       web_query='human mobility and obesity depression studies')),
+                       usage=Obj(input_tokens=400, output_tokens=60, input_tokens_details=None))
+        return Obj(output_text=json.dumps(dict(studies=[extraction()])),
+                   usage=Obj(input_tokens=1000, output_tokens=500, input_tokens_details=None))
+    monkeypatch.setattr(websearch, 'client', lambda: Obj(responses=Obj(create=create)))
+    result = list(studies.run(s))[-1]['result']
+    assert seen == [dict(filter='title_and_abstract.search:("human mobility" OR "time at home") AND (depression OR obesity),'
+                                 'type:article,has_abstract:true,from_publication_date:2005-01-01')]
+    assert searched == ['human mobility and obesity depression studies']
+    assert result['usage']['terms_usage']['input'] == 400 and result['cost_usd'] > 0
+
+
+def test_code_queries_drop_scope_notes():
+    g = dict(question='q', nodes=[dict(id='o', label='Obesity', core=True)])
+    q = studies.queries(g, dict(place='Contiguous United States; Alaska and Hawaii require separate runs'))
+    assert not any('Alaska' in x for x in q)
+
+
+def test_data_families_group_stated_names_only():
+    cards = [dict(data=[dict(name='Landsat 8 and 9 Land Surface Temperature (LST) data', canonical='Landsat 8 and 9 Land Surface Temperature (LST) data')]),
+             dict(data=[dict(name='Landsat OLI satellite data', canonical='Landsat OLI satellite data'), dict(name='aerial LiDAR data', canonical='')]),
+             dict(data=[dict(name='county-level community mobility estimates from mobile apps', canonical='')]),
+             dict(data=[dict(name='Patient Health Questionnaire', canonical='')])]
+    groups = studies.group_data(cards)
+    assert groups[0] == dict(name='Landsat', count=2)
+    names = {g['name'] for g in groups}
+    assert {'LiDAR', 'Smartphone mobility data', 'Patient Health Questionnaire'} <= names
+    assert studies.family('Medical Expenditure Panel Survey 2007') == 'MEPS' and studies.family('tree survey') == ''
+
+
+def test_openalex_retries_one_429(monkeypatch):
+    studies._cache.clear()
+    codes = [429, 200]
+    monkeypatch.setattr(studies.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(studies, 'openalex_key', lambda: None)
+    monkeypatch.setattr(studies.requests, 'get', lambda url, **kw: Obj(status_code=codes.pop(0), headers={'Retry-After': '1'},
+                        json=lambda: dict(results=[work()])))
+    assert len(studies.openalex(dict(search='retry'))) == 1 and codes == []
 

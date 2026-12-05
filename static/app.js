@@ -1633,9 +1633,9 @@
     studiesTab().hidden = false;
     $('#nStudies').hidden = false; $('#nStudies').textContent = (r.studies || []).length;
     $('#studiesStatus').textContent = `Similar studies for: ${r.question}`;
-    const groups = (r.groups || []).map((g, i) => `<li>${esc(g.name)}: ${Number(g.count)} ${Number(g.count) === 1 ? 'study' : 'studies'} <button type="button" class="linkbtn" data-study-data="${i}">Find in Y-finder</button></li>`).join('');
+    const groups = (r.groups || []).slice(0, 8).map((g, i) => `<li>${esc(g.name)}: ${Number(g.count)} ${Number(g.count) === 1 ? 'study' : 'studies'} <button type="button" class="linkbtn" data-study-data="${i}">Find in Y-finder</button></li>`).join('');
     $('#studiesResults').innerHTML = (r.warnings || []).map(w => `<p class="muted small">${esc(w)}</p>`).join('') +
-      `<section class="studies-data"><h3>Data used most often</h3>${groups ? `<ul>${groups}</ul>` : '<p>No named data sources were stated in these summaries.</p>'}</section>` +
+      `<section class="studies-data"><h3>${(r.groups || [])[0]?.count >= 2 ? 'Data used most often' : 'Data named in these studies'}</h3>${groups ? `<ul>${groups}</ul>` : '<p>No named data sources were stated in these summaries.</p>'}</section>` +
       (r.studies || []).map(c => {
         const link = safeUrl(c.url), free = safeUrl(c.free_url);
         const authors = (c.authors || []).slice(0, 2).join(', ') + ((c.authors || []).length > 2 ? ' et al.' : '');
@@ -2756,8 +2756,8 @@
     const head = document.createElement('div'); head.className = 'demo-head';
     const based = demo.program && safeUrl(demo.program_url) ? `<div class="based">Based on <a href="${esc(safeUrl(demo.program_url))}" target="_blank" rel="noopener">${esc(demo.program)}</a>${demo.based_on ? ': ' + esc(demo.based_on) : ''}</div>` : '';
     head.innerHTML = `<div class="field">Demo · ${esc(demo.field)}</div><h3>${esc(demo.title)}</h3><div class="who">${esc(demo.who)}</div>${based}
-      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><span class="seg">${[1, 2, 4, 100].map((v) => `<button data-sp="${v}" class="${v === state.demo.speed ? 'on' : ''}">${v === 100 ? 'Skip' : v + 'x'}</button>`).join('')}</span>
-        <button class="btn" id="demoStop">Stop</button></div>`;
+      <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><span class="demo-ctl-label">Replay speed</span><span class="seg" role="group" aria-label="Replay speed">${[1, 2, 4, 100].map((v) => `<button data-sp="${v}" class="${v === state.demo.speed ? 'on' : ''}" title="${v === 100 ? 'Skip to the end of the recording' : v === 1 ? 'Replay at the recorded speed' : `Replay ${v} times faster`}">${v === 100 ? 'Skip' : v + 'x'}</button>`).join('')}</span>
+        <button class="btn" id="demoStop" title="Stop the replay; then ask your own follow-up questions">Stop</button></div>`;
     msgs.appendChild(head);
     $$('[data-sp]', head).forEach((b) => { b.onclick = () => { if (!state.demo) return; state.demo.speed = +b.dataset.sp; store.set('yf_demo_speed', b.dataset.sp); $$('[data-sp]', head).forEach((x) => x.classList.toggle('on', x === b)); }; });
     $('#demoStop', head).onclick = () => { if (state.demo) state.demo.stop = true; };

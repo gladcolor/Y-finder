@@ -14,6 +14,7 @@ os.environ.setdefault("YFINDER_TABLE_SPANS", "0")  # nor asks open data portals 
 os.environ.setdefault("YFINDER_EXPLORE_MODEL", "0")  # exploration never calls the model in tests
 os.environ.setdefault("YFINDER_EXPLORE_NAMES", "0")  # nor the reverse geocoder
 os.environ.setdefault("YFINDER_MODEL_CHECK", "0")  # nor asks OpenAI for its newest model
+os.environ.setdefault("YFINDER_STUDIES_TERMS", "0")  # similar studies use the graph's words unless a test fakes the call
 # Keep unit tests isolated even when the shell points at a live catalog for demo recording.
 # Tests that need an index or vectors build their own and override these paths with monkeypatch.
 os.environ["YFINDER_CATALOG_INDEX"] = os.path.join(os.path.dirname(__file__), "no-catalog-index.sqlite")

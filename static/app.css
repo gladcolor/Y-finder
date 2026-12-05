@@ -237,6 +237,7 @@ body.wide .demo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* mi
 .demo-head ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
 .demo-ctl { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .demo-ctl .seg { box-shadow: none; border: 1px solid var(--line); }
+.demo-ctl-label { color: var(--ink-2); }
 .demo-ctl .seg button { padding: 2px 9px; font-size: 12px; }
 .demo-note { border-left: 3px solid #d4a017; background: #fffaeb; border-radius: 6px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; color: #5c4400; }
 .demo-note b { color: #8a6500; }
