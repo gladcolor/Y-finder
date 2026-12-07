@@ -80,13 +80,18 @@ def project_checks(browser, base, errors, check, out):
     check(imported.locator('.msg.bot').count() > 0 and imported.evaluate('!!YF.state.graph && YF.state.picks.length > 0'), 'file open restores messages, graph and datasets')
     check(imported.locator('.study-card').count() == 1 and 'Saved canopy insight' in imported.locator('#insList').inner_text(), 'file open restores studies and insights')
     check(restored and restored[-1]['layers'] == [] and not restored[-1].get('model') and not restored[-1].get('prev_response_id'), 'file open restores a server session with no layers or imported model')
-    check(not preview and not forbidden and imported.evaluate("YF.state.code !== 'untrusted-code' && YF.state.layers.size === 0"), 'file open makes no preview, imported layer, model or study request')
+    check(not preview and not forbidden and imported.evaluate("YF.state.code !== 'untrusted-code' && [...YF.state.layers.values()].every(e => e.d.style === 'scope' && e.d.data)"), 'file open makes no preview, imported layer, model or study request')
     check('Opened from a saved project' in imported.locator('#projectPreviewChat').inner_text(), 'a saved file says so in the chat')
+    try:
+        imported.wait_for_function("YF.state.layers.has('project-scope')", timeout=30_000)
+    except Exception:
+        pass
+    check(imported.evaluate("YF.state.layers.has('project-scope')"), 'an opened project draws its study area box from the saved scope')
     imported.click('.tabs [data-tab=data]')
     check('Uploaded files are not saved' in imported.locator('#projectPreviewData').inner_text(), 'uploaded file omission is explained')
     imported.locator('#projectPreviewData [data-redraw]').click()
     imported.wait_for_timeout(300)
-    check(preview == ['POST'], 'only Redraw previews starts the preview request')
+    check(preview == ['POST'], 'only Load map layers starts the preview request')
     imported.set_input_files('#projectFile', payload)
     imported.wait_for_function('(id)=>YF.state.conv.id!==id && !YF.state.restoring', arg=first)
     check(imported.evaluate("JSON.parse(localStorage.getItem('yf_conversations_v1')).length") == 2, 'importing twice creates two conversation IDs')
@@ -109,7 +114,13 @@ def project_checks(browser, base, errors, check, out):
     link.on('request', lambda r: link_requests.append(r.url) if any(x in r.url for x in ('/previews', '/api/chat', '/api/studies')) else None)
     link.goto(copied)
     link.wait_for_function('YF.state.conv?.portable && YF.state.sid && !YF.state.restoring')
-    check('Opened from a shared link' in link.locator('#projectPreviewChat').inner_text() and link.locator('#projectPreviewChat [data-redraw]').is_visible(), 'a shared link says so in the chat, with Redraw previews')
+    check('Opened from a shared link' in link.locator('#projectPreviewChat').inner_text() and link.locator('#projectPreviewChat [data-redraw]').is_visible(), 'a shared link says so in the chat, with Load map layers')
+    inside = "(()=>{const c=YF.map.getCenter(), b=YF.state.scope && YF.state.scope.bbox; return !!b && c.lng>=b[0]&&c.lng<=b[2]&&c.lat>=b[1]&&c.lat<=b[3]})()"
+    try:
+        link.wait_for_function(inside + " && YF.state.layers.has('project-scope')", timeout=30_000)
+    except Exception:
+        pass
+    check(link.evaluate(inside) and link.evaluate("YF.state.layers.has('project-scope')"), 'a shared link zooms the map to the study area and draws its box')
     link.click('.tabs [data-tab=data]')
     check(link.locator('.study-card').count() == 1 and link.evaluate('YF.state.picks.length > 0 && !!YF.state.graph') and not link_requests, 'share link restores the project without previews or billable requests')
     link.screenshot(path=str(out / 'project-opened-from-link.png'))

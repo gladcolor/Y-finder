@@ -68,7 +68,8 @@
       : { top: 80, right: 50, bottom: 50, left: 50 };
   }
   function fit(bbox) {
-    if (!bbox || bbox.length !== 4 || !state.mapReady) return;
+    if (!bbox || bbox.length !== 4) return;
+    if (!state.mapReady) { state.pendingFit = bbox; return; } // a replay right after the page opens: zoom once the map loads
     try { map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: padding(), maxZoom: 16, duration: 900 }); } catch { /* invalid bounds */ }
   }
 
@@ -203,7 +204,8 @@
     state.mapReady = true;
     setBase(local.get('yf_basemap'));
     const p = state.pending.splice(0); p.forEach((d) => addLayer(d));
-    if (p.length && state.scope && state.scope.bbox) fit(state.scope.bbox);
+    const later = state.pendingFit; state.pendingFit = null;
+    if (later) fit(later); else if (p.length && state.scope && state.scope.bbox) fit(state.scope.bbox);
   });
   map.on('error', (e) => { if (e && e.error && /tiles|style/i.test(String(e.error.message))) console.warn(e.error); });
 
@@ -2006,7 +2008,7 @@
       if (gen !== state.pvGen) return;
       let j;
       try { j = await (await fetch(`api/session/${encodeURIComponent(state.sid)}/previews`, { method: first && start ? 'POST' : 'GET', headers: headers(),
-        ...(first && start && state.projectOpen ? {body: JSON.stringify({refs: state.picks.filter(p => p.role === 'core').map(p => p.ref)})} : {}) })).json(); }
+        ...(first && start && state.projectOpen ? {body: JSON.stringify({refs: state.picks.map(p => p.ref)})} : {}) })).json(); }
       catch { j = null; }
       if (gen !== state.pvGen || !j || !j.items) return;
       const fresh = [];
@@ -2644,7 +2646,7 @@
     state.projectOpen = !!c.portable; state.previewsPaused = !!c.portable; state.replayingProject = !!c.portable;
     state.sid = c.sid || ''; store.set('yf_sid', state.sid);
     replayConv(c); state.studies = c.studies || []; renderStudies(); renderStudiesEntry(); renderHist();
-    state.replayingProject = false; projectNotices();
+    state.replayingProject = false; projectNotices(); if (c.portable) projectScopeBox();
     if (c.explore) { state.explore = { ...c.explore, status: xLive(c.explore.status) ? 'stopped' : c.explore.status }; state.xSeen = true; renderInsights(); if (state.graph) renderGraph(); }
     if (!isWide()) setHist(false);
     if (state.sid || c.portable) { const p = ensureSession(c); state.restoring = p; p.finally(() => { if (state.restoring === p) state.restoring = null; }); }
@@ -2750,6 +2752,15 @@
     $('#projectExpiry').hidden = !own;
     $('#projectExpiry').textContent = own ? `Expires ${new Date(own.expires).toLocaleDateString()}` : '';
   }
+  function projectScopeBox() {
+    // Built here from the saved scope's numbers, not from any layer record in the project.
+    const b = state.scope?.bbox;
+    if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite) || b[0] >= b[2] || b[1] >= b[3]) return;
+    addLayer({id: 'project-scope', title: 'Study area box', kind: 'geojson', source: 'Y-finder scope', style: 'scope', bbox: b, n: 1,
+      data: {type: 'FeatureCollection', features: [{type: 'Feature', properties: {name: 'Study area'},
+        geometry: {type: 'Polygon', coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]]}}]}});
+    fit(b);
+  }
   function projectNotices() {
     // The chat gets the same quiet line at the top, so a project opened in the Chat tab explains its empty map.
     if (state.projectOpen && !$('#projectPreviewChat')) msgs.insertAdjacentHTML('afterbegin', '<div id="projectPreviewChat" class="muted small project-preview project-chat-note"></div>');
@@ -2757,7 +2768,7 @@
       const box = $(selector); if (!box) continue;
       box.hidden = !state.projectOpen;
       const from = selector === '#projectPreviewChat' ? (state.conv?.opened_from === 'link' ? 'Opened from a shared link; this is your own copy. ' : 'Opened from a saved project. ') : '';
-      box.innerHTML = state.projectOpen ? from + 'Map previews are not saved with a project. <button type="button" class="linkbtn" data-redraw>Redraw previews</button>' : '';
+      box.innerHTML = state.projectOpen ? from + 'Map layers are not saved with a project; they load again from their sources. <button type="button" class="btn ghost project-load" data-redraw>Load map layers</button>' : '';
       if (state.projectOpen && state.conv?.had_uploads) box.appendChild(Object.assign(document.createElement('div'), {textContent: 'Uploaded files are not saved; attach them again to use them.'}));
       if (state.projectOpen && selector === '#projectPreviewLayers') {
         const names = [...new Set(state.conv.turns.flatMap(t => t.ev).filter(e => e.type === 'layer').map(e => e.layer?.title).filter(Boolean))];

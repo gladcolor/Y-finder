@@ -828,4 +828,5 @@ body.wide.hist-open .hist { display: flex; }
 .project-menu hr { border:0; border-top:1px solid #e4e8ef; margin:5px; }
 .project-preview { padding:8px 0; line-height:1.5; }
 .project-chat-note { padding:0 0 10px; }
+.project-preview .project-load { margin-left:6px; padding:3px 10px; font-size:12px; vertical-align:baseline; }
 @media(max-width:720px) { .project-menu { position:fixed; top:auto; bottom:70px; left:12px; right:auto; max-height:calc(100dvh - 150px); } .brand { gap:5px; } }
