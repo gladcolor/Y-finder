@@ -2907,6 +2907,55 @@
    }
   },
   {
+   "id": "ky_landslides",
+   "title": "What triggered the 2022 Kentucky landslides?",
+   "field": "Natural hazards",
+   "theme": "environment",
+   "who": "Rosa (fictional), geomorphology master's student.",
+   "based_on": "The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey's landslide reconnaissance as a live map service, storm rainfall totals from PNNL's RIFT flood tool on ArcGIS Hub and NOAA MRMS radar rainfall, SMAP soil moisture from NASA, University of Kentucky soil moisture and terrain data, and a statewide elevation model.",
+   "shows": [
+    "Landslides mapped by the Kentucky Geological Survey, live on the map",
+    "Storm rainfall totals from ArcGIS Hub, with radar rainfall as an alternative",
+    "SMAP soil moisture flagged as too coarse for single slopes",
+    "Local soil moisture data from the University of Kentucky"
+   ],
+   "steps": [
+    {
+     "type": "turn",
+     "message": "Which landslides were mapped after the July 2022 floods in Eastern Kentucky, and what rainfall and soil moisture data can I use to study what triggered them?"
+    },
+    {
+     "type": "turn",
+     "message": "Which soil moisture data cover eastern Kentucky in late July 2022, and how fine are they?"
+    }
+   ],
+   "checks": {
+    "graph_min_nodes": 6,
+    "scope_contains": [
+     37.25,
+     -83.19
+    ],
+    "scope_time_includes": "2022-07",
+    "picks_min": 3,
+    "no_unverified": true,
+    "picks_any": [
+     "kgs.uky.edu",
+     "landslide"
+    ],
+    "picks_any_2": [
+     "mrms",
+     "rift",
+     "bdba48942e9041f39cfcbf7d6b9b4785",
+     "nldas",
+     "stage",
+     "imerg",
+     "gpm",
+     "prism",
+     "chirps"
+    ]
+   }
+  },
+  {
    "id": "refine_student",
    "title": "From a rough idea to a question with data",
    "field": "Health and access",

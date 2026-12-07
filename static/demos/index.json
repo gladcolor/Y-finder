@@ -960,6 +960,22 @@
    "based_on": "Daily movement and health across US counties: CDC PLACES health estimates, Delphi's open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly Patterns through Dewey Data (Yale access) as a licensed visit proxy, BTS daily mobility, EPA walkability, Census controls, and a paid search that adds Medicare chronic-condition files by request and finds no licensed 2022 time-away measure."
   },
   {
+   "id": "ky_landslides",
+   "title": "What triggered the 2022 Kentucky landslides?",
+   "field": "Natural hazards",
+   "who": "Rosa (fictional), geomorphology master's student.",
+   "shows": [
+    "Landslides mapped by the Kentucky Geological Survey, live on the map",
+    "Storm rainfall totals from ArcGIS Hub, with radar rainfall as an alternative",
+    "SMAP soil moisture flagged as too coarse for single slopes",
+    "Local soil moisture data from the University of Kentucky"
+   ],
+   "recorded": "2026-12-07",
+   "model": "gpt-6.1-terra",
+   "theme": "environment",
+   "based_on": "The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey's landslide reconnaissance as a live map service, storm rainfall totals from PNNL's RIFT flood tool on ArcGIS Hub and NOAA MRMS radar rainfall, SMAP soil moisture from NASA, University of Kentucky soil moisture and terrain data, and a statewide elevation model."
+  },
+  {
    "id": "refine_student",
    "title": "From a rough idea to a question with data",
    "field": "Health and access",
