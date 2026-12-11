@@ -23,12 +23,13 @@ from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, jani
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
                      STATIC_DIR, UPLOAD_MAX_BYTES, openai_key)
 from .config import REFINE_RATE_PER_HOUR, REFINE_DAILY_CAP
-from . import studies, projects, shares
+from . import studies, projects, shares, usage
 from .config import PUBLIC_BASE
 from .config import STUDIES_RATE_PER_HOUR, STUDIES_DAILY_CAP
 
 _studies_rate: dict[str, deque] = defaultdict(deque)
-_studies_day = {'date': time.strftime('%Y-%m-%d'), 'n': 0}
+_today_usage = usage.day()  # the daily caps carry over a restart or a deploy
+_studies_day = {'date': time.strftime('%Y-%m-%d'), 'n': int(_today_usage.get('studies', 0))}
 
 
 def _allow_studies():
@@ -49,10 +50,10 @@ def _allow_studies():
     return None
 
 _rate: dict[str, deque] = defaultdict(deque)
-_day = {"date": time.strftime("%Y-%m-%d"), "n": 0}
+_day = {"date": time.strftime("%Y-%m-%d"), "n": int(_today_usage.get("chat", 0)) + int(_today_usage.get("paid", 0))}
 _rate_lock = threading.Lock()
 _refine_rate: dict[str, deque] = defaultdict(deque)
-_refine_day = {'date': time.strftime('%Y-%m-%d'), 'n': 0}
+_refine_day = {'date': time.strftime('%Y-%m-%d'), 'n': int(_today_usage.get('refine', 0))}
 
 
 def _allow_refine():
@@ -368,6 +369,8 @@ def create_app() -> Flask:
                 if body.get('mode') == 'paid':
                     kwargs['mode'] = 'paid'
                 for ev in agent.run_turn(s, text, model=model, web=bool(body.get("web", True)), **kwargs):
+                    if ev.get("type") == "done":
+                        usage.add("paid" if kwargs.get("mode") == "paid" else "chat", ev.get("cost_usd"))
                     yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
             finally:
                 s.lock.release()
@@ -402,6 +405,8 @@ def create_app() -> Flask:
             try:
                 for ev in studies.run(s):
                     s.last = time.time()
+                    if ev.get('type') == 'studies':
+                        usage.add('studies', (ev.get('result') or {}).get('cost_usd'))
                     yield 'data: ' + json.dumps(ev, ensure_ascii=False) + '\n\n'
             except Exception:
                 app.logger.exception('Study search failed')
@@ -437,6 +442,8 @@ def create_app() -> Flask:
             try:
                 yield 'data: ' + json.dumps(dict(type='session', sid=s.sid)) + '\n\n'
                 for ev in refine.run(s, q, body.get('direction', 'fit'), body.get('draft') is True):
+                    if ev.get('type') == 'done':
+                        usage.add('refine', ev.get('cost_usd'))
                     yield 'data: ' + json.dumps(ev, ensure_ascii=False, default=str) + '\n\n'
             except Exception as e:
                 app.logger.exception('Refinement failed')

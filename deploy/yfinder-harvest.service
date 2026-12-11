@@ -25,3 +25,7 @@ TimeoutStartSec=20h
 # step. Then the new or changed cards are embedded for semantic search (the key comes from /etc/yfinder.env).
 # A second harvest started while one runs exits at once (lock file).
 ExecStart=/opt/yfinder/venv/bin/python scripts/harvest.py --daily
+# Then one health line (scripts/health.py) into /var/lib/yfinder/health.log, sent to the phone unless it is OK.
+# A source stopping at its time limit is only a warning; real errors fail this service (systemd passes SERVICE_RESULT).
+# The leading + runs it as root so it can read the journal.
+ExecStopPost=+/opt/yfinder/venv/bin/python scripts/health.py --log --notify

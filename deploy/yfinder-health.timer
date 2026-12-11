@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Y-finder's health every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:40:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -50,11 +50,12 @@ fi
 # Installing is a no-op when this Playwright version's build is already there. The unit file carries the path.
 ssh "$HOST" "PLAYWRIGHT_BROWSERS_PATH=/opt/yfinder-browsers $APP/venv/bin/python -m playwright install --with-deps chromium-headless-shell >/dev/null &&   chmod -R a+rX /opt/yfinder-browsers"
 
-# systemd units: copy any that changed (the app, the daily follow-up searches, the monthly catalog refresh), then
-# make sure both timers are on.
-ssh "$HOST" "changed=0; for u in yfinder.service yfinder-watch.service yfinder-watch.timer yfinder-harvest.service yfinder-harvest.timer; do \
+# systemd units: copy any that changed (the app, the daily follow-up searches, the nightly catalog update, the health
+# check every 6 hours), then make sure the timers are on.
+ssh "$HOST" "changed=0; for u in yfinder.service yfinder-watch.service yfinder-watch.timer yfinder-harvest.service yfinder-harvest.timer \
+  yfinder-health.service yfinder-health.timer; do \
   cmp -s $APP/deploy/\$u /etc/systemd/system/\$u || { cp $APP/deploy/\$u /etc/systemd/system/ && changed=1; }; done; \
-  [ \$changed = 1 ] && systemctl daemon-reload; systemctl enable --now yfinder-watch.timer yfinder-harvest.timer >/dev/null 2>&1; \
+  [ \$changed = 1 ] && systemctl daemon-reload; systemctl enable --now yfinder-watch.timer yfinder-harvest.timer yfinder-health.timer >/dev/null 2>&1; \
   mkdir -p /var/lib/yfinder/harvest && chown yfinder:yfinder /var/lib/yfinder/harvest"
 
 ssh "$HOST" "chown -R root:yfinder $APP && chmod -R g+rX $APP && chown -R yfinder:yfinder $APP/handbooks && systemctl restart yfinder && sleep 3 && \

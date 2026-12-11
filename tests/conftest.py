@@ -6,6 +6,7 @@ import os
 import re
 
 os.environ.setdefault("YFINDER_JANITOR", "0")  # tests call janitor.sweep() themselves
+os.environ.setdefault("YFINDER_USAGE_DIR", __import__("tempfile").mkdtemp(prefix="yf_usage_"))  # daily tallies never touch runtime/
 os.environ.setdefault("YFINDER_WARM", "0")  # no index warm-up thread; tests call catalog_index.warm() themselves
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # no background network calls; tests run previews.build directly
 os.environ.setdefault("YFINDER_BROWSER", "0")  # no headless browser in tests; they fake browser.find
@@ -231,6 +232,16 @@ if MUTANT:
     elif MUTANT == 'share_ignores_delete_token':
         from yfinder import shares
         shares._authorized = lambda record, token: True
+    elif MUTANT == 'time_limit_fails_nightly':  # a source stopping at its time limit fails the night (false alarms)
+        from yfinder import health
+        original_outcome = health.harvest_outcome
+        def outcome(incomplete, errors, cards, previous):
+            return original_outcome([], list(errors) + list(incomplete), cards, previous)
+        health.harvest_outcome = outcome
+    elif MUTANT == 'health_always_ok':  # the health check never reports a problem
+        from yfinder import health
+        original_summary = health.summary
+        health.summary = lambda f, now=None: ('OK', original_summary(f, now)[1])
     elif MUTANT == 'import_trusts_layer_urls':
         import pytest
         from pathlib import Path

@@ -113,20 +113,31 @@ def main():
         from yfinder.catalog_news import record_run
         news = record_run(directory)
         print(f"This week: {news['week']['new_cards']:,} new cards; {news['week']['new_portals']} new portals", flush=True)
+    errors, served = [], None
     if a.embed or a.daily:
         from yfinder import vectors
         held_vectors = held if embed_only else lock(directory, '.vectors.lock')  # noqa: F841
         try:
-            print(vectors.update(vectors.all_cards(directory)), flush=True)
+            result = vectors.update(vectors.all_cards(directory))
+            print(result, flush=True)
+            served = result.get('served') if isinstance(result, dict) else None
         except Exception as e:  # no key or the service is down: keyword search still works
             print('Embedding failed: ' + str(e)[:300], file=sys.stderr, flush=True)
-            failed.append('vectors')
+            errors.append('embedding failed: ' + str(e)[:120])
     if not a.sources and not a.build_index and not a.daily and not a.embed and not a.refresh_arcgis_access:
         p.error('Specify --sources, --daily, --build-index, --refresh-arcgis-access or --embed')
+    if a.daily:
+        # A source that stops at its time limit keeps its older cards and resumes the next night: a warning.
+        # Only real errors fail the nightly service (and so reach the phone; scripts/health.py).
+        from yfinder import health
+        outcome = health.harvest_outcome(failed, errors, served, health.read_last_run(directory).get('cards'))
+        health.write_last_run(directory, outcome)
+        errors = outcome['errors']
     if failed:
-        print('Incomplete sources (check state/logs; resume to continue): ' + ', '.join(failed), file=sys.stderr)
-        return 1
-    return 0
+        print('Incomplete sources (time limit; they resume next time): ' + ', '.join(failed), file=sys.stderr)
+    if errors:
+        print('Errors: ' + '; '.join(errors), file=sys.stderr)
+    return 1 if errors or (failed and not a.daily) else 0
 
 
 if __name__ == '__main__':

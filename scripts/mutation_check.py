@@ -23,7 +23,7 @@ MUTANTS = ["studies_model_links_trusted", "studies_run_without_click", "paid_mod
            "cog_follows_redirects", "cog_accepts_browser_url", "agol_public_means_open"]
 
 
-MUTANTS += ['share_ignores_delete_token', 'import_trusts_layer_urls']
+MUTANTS += ['share_ignores_delete_token', 'import_trusts_layer_urls', 'time_limit_fails_nightly', 'health_always_ok']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -55,6 +55,7 @@ for names, files in [
     ('agol_public_means_open', 'test_arcgis_access'),
     ('share_ignores_delete_token', 'test_projects'),
     ('import_trusts_layer_urls', 'test_project_browser'),
+    ('time_limit_fails_nightly health_always_ok', 'test_health'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]

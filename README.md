@@ -51,8 +51,8 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 
 | What | Result | Where |
 |---|---|---|
-| Unit and API tests, no model calls | 675 pass | `tests/` |
-| Injected faults ("test the tests") | 51 of 51 caught | `scripts/mutation_check.py` |
+| Unit and API tests, no model calls | 698 pass | `tests/` |
+| Injected faults ("test the tests") | 53 of 53 caught | `scripts/mutation_check.py` |
 | Broken text in the demos ("undefined", NaN, null shown as a value, dead link targets) | 54 of 54 demos clean, every tab, card details and Layers opened | `scripts/demo_text_check.py` |
 | Demo cases from real research programs | 54 cases: 38 based on Yale programs, 11 whose best data come from the public catalogs (asked as plain questions; Y-finder finds the catalog data itself), 4 broad questions asked plainly and 1 that refines a rough question. Each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md`, `docs/demo_catalog_review.md` |
 | Fictional users (10 personas) | 190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes | `docs/persona_results.md` |
@@ -72,6 +72,9 @@ python -m yfinder.app            # http://127.0.0.1:8770
 Model: the newest GPT Terra model the key can use, looked up once a day and adopted only after a test call works
 (`yfinder/models.py`; `YFINDER_MODEL` pins one). There is no model picker. The recorded demo cases replay without a key.
 
+On a server: `deploy/deploy.sh` installs the systemd units; [docs/operations.md](docs/operations.md) covers the one-line
+health check, phone alerts, swap, daily caps and the weekly off-server backup with its restore steps.
+
 ## Project layout
 
 ```
@@ -83,10 +86,10 @@ yfinder/data/   curated.json, catalog.json (built), demo_cases.json
 static/         index.html, app.css, app.js, design.html (design notes), demos/ (recorded demo cases)
 handbooks/      <source>/SKILL.md access handbooks
 scripts/        build_catalog.py, write_handbooks.py, record_demos.py, run_personas.py, mutation_check.py, run_watches.py,
-                ui_smoke.py
+                ui_smoke.py, harvest.py, health.py, backup_harvest.ps1 + backup_pack.sh (weekly off-server backup)
 tests/          pytest suite, personas.json
-deploy/         systemd units, nginx snippet, deploy.sh
-docs/           design.md, literature_review.md, persona_results.md, demo_case_results.md, demo_data_audit.md, demo_batch3_review.md
+deploy/         systemd units (web service, nightly update, watches, health check), nginx snippet, deploy.sh
+docs/           operations.md (health line, alerts, caps, backup and restore), design.md, literature_review.md, persona_results.md, demo_case_results.md, demo_data_audit.md, demo_batch3_review.md
 ```
 
 ## Tests

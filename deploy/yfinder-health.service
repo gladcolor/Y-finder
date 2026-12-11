@@ -1,0 +1,11 @@
+[Unit]
+Description=Y-finder health check (one line in /var/lib/yfinder/health.log; a phone alert unless OK)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/yfinder
+EnvironmentFile=/etc/yfinder.env
+Environment=YFINDER_RUNTIME_DIR=/var/lib/yfinder
+Nice=15
+# Runs as root to read the journal; it only reads files and sends the status line to ntfy.sh.
+ExecStart=/opt/yfinder/venv/bin/python scripts/health.py --log --notify
