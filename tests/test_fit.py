@@ -198,3 +198,12 @@ def test_year_only_means_the_whole_year():
     half = fit.check_time({"t0": "2020", "t1": "2020-06-30"}, {"time_start": "2020", "time_end": "2020"})
     assert half["label"] == "partial" and "January to June 2020" in half["reason"]
     assert fit.check_time({"t0": "2023-02", "t1": "2023-02"}, {"time_start": "2023-02-01", "time_end": "2023-02-28"})["label"] == "good"
+
+
+def test_exact_card_dates_beat_years():
+    # A harvested card keeps its years (t0/t1) and, when the source gives them, exact dates (date_start/date_end).
+    card = {"t0": 2022, "t1": 2022, "date_start": "2022-07-26", "date_end": "2022-07-31"}
+    assert fit.check_time({"t0": 2022, "t1": 2022}, {"time_start": "2022-07-01", "time_end": "2022-07-15"})["label"] == "good"
+    assert fit.check_time(card, {"time_start": "2022-07-01", "time_end": "2022-07-15"})["label"] == "poor"
+    assert fit.check_time(card, {"time_start": "2022-07-26", "time_end": "2022-07-31"})["label"] == "good"
+    assert fit.check_time({"t0": 2010, "date_start": "2010-03-01"}, {"time_start": "2024", "time_end": "2024"})["label"] == "good"

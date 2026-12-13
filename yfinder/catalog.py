@@ -242,7 +242,7 @@ class Catalog:
             it = self.items[i]
             f = fit.assess(it, scope) if scope and it.get("kind", "dataset") == "dataset" else None
             if f:
-                s *= {"good": 1.15, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+                s *= {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
             out.append((s, it, f))
         # Re-score a bounded set of FTS candidates using the same query terms. Existing
         # catalog IDF keeps scores comparable and preserves established curated ranking.
@@ -273,7 +273,7 @@ class Catalog:
                 score *= 1.5 if title.startswith(phrase) else 1.2
             f = fit.assess(it, scope) if scope else None
             if f:
-                score *= {"good": 1.15, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+                score *= {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
             out.append((score, it, f))
         out.sort(key=lambda x: -x[0])
         result, seen_urls, seen_titles = [], set(), set()

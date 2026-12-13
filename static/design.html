@@ -64,7 +64,7 @@
   <h2>What keeps it honest</h2>
   <ul>
     <li>Every recommended dataset must come from a search result in the same conversation. Anything else is marked "Not verified" and does not count as coverage of the graph.</li>
-    <li>Fit labels come from metadata and rules. The model never grades a dataset.</li>
+    <li>Fit labels come from metadata and rules. The model never grades a dataset. A dataset "fits" only when its metadata confirm the area, years and detail the study asks for; when they leave one out it is a "likely" fit, and the label says what to confirm. Country data is checked against the study area's country.</li>
     <li>Web links are opened once; dead links are flagged and the model is told to replace them.</li>
     <li>Previews show the variable the question asks for (race shares, residents under 18, tree canopy, the 1934 aerials), and say when a measure is a stand-in or a sample is uneven over time.</li>
     <li>Exploration findings are computed by code. The model only picks the matching categories, checked against the real values, and writes a short reading of the computed numbers.</li>
@@ -74,8 +74,8 @@
   <h2>How it was tested</h2>
   <table>
     <tr><th>What</th><th>Result</th></tr>
-    <tr><td>Unit and API tests, no model calls</td><td>698 pass</td></tr>
-    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>53 of 53 caught by the tests</td></tr>
+    <tr><td>Unit and API tests, no model calls</td><td>764 pass</td></tr>
+    <tr><td>Injected faults (a mutation check of the safeguards)</td><td>82 of 82 caught by the tests</td></tr>
     <tr><td>Broken text in the demos (template leftovers, dead link targets)</td><td>54 of 54 demos clean, every tab opened in headless Chromium</td></tr>
     <tr><td>Demo cases from real research programs</td><td>54 cases: 38 based on Yale programs, 11 whose best data come from the public catalogs, asked as plain questions, 4 broad questions asked plainly, and 1 that refines a rough question; each recording read in full, its previews and insights inspected; every check passes</td></tr>
     <tr><td>Fictional users (10 personas, automatic checks)</td><td>190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes</td></tr>
@@ -93,7 +93,7 @@
   <h2>Next steps</h2>
   <ol>
     <li>An evaluation set from de-identified consult questions, reporting how often the right dataset is in the top five and how many guides a consultant would send as they are. The feedback under each answer feeds it.</li>
-    <li>More holdings in full: university GeoBlacklight and Dataverse collections, state GIS offices and open data portals through OGC API Records and CKAN; embedding search beside the keyword search.</li>
+    <li>More holdings in full: university GeoBlacklight and Dataverse collections, state GIS offices and open data portals through OGC API Records and CKAN (about 1.45 million catalog cards are harvested today and searched by keyword and by meaning).</li>
     <li>Handbooks reviewed by people (22 drafts today), each with a run example.</li>
     <li>A consult queue: "Summary for a consultant" posts the summary to a help desk instead of copy and paste.</li>
     <li>A monthly usage review: questions by field, datasets most recommended, gaps in the catalog.</li>
@@ -104,7 +104,7 @@
     <li>A general chatbot about GIS. Y-finder answers one question: which data fits this study.</li>
     <li>A new catalog. It reads the catalogs that exist and adds a thin layer of curation.</li>
     <li>Analysis without a person. The previews and insights are leads; the study stays the researcher's.</li>
-    <li>Accounts and stored conversations. Nothing is kept beyond the session except the feedback.</li>
+    <li>Accounts and stored data. Nothing is kept beyond the session except the feedback and the links people choose to share (a copy of the conversation for 90 days, never data files).</li>
   </ul>
 
   <div class="note">Built with Flask, MapLibre, Cytoscape, the OpenAI Responses API and its web search, a headless Chromium (Playwright) and GeoLibre. Source code: <a href="https://github.com/gladcolor/Y-finder">github.com/gladcolor/Y-finder</a>; the handoff file there holds the full decision log.</div>

@@ -162,7 +162,9 @@ def check_time(meta: dict, scope: dict) -> dict:
     s0, s1 = (a or b)[0], (b or a)[1]
     if s1 < s0:
         s0, s1 = min((a or b)[0], (b or a)[0]), max((a or b)[1], (b or a)[1])
-    p0, p1 = _period(meta.get("t0")), _period(meta.get("t1"))
+    # Harvested cards may carry exact dates (date_start/date_end) next to their years (t0/t1); prefer them.
+    p0 = _period(meta.get("date_start")) or _period(meta.get("t0"))
+    p1 = _period(meta.get("date_end")) or _period(meta.get("t1"))
     if p0 is None and p1 is None:
         return {"label": "unknown", "reason": f"Dates not listed ({meta.get('time') or 'check the source'})"}
     today = dt.date.today().toordinal()

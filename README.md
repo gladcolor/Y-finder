@@ -42,7 +42,7 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 ## What keeps it honest
 
 - Every recommended dataset must come from a search result in the same conversation. Anything else is marked "Not verified" and does not count as coverage.
-- Fit labels come from metadata and rules in `yfinder/fit.py`. The model never grades a dataset.
+- Fit labels come from metadata and rules in `yfinder/fit.py`. The model never grades a dataset. "Fits" means the metadata confirm the area, years and detail the study asks for; when they leave one out the dataset is a "likely" fit, and the reason says what to confirm. Country and US data are checked against the study area's country.
 - Web links are opened once; dead links are flagged and the model is told to replace them.
 - A preview shows the variable the question asks for, and says when a measure is a stand-in or a sample is uneven over time.
 - Findings are computed by code (`yfinder/explore.py`). The model only picks matching categories, checked against the real values, and writes a short reading of the computed numbers.
@@ -51,8 +51,8 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 
 | What | Result | Where |
 |---|---|---|
-| Unit and API tests, no model calls | 698 pass | `tests/` |
-| Injected faults ("test the tests") | 53 of 53 caught | `scripts/mutation_check.py` |
+| Unit and API tests, no model calls | 764 pass | `tests/` |
+| Injected faults ("test the tests") | 82 of 82 caught | `scripts/mutation_check.py` |
 | Broken text in the demos ("undefined", NaN, null shown as a value, dead link targets) | 54 of 54 demos clean, every tab, card details and Layers opened | `scripts/demo_text_check.py` |
 | Demo cases from real research programs | 54 cases: 38 based on Yale programs, 11 whose best data come from the public catalogs (asked as plain questions; Y-finder finds the catalog data itself), 4 broad questions asked plainly and 1 that refines a rough question. Each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md`, `docs/demo_catalog_review.md` |
 | Fictional users (10 personas) | 190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes | `docs/persona_results.md` |
