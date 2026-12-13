@@ -90,5 +90,27 @@
     return x.outdated === true;
   }
   const currentExplore = (x, scope, graph) => obj(x) && !exploreStale(x, scope, graph) ? x : null;
-  window.YFProject = {MAX, clean, validate, csv, ris, slug, exploreBasis, exploreStale, currentExplore};
+  // A short fingerprint of what a shared copy holds, to tell whether the conversation changed after it was shared.
+  // The times that change on every save (created, updated, saved_at) are left out.
+  function fingerprint(project) {
+    const c = obj(project) && obj(project.conversation) ? {...project.conversation} : {};
+    delete c.created; delete c.updated;
+    const s = JSON.stringify(c); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(36) + '-' + (h1 >>> 0).toString(36);
+  }
+  // What Copy link does with a link this browser made: 'new' (none, or expired), 'copy' (nothing changed since it was
+  // shared: copy it as it is) or 'ask' (the conversation changed: the shared copy is updated only after the person agrees).
+  function shareStep(own, print, now = Date.now()) {
+    if (!obj(own) || !own.id || !own.token || !(Date.parse(own.expires) > now)) return 'new';
+    return own.print && own.print === print ? 'copy' : 'ask';
+  }
+  // The links of conversations being deleted (all links when owners is null): their shared copies are deleted too.
+  function linksFor(links, owners) {
+    return Object.entries(obj(links) ? links : {}).filter(([owner, l]) => obj(l) && l.id && (!owners || owners.includes(owner)))
+      .map(([owner, l]) => ({owner, id: l.id, token: l.token, expires: l.expires}));
+  }
+  window.YFProject = {MAX, clean, validate, csv, ris, slug, exploreBasis, exploreStale, currentExplore, fingerprint, shareStep, linksFor};
 })();

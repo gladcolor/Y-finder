@@ -43,6 +43,20 @@
     const h = {}; if (json) h['Content-Type'] = 'application/json'; if (state.code) h['X-Access-Code'] = state.code; return h;
   }
   async function getJSON(url) { const r = await fetch(url, { headers: headers(false) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, body: j }); return j; }
+  // Visit counts: the server adds 1 to a daily total per step (POST api/event). Only the step's name is sent: no text,
+  // no links, no identifiers. Each step is sent at most once per page load, and nothing is sent from browsers that ask
+  // not to be tracked (Do Not Track, Global Privacy Control) or from robots and automated browsers.
+  const COUNTED = new Set();
+  const NO_COUNT = !!navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(navigator.userAgent || '')
+    || navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  function countStep(name) {
+    if (NO_COUNT || COUNTED.has(name)) return;
+    COUNTED.add(name);
+    try {
+      const body = JSON.stringify({ e: name });
+      if (!(navigator.sendBeacon && navigator.sendBeacon('api/event', body))) fetch('api/event', { method: 'POST', body, keepalive: true }).catch(() => {});
+    } catch { /* counting never gets in the way */ }
+  }
   function md(text) {
     const html = DOMPurify.sanitize(marked.parse(text || '', { breaks: false, gfm: true }));
     const d = document.createElement('div'); d.innerHTML = html;
@@ -1006,6 +1020,7 @@
   }
   async function startRefine(question, direction = 'fit', draft = false) {
     question = question.trim(); if (state.busy || !question) return;
+    countStep('question_asked');
     state.busy = true; $('#btnSend').disabled = true; $('#q').value = ''; autosize(); refineControls(); switchTab('chat');
     if (state.restoring) await state.restoring;
     const request = { question, direction, draft }; if (!state.conv) convStart(question);
@@ -1072,6 +1087,7 @@
     refineControls(); $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
     if (state.restoring) await state.restoring;
     if (!state.graph) step('frame', 'active');
+    countStep('question_asked'); graphLib(layoutLib(state.layout)); // the graph layout loads while the model frames the question
     userMsg(text, tag); $('#q').value = ''; autosize();
     const m = botMsg(); const turn = convTurn(text); m.turn = state.conv.turns.length - 1;
     if (tag) turn.tag = tag;
@@ -1101,6 +1117,7 @@
       m.thinking.remove(); state.busy = false; $('#btnSend').disabled = false; scrollChat(); convSave();
       refineControls();
       if (m.recs) watchPreviews(false);
+      if (m.recs && !m.failed && state.picks.length) countStep('first_recommendation'); // the first dataset cards of a live answer
     }
   }
 
@@ -1163,6 +1180,7 @@
           const box = m.seg('choices');
           m.choices.options.forEach((o) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { box.classList.add('used'); send(o); }; box.appendChild(b); });
         }
+        if (!m.failed && m.el && (state.picks || []).length) takeawayRow(m);
         if (!m.failed && m.el) {
           if (m.mode === 'paid' && state.graph) {
             (state.paidSearched ||= new Set()).add(state.graph.question); renderData();
@@ -1180,13 +1198,46 @@
     }
   }
 
+  // The main takeaway: under the latest complete answer with datasets, the research guide (full or short) and Share.
+  // Both reuse the guide and the consent-based share below; nothing here calls the model.
+  function takeawayRow(m) {
+    $$('.takeaway', msgs).forEach((r) => r.remove());
+    const row = m.seg('takeaway');
+    row.innerHTML = `<button type="button" class="btn primary" data-t="guide" title="${esc(GUIDE_TIP)}">Save research guide</button><button type="button" class="btn ghost" data-t="short" title="${esc(SHORT_TIP)}">Short version</button><button type="button" class="btn ghost" data-t="share" title="Copy a link to a copy of this conversation (you are asked first)">Share</button>`;
+    $('[data-t=guide]', row).onclick = () => guideOpen(false);
+    $('[data-t=short]', row).onclick = () => guideOpen(true);
+    $('[data-t=share]', row).onclick = shareNow;
+  }
+  function shareNow() {
+    if (!state.conv?.turns.length || state.busy || state.restoring) { toast('Wait for the current answer to finish.'); return; }
+    copyProjectLink().catch((err) => toast(err.message));
+  }
+
   // ------------------------------------------------------------------ frame tab
   // Influence graph in Research Architect's style (app_v2/static/app_v2.js): node colour by graph role
   // (source green, internal sky blue, sink violet), labels below on white chips, springy edges, data
   // coverage as transparency, dagre top-down layout, hover and tap-to-focus, a pulse on the outcome.
   // One change: coverage fades the circle, not the label, so factors without data stay readable.
-  try { if (window.cytoscapeDagre && window.dagre) cytoscape.use(window.cytoscapeDagre); } catch { /* already registered */ }
-  try { if (window.cytoscapeCola && window.cola) cytoscape.use(window.cytoscapeCola); } catch { /* already registered */ }
+  // The layout extras are not part of the first page load: the layered layouts (dagre) load once a graph arrives, the
+  // elastic one (webcola, which must load before cytoscape-cola) when it is chosen. Until they are there, and if a CDN
+  // does not answer, the graph is drawn with a built-in layout and laid out again when the extra arrives.
+  const GRAPH_LIBS = {
+    dagre: ['https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js', 'https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.min.js'],
+    cola: ['https://cdn.jsdelivr.net/npm/webcola@3.4.0/WebCola/cola.min.js', 'https://cdn.jsdelivr.net/npm/cytoscape-cola@2.5.1/cytoscape-cola.min.js'],
+  };
+  const graphLibLoads = {};
+  const graphLibReady = (name) => (name === 'dagre' ? !!window.cytoscapeDagre : name === 'cola' ? !!window.cytoscapeCola : true);
+  const loadScript = (src) => new Promise((ok, fail) => {
+    const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src)); };
+    document.head.appendChild(s);
+  });
+  function graphLib(name) {
+    if (!GRAPH_LIBS[name] || graphLibReady(name)) return Promise.resolve();
+    return graphLibLoads[name] ||= GRAPH_LIBS[name].reduce((p, src) => p.then(() => loadScript(src)), Promise.resolve()).then(() => {
+      try { cytoscape.use(name === 'dagre' ? window.cytoscapeDagre : window.cytoscapeCola); } catch { /* the plugin registered itself */ }
+    }).catch((err) => { console.warn('graph layout not loaded', err.message); graphLibLoads[name] = null; }); // try again next time
+  }
+  const layoutLib = (name) => (String(name).startsWith('dagre') ? 'dagre' : name === 'cola' ? 'cola' : '');
   // Layouts offered in the Frame tab, as in Research Architect (applyLayout in app_v2.js), plus left-to-right layers.
   const LAYOUT_NAMES = ['dagre-tb', 'dagre-lr', 'cola', 'cose', 'breadthfirst', 'concentric', 'circle', 'grid'];
   // phones start with left-to-right layers: the factors stack down the tall, narrow canvas instead of shrinking to fit one row
@@ -1210,19 +1261,22 @@
   }
   function runLayout(cy, name, animate) {
     if (state.cyLive) { try { state.cyLive.stop(); } catch { /* already stopped */ } state.cyLive = null; }
-    let opts = layoutOpts(name, animate) || layoutOpts('dagre-tb', animate);
-    const missing = (opts.name === 'dagre' && !window.cytoscapeDagre) || (opts.name === 'cola' && !window.cytoscapeCola);
-    if (missing) opts = layoutOpts(opts.name === 'cola' ? 'cose' : 'concentric', animate); // a CDN script did not load
+    if (!layoutOpts(name, animate)) name = 'dagre-tb';
+    let opts = layoutOpts(name, animate);
+    if (!graphLibReady(opts.name)) { // not loaded yet: a built-in layout now, the chosen one when its script arrives
+      graphLib(opts.name).then(() => { if (state.cy === cy && !cy.destroyed() && state.layout === name && graphLibReady(opts.name)) runLayout(cy, name, false); });
+      opts = layoutOpts(opts.name === 'cola' ? 'cose' : 'concentric', false); // not animated: nothing left running when the real one starts
+    }
     try {
       const l = cy.layout(opts); l.run();
-      if (opts.name === 'cola' && opts.infinite) state.cyLive = l;
-      else if (!opts.fit) cy.fit(undefined, 22);
+      state.cyLive = l; // stopped before the next layout or when the graph is drawn again (cola runs on; an animation may too)
+      if (!(opts.name === 'cola' && opts.infinite) && !opts.fit) cy.fit(undefined, 22);
     } catch (err) { console.warn('layout failed', name, err); cy.layout(layoutOpts('concentric', false)).run(); }
   }
   $('#layoutSel').value = state.layout;
   $('#layoutSel').onchange = (e) => {
     state.layout = e.target.value; local.set('yf_layout', state.layout);
-    if (state.cy && !state.cy.destroyed()) runLayout(state.cy, state.layout, true);
+    if (state.cy && !state.cy.destroyed()) runLayout(state.cy, state.layout, true); else graphLib(layoutLib(state.layout));
   };
   $('#btnFitGraph').onclick = () => { if (state.cy && !state.cy.destroyed()) state.cy.animate({ fit: { padding: 22 } }, { duration: 250 }); };
   const RA_STYLE = [
@@ -1377,6 +1431,7 @@
     const g = state.graph; const has = !!(g && g.nodes && g.nodes.length);
     $('#graphEmpty').hidden = has; $('#graph').hidden = !has; $('#graphLegend').hidden = !has; $('#frameActions').hidden = !has; $('#graphBar').hidden = !has;
     if (!has) return;
+    graphLib(layoutLib(state.layout)); // fetched while the answer is read, so the Frame tab opens with the chosen layout
     $('#btnGraphml').href = `api/session/${encodeURIComponent(state.sid)}/graph.graphml`;
     const withCov = (state.picks || []).length > 0; // coverage is shown once datasets have been checked
     const els = graphElements(g, withCov);
@@ -1574,9 +1629,10 @@
     const ms = state.methods || [];
     $('#methods').innerHTML = (ms.length ? '<div class="group-h">Methods</div><ul class="mlist">' + ms.map((x) => `<li title="${esc(x.why)}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.tools)}</span></li>`).join('') + '</ul>' : '') +
       ((state.nextSteps || []).length ? '<div class="group-h">Next steps</div><ol class="mlist small">' + state.nextSteps.slice(0, 3).map((s) => `<li>${esc(s)}</li>`).join('') + '</ol>' : '') +
-      (ps.length ? `<div class="data-foot"><button class="btn primary" id="btnGuide" title="One document with the scope, every dataset and its fit, methods, next steps and what the previews showed: print it, save it as a PDF or copy it as Markdown">Download guide</button><button class="btn" id="btnWatch" title="Search again on a schedule and post updates to a private link">Keep looking for me</button>
+      (ps.length ? `<div class="data-foot"><button class="btn primary" id="btnGuide" title="${esc(GUIDE_TIP)}">Save research guide</button><button class="btn" id="btnGuideShort" title="${esc(SHORT_TIP)}">Short version</button><button class="btn" id="btnWatch" title="Search again on a schedule and post updates to a private link">Keep looking for me</button>
         <button class="btn" id="btnConsult" title="One-page summary to take to a data consultant">Summary for a consultant</button></div>` : '');
-    const bg = $('#btnGuide'); if (bg) bg.onclick = guideOpen;
+    const bg = $('#btnGuide'); if (bg) bg.onclick = () => guideOpen(false);
+    const bs = $('#btnGuideShort'); if (bs) bs.onclick = () => guideOpen(true);
     const bw = $('#btnWatch'); if (bw) bw.onclick = watchDialog;
     const bc = $('#btnConsult'); if (bc) bc.onclick = consultDialog;
   }
@@ -1675,8 +1731,9 @@
           <dt>Methods</dt><dd>${esc(c.methods)}</dd><dt>Why similar</dt><dd>${c.match ? `${c.match === 'same_design' ? 'Same design' : 'Same outcome and factor'}${c.shared ? ` (${esc(c.shared)})` : ''}. ` : ''}${esc(c.why_similar)}</dd></dl></article>`;
       }).join('') + `<p class="muted small">Found with OpenAlex and the web. Data and methods are read from the abstracts or study pages by the AI model; check the paper before relying on them.</p>
       <p class="muted small">${esc(r.elapsed)} s · Estimated cost $${Number(r.cost_usd || 0).toFixed(4)}, including web search · ${Number(r.usage?.input || 0).toLocaleString()} input and ${Number(r.usage?.output || 0).toLocaleString()} output tokens, plus web search tokens.</p>
-      <p class="muted small"><a href="?session=${encodeURIComponent(state.sid)}">Session link</a> restores these results while this server session is available.</p>`;
+      <p class="muted small studies-share">To send these studies to someone, share the conversation: they open their own copy. <button type="button" class="btn ghost" data-share>Share</button></p>`;
     $$('[data-study-data]').forEach(b => { b.onclick = () => findStudyData(r.groups[Number(b.dataset.studyData)].name); });
+    $('#studiesResults [data-share]').onclick = shareNow;
   }
   function findStudyData(name) {
     state.catKind = 'any'; state.catAccess = 'any'; state.catSource = '';
@@ -1725,22 +1782,39 @@
       `  Data: ${(c.data || []).map(d => d.name + (d.kind === 'instrument' ? ' (instrument)' : '')).join('; ') || 'not stated'}. Scope: ${[c.unit, c.place, c.years].filter((v) => v && v !== 'not stated').join('; ') || 'not stated'}. Methods: ${c.methods}`);
     lines.push('', 'Found with OpenAlex and the web. Check each paper before relying on these summaries.', '');
   }
-  async function openStudiesSession(sid) {
-    try {
-      const s = await getJSON(`api/session/${encodeURIComponent(sid)}`);
-      clearView(); state.sid = s.sid; store.set('yf_sid', s.sid);
-      state.graph = s.graph; state.scope = s.scope; state.picks = s.picks || []; state.methods = s.methods || [];
-      state.studies = s.studies || []; convStart(s.graph?.question || 'Shared session');
-      // Keep graph and picks as events so the shared session can also reopen from browser history.
-      state.conv.turns.push({q: null, ev: [{type: 'graph', graph: s.graph}, {type: 'scope', scope: s.scope},
-        {type: 'recommendations', picks: state.picks, methods: state.methods}]});
-      renderGraph(); renderScope(); renderData(); renderStudies();
-      (s.layers || []).forEach(l => addLayer(l)); convSave();
-      if (state.studies.length) switchTab('studies');
-    } catch (err) { if (err.status === 401) askCode(); toast('This session link is unavailable. Sessions expire after six hours without activity.'); }
-  }
 
-  // ------------------------------------------------------------------ the data guide: one document to keep, print or send
+  // ------------------------------------------------------------------ the research guide: one document to keep, print or send
+  const GUIDE_TIP = 'One document with the scope, every dataset and its fit, methods, next steps and what the previews showed: print it, save it as a PDF or copy it as Markdown';
+  const SHORT_TIP = 'One page: the best sources, the gaps that remain and the next steps';
+  // The short version: the sources that fit best, what is still missing, and what to do next.
+  function guideShort() {
+    const g = state.graph || {}; const s = state.scope || {};
+    const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const rank = { good: 0, likely: 1, partial: 2 };
+    const best = (state.picks || []).filter((p) => (p.fit || {}).overall in rank && p.verified !== 'unverified')
+      .sort((a, b) => rank[a.fit.overall] - rank[b.fit.overall] || (a.role === 'core' ? 0 : 1) - (b.role === 'core' ? 0 : 1)).slice(0, 5);
+    const fitWord = { good: 'fits your scope', likely: 'likely fits your scope', partial: 'partly fits your scope' };
+    const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+    const L = [`# Research guide, short version: ${g.question || (state.conv || {}).title || 'your question'}`, '',
+      `Prepared with Y-finder on ${today}. Y-finder is a research prototype: confirm access routes with each data provider before relying on them.`, '',
+      `Scope: ${s.extent_name || 'area not set'}; ${s.time_start || '?'} to ${s.time_end || '?'}; ${s.spatial_resolution_m ? s.spatial_resolution_m + ' m detail' : 'reporting units'}${s.unit_of_analysis ? `; unit: ${s.unit_of_analysis}` : ''}.`, '',
+      '## Best sources', ''];
+    if (!best.length) L.push('No source fits the scope yet.');
+    best.forEach((p) => {
+      const note = p.fit.overall === 'likely' && p.fit.overall_reason ? ` (${lc(p.fit.overall_reason.replace(/^Likely fit:\s*/, ''))})`
+        : p.fit.overall === 'partial' ? ` (${lc((['extent', 'time', 'resolution'].map((k) => p.fit[k]).find((x) => x && x.label === 'partial') || {}).reason || 'check the details')})` : '';
+      const url = safeUrl(p.url);
+      L.push(`- **${p.title}** (${srcName(p.source) || 'source not named'}): ${fitWord[p.fit.overall]}${note}.${p.fit.access?.reason ? ` Access: ${p.fit.access.reason}.` : ''}${url ? ` <${url}>` : ''}`);
+    });
+    const gaps = (g.nodes || []).filter((n) => n.core && n.data_coverage !== 'covered')
+      .map((n) => `- ${n.label}: ${n.data_coverage === 'partial' ? 'partly covered' : 'no data yet'}${n.observable ? ` (measured by ${n.observable})` : ''}`);
+    if ((s.assumed || []).length) gaps.push(`- Defaults Y-finder chose, not yet confirmed: ${s.assumed.join(', ')}`);
+    L.push('', '## Gaps', '', ...(gaps.length ? gaps : ['Every core factor has data that fits.']));
+    L.push('', '## Next steps', '', ...((state.nextSteps || []).length ? state.nextSteps.map((t, i) => `${i + 1}. ${t}`)
+      : ['No next steps were suggested yet. Ask Y-finder in the chat what to do next.']));
+    L.push('', 'The full research guide lists every dataset with its fit, access and limits, the methods, and what the previews showed.', '');
+    return L.join('\n');
+  }
   function guideMarkdown() {
     const g = state.graph || {}; const s = state.scope || {}; const ps = (state.picks || []).slice();
     const order = { core: 0, supporting: 1, alternative: 2 }; ps.sort((a, b) => (order[a.role] ?? 1) - (order[b.role] ?? 1));
@@ -1754,7 +1828,7 @@
     const dim = (p, k) => p.fit && p.fit[k] && p.fit[k].label !== 'unknown' ? p.fit[k].reason : '';
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const L = [];
-    L.push(`# Data guide: ${g.question || (state.conv || {}).title || 'your question'}`, '');
+    L.push(`# Research guide: ${g.question || (state.conv || {}).title || 'your question'}`, '');
     L.push(`Prepared with Y-finder on ${today}. Y-finder is a research prototype: confirm access routes with each data provider before relying on them.`, '');
     L.push('## Scope', '');
     L.push(`- Area: ${s.extent_name || 'not set'}`);
@@ -1797,10 +1871,11 @@
     appendStudiesGuide(L);
     return L.join('\n');
   }
-  function guideOpen() {
-    const text = guideMarkdown(); const q = (state.graph || {}).question || '';
+  function guideOpen(short = false) {
+    const text = short ? guideShort() : guideMarkdown(); const q = (state.graph || {}).question || '';
+    const name = short ? 'Research guide, short version' : 'Research guide';
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(q ? 'Data guide: ' + q.slice(0, 60) : 'Data guide')}</title>
+<title>${esc(q ? name + ': ' + q.slice(0, 60) : name)}</title>
 <style>
   body { margin: 0; background: #e9edf2; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1d2433; font-size: 14px; line-height: 1.5; }
   .bar { max-width: 820px; margin: 16px auto 0; padding: 0 16px; display: flex; gap: 8px; justify-content: flex-end; }
@@ -1821,6 +1896,7 @@
     // a Blob URL: the tab gets a real address, so the browser's Save, Print and Reload work on it
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank'); if (!w) { toast('Allow pop-ups for this site to open the guide.'); return; }
+    countStep('guide_saved');
   }
 
   // ------------------------------------------------------------------ hand-off to a data consultant (human in the loop)
@@ -2308,7 +2384,16 @@
   };
 
   // ------------------------------------------------------------------ catalog tab
-  let catT = null;
+  // Typing runs the quick keyword search; the search by meaning (embeddings) runs on Enter or after a pause.
+  function catTyping(search, ms = [250, 800]) {
+    let quick = null, full = null;
+    const stop = () => { clearTimeout(quick); clearTimeout(full); };
+    return {
+      stop,
+      input() { stop(); quick = setTimeout(() => search(false), ms[0]); full = setTimeout(() => search(true), ms[1]); },
+      enter() { stop(); search(true); },
+    };
+  }
   async function catNews() {
     try {
       const j = await getJSON('api/catalog/news');
@@ -2331,10 +2416,13 @@
     if (cat.q) return `${cat.n} results${more}${sc}`;
     return `${cat.n} cards${more}. Type a word to search them.${sc}`;
   }
-  async function catSearch() {
-    catNews();
+  async function catSearch(meaning = true) {
     const q = $('#catQ').value.trim(); const srcF = state.catSource || 'any';
     const live = srcF === 'Harvard Dataverse';
+    if (live && !meaning) return; // a live Harvard Dataverse search waits for the pause or Enter
+    if (meaning) catNews();
+    // The search by meaning for the words already shown keeps those cards on screen until its results replace them.
+    const keep = meaning && !live && q && q === cat.q && !!$('#catRes .ccard');
     const seq = ++cat.seq; Object.assign(cat, { offset: 0, more: false, loading: false, q, live, n: 0 }); cat.byId.clear(); if (catSeen) catSeen.disconnect();
     $('#catMeta').classList.remove('loading');
     if (!q && srcF === 'any' && state.catKind === 'any' && state.catAccess === 'any') {
@@ -2342,8 +2430,8 @@
       $('#catRes').innerHTML = ''; $('#catMeta').textContent = state.config ? `${Number(c.counts?.total || 0).toLocaleString()} cards from curated and public data catalogs. Updated ${c.index_updated || c.built}.` : ''; return;
     }
     if (live && q && q.length < 3) { $('#catRes').innerHTML = ''; $('#catMeta').textContent = 'Type at least three letters to search Harvard Dataverse.'; return; }
-    cat.url = `api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${CAT_PAGE}${q === state.studyCatalogName ? '&keywords_only=1' : ''}`;
-    $('#catRes').innerHTML = '';
+    cat.url = `api/catalog/search?q=${encodeURIComponent(q)}&kind=${state.catKind}&access=${state.catAccess}&source=${encodeURIComponent(srcF)}&sid=${encodeURIComponent(state.sid)}&limit=${CAT_PAGE}${!meaning || q === state.studyCatalogName ? '&keywords_only=1' : ''}`;
+    if (!keep) $('#catRes').innerHTML = '';
     $('#catMeta').textContent = live ? (q ? 'Searching Harvard Dataverse...' : 'Loading the newest Harvard Dataverse datasets with maps or GIS files...') : q ? 'Searching...' : 'Loading cards...';
     $('#catMeta').classList.add('loading');
     await catPage(seq);
@@ -2361,6 +2449,7 @@
       $('#catMeta').classList.remove('loading');
       if (first && !cat.n) { $('#catRes').innerHTML = `<div class="empty">${cat.q ? 'No cards match. Try other words.' : 'No cards here yet.'}</div>`; $('#catMeta').textContent = cat.live ? 'Harvard Dataverse sent no results.' : ''; return; }
       $('#catMeta').textContent = catMetaText();
+      if (first) $('#catRes').innerHTML = '';
       if (foot) { if (catSeen) catSeen.unobserve(foot); foot.remove(); }
       $('#catRes').insertAdjacentHTML('beforeend', fresh.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
         <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
@@ -2383,7 +2472,9 @@
       else if (foot) { foot.textContent = 'Could not load more. Try again'; foot.classList.remove('loading'); foot.disabled = false; }
     } finally { if (seq === cat.seq) cat.loading = false; }
   }
-  $('#catQ').oninput = () => { clearTimeout(catT); catT = setTimeout(catSearch, 250); };
+  const catType = catTyping(catSearch);
+  $('#catQ').oninput = () => catType.input();
+  $('#catQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); catType.enter(); } };
   $$('#catThemes button').forEach((b) => { b.onclick = () => { $('#catQ').value = b.dataset.q; catSearch(); }; });
   for (const source of ['STAC', 'ArcGIS Online', 'ArcGIS Hub', 'NASA Earthdata', 'HDX', 'OpenGeoMetadata', 'AWS Open Data', 'Harvard Dataverse']) {
     const b = document.createElement('button'); b.textContent = source;
@@ -2701,15 +2792,16 @@
   }
   function deleteConv(id) {
     const c = histLoad().find((x) => x.id === id); if (!c) return;
-    if (!confirm(`Delete "${c.title}"?\nIt is removed from this browser and from the server. This cannot be undone.`)) return;
+    const shared = YFProject.linksFor(ownLinks(), [id]).length;
+    if (!confirm(`Delete "${c.title}"?\nIt is removed from this browser and from the server${shared ? ', and its shared link will stop working' : ''}. This cannot be undone.`)) return;
     histWrite(histLoad().filter((x) => x.id !== id));
     if (c.sid) fetch(`api/session/${encodeURIComponent(c.sid)}/reset`, { method: 'POST', headers: headers() }).catch(() => {});
     if (state.conv && state.conv.id === id) { if (state.busy) state.conv = null; else newConversation(); }
-    renderHist();
+    renderHist(); deleteShares([id]);
   }
   function renderHist() {
     const list = histLoad().sort((a, b) => b.updated - a.updated); const cur = state.conv && state.conv.id; const box = $('#histList');
-    $('#histClear').hidden = !list.length;
+    $('#histClear').hidden = !list.length; renderHistShares();
     if (!list.length) { box.innerHTML = '<div class="hist-empty muted small">Your conversations appear here, including the demos you watch.</div>'; return; }
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); const today = t0.getTime(), day = 864e5;
     const grp = (u) => (u >= today ? 'Today' : u >= today - day ? 'Yesterday' : u >= today - 6 * day ? 'Previous 7 days' : 'Older');
@@ -2733,9 +2825,10 @@
   $('#histNew').onclick = () => { if (state.demo) state.demo.stop = true; if (!state.busy) newConversation(); if (!isWide()) setHist(false); };
   $('#histClear').onclick = () => {
     const list = histLoad(); if (!list.length) return;
-    if (!confirm(`Delete all ${list.length} conversations?\nThey are removed from this browser and from the server. This cannot be undone.`)) return;
+    const shared = YFProject.linksFor(ownLinks(), null).length;
+    if (!confirm(`Delete all ${list.length} conversations?\nThey are removed from this browser and from the server${shared ? ', and their shared links will stop working' : ''}. This cannot be undone.`)) return;
     list.forEach((c) => { if (c.sid) fetch(`api/session/${encodeURIComponent(c.sid)}/reset`, { method: 'POST', headers: headers() }).catch(() => {}); });
-    histWrite([]); if (!state.busy) newConversation(); else state.conv = null; renderHist();
+    histWrite([]); if (!state.busy) newConversation(); else state.conv = null; renderHist(); deleteShares(null);
   };
   $('.pmain').addEventListener('pointerdown', () => { if (!isWide() && document.body.classList.contains('hist-open')) setHist(false); });
   // Large chat by default on big screens; the choice is remembered.
@@ -2833,19 +2926,64 @@
       $('#shareCancel').onclick = () => dlg.close(); dlg.showModal();
     });
   }
-  async function copyProjectLink() {
-    const owner = state.conv.id; let own = ownLinks()[owner];
-    if (!own && !await shareConsent()) return;
-    if (state.conv?.id !== owner) return;
-    if (own && Date.parse(own.expires) < Date.now()) own = null;
-    const r = await fetch(own ? `api/share/${encodeURIComponent(own.id)}` : 'api/share', {
-      method: own ? 'PUT' : 'POST', headers: {...headers(), ...(own ? {'X-Delete-Token': own.token} : {})}, body: JSON.stringify(projectSnapshot())});
-    const j = await r.json();
-    if (!r.ok) { if (r.status === 404) rememberLink(null, owner); throw new Error(j.error || 'Could not share this conversation.'); }
-    const link = new URL(j.url || '?p=' + j.id, location.href).href;
-    rememberLink({id: j.id, token: j.delete_token, expires: j.expires}, owner);
-    try { await navigator.clipboard.writeText(link); toast(own ? 'Link copied and updated.' : 'Link copied.'); }
+  function shareAsk() {
+    // The conversation changed after it was shared. The server copy changes only after "Update and copy".
+    return new Promise(resolve => {
+      const dlg = $('#dlg'); $('#dlgTitle').textContent = 'Update the shared copy with your new messages?';
+      $('#dlgBody').innerHTML = `<p>This conversation changed after you shared it. The link opens the earlier version until you update it.</p><div class="actions"><button type="button" class="btn primary" id="shareUpdate">Update and copy</button><button type="button" class="btn" id="shareOld">Copy the earlier version</button><button type="button" class="btn ghost" id="shareCancel">Cancel</button></div>`;
+      let choice = null;
+      dlg.addEventListener('close', () => resolve(choice), {once: true});
+      $('#shareUpdate').onclick = () => { choice = 'update'; dlg.close(); };
+      $('#shareOld').onclick = () => { choice = 'old'; dlg.close(); };
+      $('#shareCancel').onclick = () => dlg.close(); dlg.showModal();
+    });
+  }
+  async function copyLink(link, note) {
+    try { await navigator.clipboard.writeText(link); toast(note); }
     catch { $('#dlgTitle').textContent = 'Your conversation link'; $('#dlgBody').innerHTML = ''; $('#dlgBody').appendChild(Object.assign(document.createElement('a'), {href: safeUrl(link), textContent: link})); $('#dlg').showModal(); }
+  }
+  async function copyProjectLink() {
+    const owner = state.conv.id, own = ownLinks()[owner];
+    const snap = projectSnapshot(), print = YFProject.fingerprint(snap);
+    let step = YFProject.shareStep(own, print);
+    if (step === 'new' && !await shareConsent()) return;
+    if (step === 'ask') { const choice = await shareAsk(); if (!choice) return; if (choice === 'old') step = 'copy'; }
+    if (state.conv?.id !== owner) return;
+    if (step === 'copy') return copyLink(new URL(own.url || '?p=' + own.id, location.href).href, 'Link copied.');
+    const update = step === 'ask';
+    const r = await fetch(update ? `api/share/${encodeURIComponent(own.id)}` : 'api/share', {
+      method: update ? 'PUT' : 'POST', headers: {...headers(), ...(update ? {'X-Delete-Token': own.token} : {})}, body: JSON.stringify(snap)});
+    const j = await r.json();
+    if (!r.ok) { if (r.status === 404) rememberLink(null, owner); throw new Error(r.status === 404 ? 'The shared copy is gone or has expired. Choose Copy link again to share a new one.' : j.error || 'Could not share this conversation.'); }
+    const link = new URL(j.url || '?p=' + j.id, location.href).href;
+    rememberLink({id: j.id, token: j.delete_token, expires: j.expires, print, url: j.url || ''}, owner);
+    if (!update) countStep('share_created');
+    await copyLink(link, update ? 'Link copied and updated.' : 'Link copied.');
+  }
+  // Deleting a conversation also deletes its shared copies on the server, with the token this browser kept.
+  // A copy that could not be deleted keeps its token, marked pending, so the person can try again.
+  async function deleteShares(owners) {
+    const links = ownLinks(), todo = YFProject.linksFor(links, owners); if (!todo.length) return true;
+    let failed = 0;
+    for (const l of todo) {
+      let gone = !(Date.parse(l.expires) > Date.now());
+      if (!gone) try {
+        const r = await fetch(`api/share/${encodeURIComponent(l.id)}`, {method: 'DELETE', headers: {...headers(), 'X-Delete-Token': l.token || ''}});
+        gone = r.ok || r.status === 404;
+      } catch { gone = false; }
+      if (gone) delete links[l.owner]; else { links[l.owner] = {...links[l.owner], pending: true}; failed++; }
+    }
+    local.set('yf_share_links_v1', JSON.stringify(links)); renderHistShares();
+    if (failed) toast(`The shared link could not be deleted now. It is kept in this browser: use Try again in the conversation list.`);
+    return !failed;
+  }
+  function renderHistShares() {
+    const box = $('#histShares'); if (!box) return;
+    const live = new Set(histLoad().map(c => c.id));
+    const left = YFProject.linksFor(ownLinks(), null).filter(l => !live.has(l.owner));
+    box.hidden = !left.length;
+    box.innerHTML = left.length ? `${left.length} shared link${left.length === 1 ? '' : 's'} of deleted conversations could not be deleted yet. <button type="button" class="linkbtn" id="histSharesRetry">Try again</button>` : '';
+    if (left.length) $('#histSharesRetry').onclick = async () => { if (await deleteShares(left.map(l => l.owner))) toast('Shared links deleted.'); };
   }
   async function loadProjectLink(id) {
     try { await importProject(await getJSON('api/share/' + encodeURIComponent(id)), 'link'); state.pendingProjectLink = null; }
@@ -2906,24 +3044,32 @@
   // ------------------------------------------------------------------ demo cases (recorded runs, replayed, then live)
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const DEMO_THEMES = [['health', 'Health'], ['environment', 'Environment'], ['society', 'Cities and society'], ['history', 'History and culture']];
+  // One finished answer a new visitor can open: a plain question with datasets, map layers and a stated limitation.
+  const EXAMPLE_DEMO = 'ky_landslides';
+  // Six demos up front, mixed: plain questions, public catalogs and two Yale research cases. Missing ids are skipped.
+  const FEATURED = ['beijing_olympics', 'catalog_arizona', 'yale_trees', 'catalog_aletsch', 'mobility_health', 'yale_dura'];
   async function loadDemos() {
     try {
       const j = await getJSON('static/demos/index.json?v=' + (window.YF_VERSION || '')); if (!j.cases || !j.cases.length) return;
       const words = (c) => [c.title, c.field, c.program, c.who, c.based_on, c.group === 'catalogs' ? 'Public catalogs' : '', ...(c.shows || [])].join(' ').toLowerCase();
       const card = (c) => `<button class="demo-card" data-id="${esc(c.id)}" data-theme="${esc(c.theme || '')}" data-group="${esc(c.group || '')}" data-text="${esc(words(c))}" title="${esc(c.who + (c.program ? '\nBased on: ' + c.program : '') + '\nShows: ' + c.shows.join('; '))}">
         <div class="field">${esc(c.program ? c.program : c.field)}</div><div class="title">${esc(c.title)}</div></button>`;
-      const yaleAll = j.cases.filter((c) => c.group === 'yale');
-      // six Yale research cases from different fields up front; the other Yale cases and the general demos stay one click away
-      const yale = yaleAll.slice(0, 6), rest = yaleAll.slice(6).concat(j.cases.filter((c) => c.group !== 'yale'));
+      const example = j.cases.find((c) => c.id === EXAMPLE_DEMO);
+      if (example) {
+        $('#exampleWhat').textContent = `${example.title} A complete answer with datasets, map layers and limits.`;
+        $('#seeExample').onclick = () => playDemo(EXAMPLE_DEMO, {example: true});
+        $('#exampleWrap').hidden = false;
+      }
+      const featured = FEATURED.map((id) => j.cases.find((c) => c.id === id)).filter(Boolean);
+      const rest = j.cases.filter((c) => !featured.includes(c));
       // a long list gets theme chips and a search box (words from the title, field, program, person and what it shows)
       const themes = DEMO_THEMES.filter(([k]) => rest.some((c) => c.theme === k));
       const finder = rest.length > 9 ? `<div class="demo-find"><div class="demo-chips" role="group" aria-label="Show demos by theme">
           <button type="button" data-t="" aria-pressed="true">All ${rest.length}</button>${rest.some((c) => c.group === 'catalogs') ? `<button type="button" data-t="catalogs" aria-pressed="false">Public catalogs ${rest.filter((c) => c.group === 'catalogs').length}</button>` : ''}${themes.map(([k, label]) => `<button type="button" data-t="${k}" aria-pressed="false">${label} ${rest.filter((c) => c.theme === k).length}</button>`).join('')}</div>
           <input type="search" id="demoQ" placeholder="Find a demo: place, field or data" aria-label="Find a demo by place, field or data"></div>` : '';
-      $('#demos').innerHTML = yale.length
-        ? `<div class="demo-grid">${yale.map(card).join('')}</div>${rest.length ? `<details class="more-demos"><summary>More demos (${rest.length})</summary>${finder}<div class="demo-grid" id="moreGrid">${rest.map(card).join('')}</div><p class="demo-none" hidden>No demo matches. Try another word or theme.</p></details>` : ''}`
+      $('#demos').innerHTML = featured.length
+        ? `<div class="demo-grid">${featured.map(card).join('')}</div>${rest.length ? `<details class="more-demos"><summary>More demos (${rest.length})</summary>${finder}<div class="demo-grid" id="moreGrid">${rest.map(card).join('')}</div><p class="demo-none" hidden>No demo matches. Try another word or theme.</p></details>` : ''}`
         : `<div class="demo-grid">${rest.map(card).join('')}</div>`;
-      if (yale.length) $('#demoWrap .sec-h').textContent = 'Watch a demo: research cases';
       $$('.demo-card').forEach((b) => { b.onclick = () => playDemo(b.dataset.id); });
       if (finder) {
         let theme = '';
@@ -2956,13 +3102,14 @@
       : ['graph', 'scope', 'recommendations', 'layer'].includes(ev.type) ? 650 : 60;
     if (sp < 50) await wait(ms / sp);
   }
-  async function playDemo(id) {
+  async function playDemo(id, opt = {}) {
     if (state.busy) return;
     let demo;
     try { demo = await getJSON(`static/demos/${encodeURIComponent(id)}.json?v=${window.YF_VERSION || ''}`); } catch { toast('Demo not found.'); return; }
     newConversation(); convStart(demo.title, { demo: id });
-    state.busy = true; $('#btnSend').disabled = true; $('#welcome').hidden = true;
-    state.demo = { stop: false, speed: +(store.get('yf_demo_speed') || 2) };
+    state.busy = true; $('#btnSend').disabled = true; $('#welcome').hidden = true; countStep('example_opened');
+    // The finished example opens at once ("skip to the end"); the saved replay speed is left as it was.
+    state.demo = { stop: false, speed: opt.example ? 100 : +(store.get('yf_demo_speed') || 2), example: !!opt.example };
     const head = document.createElement('div'); head.className = 'demo-head';
     const based = demo.program && safeUrl(demo.program_url) ? `<div class="based">Based on <a href="${esc(safeUrl(demo.program_url))}" target="_blank" rel="noopener">${esc(demo.program)}</a>${demo.based_on ? ': ' + esc(demo.based_on) : ''}</div>` : '';
     head.innerHTML = `<div class="field">Demo · ${esc(demo.field)}</div><h3>${esc(demo.title)}</h3><div class="who">${esc(demo.who)}</div>${based}
@@ -3029,7 +3176,8 @@
       }
     } finally {
       const end = document.createElement('div'); end.className = 'demo-end';
-      end.textContent = state.demo.stop ? 'Demo stopped. Keep asking from here.' : 'Demo done. Ask a follow-up; it continues live.';
+      end.textContent = state.demo.stop ? 'Demo stopped. Keep asking from here.' : state.demo.example
+        ? 'Finished example. See Data for each dataset\'s fit and limits, or ask your own question.' : 'Demo done. Ask a follow-up; it continues live.';
       msgs.appendChild(end); scrollChat();
       const ctl = head.querySelector('.demo-ctl');  // the speed buttons only work while it plays
       if (ctl) {
@@ -3059,9 +3207,9 @@
 
 **What a consult costs.** Under each answer: the time, the tokens and an estimated cost at the model's list prices. A typical turn reads about 50,000 tokens and writes 2,000, which is about 6 cents on GPT-6.1 Terra before caching.
 
-**Your guide and your feedback.** *Download guide* on the Data tab makes one document with the scope, every dataset and its fit, methods, next steps and what the previews showed; print it, save it as a PDF or copy it as Markdown. The *Yes* or *No* under each answer is stored with the question's first 300 characters only, never the conversation, to build the evaluation set from real use.
+**Your guide and your feedback.** *Save research guide*, under each finished answer and on the Data tab, makes one document with the scope, every dataset and its fit, methods, next steps and what the previews showed; print it, save it as a PDF or copy it as Markdown. *Short version* keeps one page: the best sources, the gaps and the next steps. The *Yes* or *No* under each answer is stored with the question's first 300 characters only, never the conversation, to build the evaluation set from real use.
 
-**Privacy.** Do not paste protected or confidential data. Questions are sent to an OpenAI model to generate answers, and web searches go to ${state.config && state.config.web_search === 'deepseek' ? "DeepSeek's search service" : "OpenAI's web search"}. Your conversations are saved in this browser only; delete them from the conversation list. Data files you or Y-finder download are kept on the server only for your session (about 6 hours after your last action) and then deleted, along with their map layers.`);
+**Privacy.** Do not paste protected or confidential data. Questions are sent to an OpenAI model to generate answers, and web searches go to ${state.config && state.config.web_search === 'deepseek' ? "DeepSeek's search service" : "OpenAI's web search"}. Your conversations are saved in this browser only; delete them from the conversation list. Data files you or Y-finder download are kept on the server only for your session (about 6 hours after your last action) and then deleted, along with their map layers. Y-finder counts a few steps per day, such as visits and guides saved, as totals only: no text, links, addresses or identifiers. Browsers that send Do Not Track or Global Privacy Control are not counted.`);
     $('#dlg').showModal();
     const tourButton = document.createElement('button'); tourButton.className = 'btn ghost'; tourButton.textContent = 'Take the tour'; tourButton.onclick = openTour; $('#dlgBody').appendChild(tourButton);
   };
@@ -3084,10 +3232,10 @@
 
   // restore this tab's conversation after a page reload (full history), or an older session without one
   const lastConv = store.get('yf_conv');
-  const sharedStudiesSession = new URLSearchParams(location.search).get('session');
   const sharedProject = new URLSearchParams(location.search).get('p');
+  // Session links are retired: studies are shared with the conversation, through Share and its consent step.
+  if (new URLSearchParams(location.search).has('session')) toast('Session links are no longer used. Ask the sender to share the conversation with its Share button.');
   if (sharedProject) loadProjectLink(sharedProject);
-  else if (sharedStudiesSession) openStudiesSession(sharedStudiesSession);
   else if (lastConv && histLoad().some((x) => x.id === lastConv)) openConv(lastConv);
   else if (state.sid) getJSON(`api/session/${encodeURIComponent(state.sid)}`).then((s) => {
     if (!s.turns) return;
@@ -3100,5 +3248,18 @@
   const opening = new URLSearchParams(location.search);
   if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('p') && !opening.has('session') && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
   if (opening.has('demo') && !sharedProject) playDemo(opening.get('demo'));
+  // A followed link to a dataset, catalog card, paper or cited page counts once per page load as source_opened.
+  const onSource = (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (a && /^https?:/.test(a.href) && a.origin !== location.origin && a.closest('#tab-data, #tab-catalog, #tab-studies, #msgs') && !a.closest('.demo-head')) countStep('source_opened');
+  };
+  document.addEventListener('click', onSource); document.addEventListener('auxclick', onSource);
+  // Daily visit counts. The only thing kept in this browser for them is the date of the last visit.
+  if (!NO_COUNT) {
+    countStep('landing');
+    const today = new Date().toLocaleDateString('en-CA'), last = local.get('yf_last_visit');
+    if (last && last < today) countStep('return_visit');
+    if (last !== today) local.set('yf_last_visit', today);
+  }
   window.YF = { state, send, map, addLayer, removeLayer, toggleLayer, startRefine, openTour, projectSnapshot, importProject }; // for debugging and browser tests
 })();

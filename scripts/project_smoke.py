@@ -124,10 +124,43 @@ def project_checks(browser, base, errors, check, out):
     link.click('.tabs [data-tab=data]')
     check(link.locator('.study-card').count() == 1 and link.evaluate('YF.state.picks.length > 0 && !!YF.state.graph') and not link_requests, 'share link restores the project without previews or billable requests')
     link.screenshot(path=str(out / 'project-opened-from-link.png'))
-    page.click('#btnProject')
-    page.click('[data-project=share]')
+    # Copy link again: unchanged, it only copies; changed, it asks before the shared copy is updated.
+    writes = []
+    page.on('request', lambda r: writes.append(r.method) if '/api/share' in r.url and r.method in ('POST', 'PUT', 'DELETE') else None)
+    def share_again():
+        page.evaluate("document.querySelector('#toast').textContent = ''")
+        page.click('#btnProject')
+        page.click('[data-project=share]')
+    share_again()
+    page.wait_for_function("document.querySelector('#toast').textContent === 'Link copied.'")
+    check(not writes and page.evaluate("JSON.parse(localStorage.getItem('yf_share_links_v1'))[YF.state.conv.id].id") == own['id'],
+          'Copy link on an unchanged conversation copies the link without touching the shared copy')
+    page.evaluate("YF.state.conv.turns.push({q: 'Smoke follow-up question', ev: [{type: 'text', delta: 'A newer answer.'}]})")
+    share_again()
+    page.wait_for_selector('#shareUpdate')
+    check(page.locator('#dlgTitle').inner_text() == 'Update the shared copy with your new messages?'
+          and page.locator('#dlgBody button').all_inner_texts() == ['Update and copy', 'Copy the earlier version', 'Cancel'],
+          'a changed conversation asks before updating the shared copy')
+    page.click('#shareCancel')
+    page.wait_for_timeout(300)
+    check(not writes, 'Cancel leaves the shared copy as it was')
+    share_again()
+    page.click('#shareOld')
+    page.wait_for_function("document.querySelector('#toast').textContent === 'Link copied.'")
+    link.reload()
+    link.wait_for_function('YF.state.conv?.portable && !YF.state.restoring')
+    check(not writes and page.evaluate('navigator.clipboard.readText()') == copied and 'Smoke follow-up question' not in link.locator('#msgs').inner_text(),
+          'Copy the earlier version copies the same link and keeps the earlier copy')
+    share_again()
+    page.click('#shareUpdate')
     page.wait_for_function("document.querySelector('#toast').textContent === 'Link copied and updated.'")
-    check(page.evaluate("JSON.parse(localStorage.getItem('yf_share_links_v1'))[YF.state.conv.id].id") == own['id'], 'Copy link updates the existing share without another confirmation')
+    link.reload()
+    link.wait_for_function('YF.state.conv?.portable && !YF.state.restoring')
+    check(writes == ['PUT'] and page.evaluate("JSON.parse(localStorage.getItem('yf_share_links_v1'))[YF.state.conv.id].id") == own['id']
+          and 'Smoke follow-up question' in link.locator('#msgs').inner_text(), 'Update and copy updates the same shared copy, only after the click')
+    share_again()
+    page.wait_for_function("document.querySelector('#toast').textContent === 'Link copied.'")
+    check(writes == ['PUT'], 'after an update, Copy link copies again without asking')
 
     phone = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     phone.add_init_script('window.YF_TEST=true')
@@ -147,5 +180,35 @@ def project_checks(browser, base, errors, check, out):
     link.reload()
     link.wait_for_function("document.querySelector('#msgs').textContent.includes('This link is gone')")
     check('This link is gone' in link.locator('#msgs').inner_text(), 'deleted link shows a plain gone message')
+
+    # Deleting the conversation deletes its shared copy too; a failed delete keeps the token for Try again.
+    page.click('#btnProject')
+    page.click('[data-project=share]')
+    page.click('#shareConfirm')
+    page.wait_for_function("!!JSON.parse(localStorage.getItem('yf_share_links_v1') || '{}')[YF.state.conv.id]")
+    second = page.evaluate("JSON.parse(localStorage.getItem('yf_share_links_v1'))[YF.state.conv.id]")
+    page.wait_for_timeout(300)
+    copied = page.evaluate('navigator.clipboard.readText()')
+    link.goto(copied)
+    link.wait_for_function('YF.state.conv?.portable && !YF.state.restoring')
+    fail_delete = lambda r: r.fulfill(status=503, json={'error': 'Unavailable'}) if r.request.method == 'DELETE' else r.continue_()
+    page.route('**/api/share/' + second['id'], fail_delete)
+    asked = []
+    page.once('dialog', lambda d: (asked.append(d.message), d.accept()))
+    if page.locator('#btnHist').get_attribute('aria-expanded') != 'true':
+        page.click('#btnHist')
+    page.locator('.hitem.on .hdel').click(force=True)
+    page.wait_for_function("document.querySelector('#toast').textContent.includes('could not be deleted now')")
+    kept = page.evaluate("Object.values(JSON.parse(localStorage.getItem('yf_share_links_v1') || '{}'))")
+    check(bool(asked) and 'its shared link will stop working' in asked[0], 'the delete confirmation says the shared link will stop working')
+    check(len(kept) == 1 and kept[0]['id'] == second['id'] and kept[0].get('pending') is True and page.locator('#histShares').is_visible()
+          and 'Try again' in page.locator('#histShares').inner_text(), 'a failed share delete keeps its token and offers Try again')
+    page.unroute('**/api/share/' + second['id'], fail_delete)
+    page.click('#histSharesRetry')
+    page.wait_for_function("document.querySelector('#toast').textContent === 'Shared links deleted.'")
+    link.reload()
+    link.wait_for_function("document.querySelector('#msgs').textContent.includes('This link is gone')")
+    check(page.evaluate("Object.keys(JSON.parse(localStorage.getItem('yf_share_links_v1') || '{}')).length") == 0
+          and page.locator('#histShares').is_hidden(), 'Try again deletes the shared copy and forgets its token')
     for ctx in (phone, shared, fresh, source):
         ctx.close()

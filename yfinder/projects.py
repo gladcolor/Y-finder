@@ -44,7 +44,9 @@ def _clean(value, depth=0):
                 continue
             if k == 'data':  # Only study-card source names, never preview or uploaded data.
                 if isinstance(v, list):
-                    out[k] = [{'name': str(x['name'])} for x in v if isinstance(x, dict) and isinstance(x.get('name'), str)]
+                    # The instrument mark stays, as in static/projects.js, so shared studies keep it.
+                    out[k] = [{'name': str(x['name']), **({'kind': 'instrument'} if x.get('kind') == 'instrument' else {})}
+                              for x in v if isinstance(x, dict) and isinstance(x.get('name'), str)]
                 continue
             if k == 'layer':
                 if isinstance(v, dict):

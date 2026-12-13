@@ -65,6 +65,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .refined-tag { display: block; font-size: 10px; opacity: .75; margin-bottom: 4px; }
 .rough-examples .example { text-align: left; font-size: 12px; }
 .welcome-tour { margin-top: 12px; font-size: 12px; }
+.welcome-example { margin: 12px 0 2px; font-size: 13px; line-height: 1.5; }
+.welcome-example .linkbtn { font-weight: 600; margin-right: 6px; }
+.takeaway { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.takeaway .btn { font-size: 12.5px; }
+.studies-share .btn { margin-left: 4px; font-size: 12px; padding: 3px 9px; }
 .tour { width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; overflow-y: auto; }
 .tour .dlg-head { gap: 12px; justify-content: space-between; }
 .tour .dlg-head b { font-size: 16px; }
@@ -627,6 +632,7 @@ body.wide.hist-open .hist { display: flex; }
 .hitem:hover .hdel, .hitem.on .hdel, .hdel:focus { opacity: 1; }
 .hdel:hover { color: var(--poor); background: #fff; }
 .hist-empty { padding: 14px 10px; line-height: 1.5; }
+.hist-shares { font-size: 11.5px; color: var(--ink-2); padding: 8px 12px; border-top: 1px solid var(--line); background: #fff8e6; line-height: 1.45; }
 .hist-foot { font-size: 11px; color: var(--muted); padding: 8px 12px 10px; border-top: 1px solid var(--line); }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--navy-2); font-size: inherit; text-decoration: underline; }
 .restored-note { align-self: center; font-size: 11.5px; color: var(--muted); }

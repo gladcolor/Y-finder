@@ -8,6 +8,8 @@ already run were paid for), refine, studies, explore (background reading of the 
 follow-ups), handbook (access handbooks written on request), embed (catalog cards embedded by the nightly update) and
 query_embed (search phrases embedded for semantic search, added up and written every few minutes). The daily caps
 count chat, paid, refine and studies only; the spending figure adds every kind.
+Visit counts are kinds too, with no cost: ev_landing, ev_example_opened and the other steps POST /api/event accepts
+(app.EVENT_NAMES). They are daily totals only.
 The web app, the nightly update and the scheduled follow-ups all write here, so writes take a file lock (Linux).
 """
 from __future__ import annotations

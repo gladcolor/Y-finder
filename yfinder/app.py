@@ -136,6 +136,45 @@ def _allow_download() -> str | None:
     return None
 
 
+# Visit counts (POST /api/event): one daily total per step name, in the usage tally as ev_<name>. Nothing else is kept:
+# no text, no links, no addresses, no identifiers. The front end sends each name at most once per page load.
+EVENT_NAMES = frozenset(('landing', 'example_opened', 'question_asked', 'first_recommendation', 'source_opened',
+                         'guide_saved', 'share_created', 'return_visit'))
+EVENT_RATE_PER_HOUR = 60
+EVENT_MAX_BYTES = 200
+BOT_AGENTS = re.compile(r'bot|crawl|spider|slurp|headless|lighthouse|preview|python|curl|wget|httpclient|java/|go-http|'
+                        r'okhttp|node-fetch|axios|scrapy|phantom|selenium|playwright|puppeteer', re.I)
+_ev_rate: dict[str, deque] = {}
+_EV_SALT = os.urandom(16)  # the rate limit keys on a salted hash, new at each start: the address itself is not held
+
+
+def _event_key() -> str:
+    return hashlib.sha256(_EV_SALT + _client_ip().encode()).hexdigest()[:16]
+
+
+def _allow_event() -> bool:
+    """At most EVENT_RATE_PER_HOUR counted steps per hour from one address, tracked in memory only."""
+    key, now = _event_key(), time.time()
+    with _rate_lock:
+        if len(_ev_rate) > 1000:  # forget quiet visitors so the table stays small
+            for k in [k for k, q in _ev_rate.items() if not q or now - q[-1] > 3600]:
+                del _ev_rate[k]
+        q = _ev_rate.setdefault(key, deque())
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if len(q) >= EVENT_RATE_PER_HOUR:
+            return False
+        q.append(now)
+    return True
+
+
+def _not_counted() -> bool:
+    """Robots, scripts and browsers that ask not to be tracked (Do Not Track, Global Privacy Control) are not counted."""
+    h = request.headers
+    return bool(BOT_AGENTS.search(h.get('User-Agent', '')) or not h.get('User-Agent') or h.get('DNT') == '1'
+                or h.get('Sec-GPC') == '1')
+
+
 # Cloudflare's published ranges (cloudflare.com/ips, checked 2026-11-10). CF-Connecting-IP is believed only from them.
 CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
     "173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 "
@@ -319,6 +358,27 @@ def create_app() -> Flask:
         except OSError:
             return jsonify(error="Could not store the feedback"), 500
         return jsonify(ok=True)
+
+    @app.post("/api/event")
+    def event():
+        """Visit counts: {"e": one of EVENT_NAMES} adds 1 to today's ev_<name> total, with no cost. The body holds only
+        the name; nothing about the visitor is stored. No access code: sendBeacon cannot send headers."""
+        raw = request.stream.read(EVENT_MAX_BYTES + 1)
+        if len(raw) > EVENT_MAX_BYTES:
+            return jsonify(error="Too large"), 413
+        try:
+            body = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        name = body.get("e") if isinstance(body, dict) else None
+        if not isinstance(name, str) or name not in EVENT_NAMES:
+            return jsonify(error="Unknown step"), 400
+        if _not_counted():
+            return "", 204
+        if not _allow_event():
+            return jsonify(error="Too many"), 429
+        usage.add("ev_" + name)
+        return "", 204
 
     @app.get("/design")
     def design():

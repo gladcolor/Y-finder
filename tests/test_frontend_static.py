@@ -103,3 +103,41 @@ def test_layer_styles_are_edited_in_map_view_and_reach_full_gis():
     assert "p.append('data', x.data); p.append('style', x.style)" in gl
     assert "['step', ['to-number', ['get', s.property]" in JS and "['match', ['to-string', ['get', s.property]]" in JS
     assert ".lsty-ed" in CSS and ".lrow .lsty" in CSS
+
+
+def test_graph_layout_scripts_load_only_when_a_graph_needs_them():
+    """dagre, webcola and their Cytoscape plugins are not on the first load; app.js loads them, pinned, for a graph."""
+    srcs = re.findall(r"""<script[^>]+src=["']([^"']+)["']""", HTML)
+    assert any("/cytoscape/3." in s for s in srcs)   # cytoscape itself stays: the Frame tab draws with it
+    assert not [s for s in srcs if re.search(r"dagre|cola", s)]
+    libs = JS[JS.index("const GRAPH_LIBS"):JS.index("const graphLibLoads")]
+    urls = re.findall(r"'(https://[^']+)'", libs)
+    assert len(urls) == 4 and all(re.search(r"[@/]\d+\.\d+\.\d+/", u) for u in urls)
+    assert "graphLib(layoutLib(state.layout))" in JS[JS.index("function renderGraph("):]
+    run = JS[JS.index("function runLayout("):]
+    assert "if (!graphLibReady(opts.name))" in run[:run.index("\n  }\n")]
+
+
+def test_welcome_offers_one_finished_example_and_a_mixed_demo_grid():
+    import json
+    cases = {c["id"]: c for c in json.loads((ROOT / "static" / "demos" / "index.json").read_text(encoding="utf-8"))["cases"]}
+    example = re.search(r"const EXAMPLE_DEMO = '([a-z_]+)'", JS)[1]
+    assert example in cases and cases[example].get("group") is None   # a plain question, not a Yale case
+    featured = re.findall(r"'([a-z_]+)'", re.search(r"const FEATURED = \[([^\]]+)\]", JS)[1])
+    groups = [cases[i].get("group") for i in featured]
+    assert len(featured) == 6 and all(i in cases for i in featured) and example not in featured
+    assert 2 <= groups.count("yale") <= 3 and "catalogs" in groups and None in groups
+    assert '>See a finished example</button>' in HTML and 'id="exampleWrap"' in HTML and 'hidden' in HTML[HTML.index('id="exampleWrap"'):][:60]
+    assert "playDemo(EXAMPLE_DEMO, {example: true})" in JS and "opt.example ? 100" in JS
+    assert "Watch a demo: research cases" not in JS
+
+
+def test_takeaway_row_under_a_complete_answer():
+    assert "if (!m.failed && m.el && (state.picks || []).length) takeawayRow(m);" in JS
+    row = JS[JS.index("function takeawayRow("):JS.index("function shareNow(")]
+    assert ">Save research guide</button>" in row and ">Short version</button>" in row and ">Share</button>" in row
+    assert "guideOpen(false)" in row and "guideOpen(true)" in row and "shareNow" in row
+    assert '>Save research guide</button><button class="btn" id="btnGuideShort"' in JS
+    short = JS[JS.index("function guideShort("):JS.index("function guideMarkdown(")]
+    assert all(h in short for h in ("'## Best sources'", "'## Gaps'", "'## Next steps'"))
+    assert ".takeaway {" in CSS and ".welcome-example {" in CSS and ".hist-shares {" in CSS

@@ -90,6 +90,18 @@ def _usd(v) -> str:
     return f'${float(v or 0):.2f}'
 
 
+def visits(u: dict) -> str:
+    """Today's visit counts (the ev_ totals POST /api/event adds): how many page loads reached each step."""
+    def n(name):
+        try:
+            return int(u.get('ev_' + name, 0))
+        except (TypeError, ValueError):
+            return 0
+    return (f"visits {n('landing')} ({n('return_visit')} returning), examples {n('example_opened')}, "
+            f"asked {n('question_asked')}, data shown {n('first_recommendation')}, sources opened {n('source_opened')}, "
+            f"guides {n('guide_saved')}, shares {n('share_created')}")
+
+
 def summary(f: dict, now: dt.datetime | None = None) -> tuple[str, str]:
     """(level, line) from the facts scripts/health.py gathers. Missing facts are shown as '?' and never fail."""
     now = now or dt.datetime.now().astimezone()
@@ -158,6 +170,8 @@ def summary(f: dict, now: dt.datetime | None = None) -> tuple[str, str]:
         warn.append(f'model spending today is {_usd(spend)}')
     if caps.get('chat') and questions >= 0.9 * caps['chat']:
         warn.append('questions are near the daily cap')
+    if 'usage_today' in f:
+        parts.append(visits(u))
     backup = f.get('last_backup')
     if backup is not None:  # scripts/backup_harvest.ps1 records each weekly upload on the server
         try:

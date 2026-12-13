@@ -171,6 +171,29 @@ def catalog_checks(page):
     bad = page.evaluate("() => [...document.querySelectorAll('#catRes a')].map((a) => a.getAttribute('href') || '').filter((h) => /undefined|null/.test(h))")
     check(not bad, f"no catalog card links to a missing address ({bad[:2]})")
     page.locator("#catChips button", has_text="All").first.click()
+    # Typing runs the quick keyword search; the search by meaning waits for a pause or Enter.
+    urls = []
+    def listen(r):
+        if "api/catalog/search" in r.url:
+            urls.append(r.url)
+    page.locator("#catQ").fill("")
+    page.wait_for_timeout(1000)
+    page.on("request", listen)
+    page.locator("#catQ").press_sequentially("land cover", delay=40)
+    page.wait_for_timeout(450)
+    typing = list(urls)
+    page.wait_for_timeout(900)
+    paused = urls[len(typing):]
+    page.locator("#catQ").press("Enter")
+    page.wait_for_timeout(400)
+    entered = urls[len(typing) + len(paused):]
+    page.remove_listener("request", listen)
+    check(len(typing) == 1 and "keywords_only=1" in typing[0], f"typing in Catalog runs the keyword search only ({len(typing)} requests)")
+    check(len(paused) == 1 and "keywords_only" not in paused[0], "a pause in typing runs one search by meaning")
+    check(len(entered) == 1 and "keywords_only" not in entered[0], "Enter runs the search by meaning at once")
+    page.wait_for_selector("#catRes .ccard")
+    page.locator("#catQ").fill("")
+    page.wait_for_timeout(1000)
 
 
 def earth_checks(page):
@@ -654,6 +677,103 @@ def paid_checks(browser, base, errors):
     ctx.close()
 
 
+BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+LAZY = re.compile(r"dagre|cola", re.I)   # graph layout scripts that load only when a graph needs them
+
+
+def welcome_checks(browser, base, errors, local):
+    """The finished example, a first load without the graph layout scripts, and the daily visit counts: each step
+    sent once per page load with only its name, nothing from automated browsers or with Do Not Track."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, user_agent=BROWSER_UA)
+    # An ordinary visitor: not marked as automated, so the page counts its steps.
+    ctx.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', {get: () => false}); window.YF_TEST = true")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(f"welcome: {e}"))
+    scripts, events, lazy = [], [], {}
+    def seen(r):
+        if r.resource_type == "script":
+            scripts.append(r.url)
+        if "api/event" in r.url:
+            events.append(r.post_data)
+    page.on("request", seen)
+    page.on("requestfinished", lambda r: lazy.setdefault(r.url, r) if LAZY.search(r.url) and r.resource_type == "script" else None)
+    page.goto(base)
+    page.wait_for_selector("#seeExample", state="visible")
+    page.wait_for_timeout(1500)
+    first = [u for u in scripts if LAZY.search(u)]
+    check(not first and any("cytoscape" in u for u in scripts), f"the first load skips the graph layout scripts ({first})")
+    check(page.locator("#seeExample").inner_text() == "See a finished example" and "Kentucky" in page.locator("#exampleWhat").inner_text()
+          and page.locator("#welcome").is_visible() and page.locator(".msg.bot").count() == 0,
+          "the welcome screen stays as it is and offers one finished example")
+    page.wait_for_timeout(300)
+    check(events == ['{"e":"landing"}'], f"a page load is counted once, with only the step name ({events})")
+    page.click("#seeExample")
+    page.wait_for_selector(".demo-end", timeout=180_000)
+    page.wait_for_function("!YF.state.busy")
+    check(page.locator(".demo-end").inner_text().startswith("Finished example") and page.locator(".takeaway").count() == 1
+          and page.evaluate("YF.state.picks.length > 0 && YF.state.picks.some(p => ['partial', 'poor'].includes(p.fit?.overall))")
+          and page.evaluate("sessionStorage.getItem('yf_demo_speed')") is None,
+          "the example opens complete, with datasets and their limits, without changing the replay speed")
+    page.wait_for_function("YF.state.layers.size > 0", timeout=60_000)
+    page.wait_for_function("!!window.cytoscapeDagre", timeout=60_000)
+    page.click(".tabs button[data-tab=frame]")
+    page.select_option("#layoutSel", "cola")
+    page.wait_for_function("!!window.cytoscapeCola", timeout=60_000)
+    page.wait_for_timeout(500)
+    check(page.evaluate("YF.state.cy && YF.state.cy.nodes().length > 0"), "the graph draws once its layout script arrives")
+    page.select_option("#layoutSel", "dagre-tb")
+    page.evaluate("sessionStorage.setItem('yf_demo_speed', '100')")
+    page.click(".tabs button[data-tab=chat]")
+    page.locator(".demo-ctl button").click()   # Replay: the example is counted once per page load
+    page.wait_for_timeout(600)
+    page.wait_for_function("!YF.state.busy && !!document.querySelector('.demo-end')", timeout=180_000)
+    check(events.count('{"e":"example_opened"}') == 1, "opening the example is counted once per page load")
+    sizes = {}
+    for url, req in lazy.items():
+        try:
+            resp = req.response()
+            sizes[url] = (len(resp.body()), req.sizes().get("responseBodySize", 0))
+        except Exception as e:
+            print(f"      could not size {url}: {e}")
+    raw = sum(v[0] for v in sizes.values()); wire = sum(v[1] for v in sizes.values())
+    for url, (n, w) in sizes.items():
+        print(f"      on demand: {url.rsplit('/', 1)[-1]} {n:,} bytes ({w:,} on the wire)")
+    print(f"      graph layout scripts loaded on demand: {len(sizes)} files, {raw:,} bytes ({wire:,} bytes on the wire)")
+    check(len(lazy) == 4, f"all four layout scripts load when needed ({len(lazy)})")
+    page.evaluate("localStorage.setItem('yf_last_visit', '2000-01-01')")
+    events.clear()
+    page.reload()   # the example conversation reopens; the visit still counts
+    page.wait_for_function("window.YF")
+    page.wait_for_timeout(400)
+    stamp = page.evaluate("localStorage.getItem('yf_last_visit')")
+    check(sorted(events) == ['{"e":"landing"}', '{"e":"return_visit"}'] and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", stamp or "")),
+          f"a visit on a later day counts as a return; the browser keeps only the date ({stamp})")
+    if local:
+        from yfinder import usage
+        d = usage.day()
+        check(d.get("ev_landing", 0) >= 2 and d.get("ev_example_opened", 0) >= 1 and d.get("ev_return_visit", 0) >= 1
+              and not any(k.startswith("ev_") and k[3:].split("_usd")[0] not in
+                          ("landing", "example_opened", "question_asked", "first_recommendation", "source_opened",
+                           "guide_saved", "share_created", "return_visit") for k in d),
+              "the server keeps daily totals per step and nothing else")
+    ctx.close()
+    for name, init in (("Do Not Track", "Object.defineProperty(Navigator.prototype, 'doNotTrack', {get: () => '1'})"),
+                       ("Global Privacy Control", "Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', {get: () => true})"),
+                       ("an automated browser", "")):
+        quiet = browser.new_context(viewport={"width": 1280, "height": 800}, user_agent=BROWSER_UA if init else None)
+        quiet.add_init_script(("Object.defineProperty(Navigator.prototype, 'webdriver', {get: () => false}); " + init if init else "")
+                              + "; window.YF_TEST = true")
+        qp = quiet.new_page()
+        sent = []
+        qp.on("request", lambda r: sent.append(r.url) if "api/event" in r.url else None)
+        qp.goto(base)
+        qp.wait_for_selector("#seeExample", state="visible")
+        qp.click("#seeExample")
+        qp.wait_for_selector(".demo-end", timeout=180_000)
+        check(not sent and qp.evaluate("localStorage.getItem('yf_last_visit')") is None, f"nothing is counted or stored with {name}")
+        quiet.close()
+
+
 def studies_checks(browser, base, errors):
     """No billable request until a click; separate results and catalog shortcuts survive reload."""
     ctx = browser.new_context(viewport={'width': 1440, 'height': 950})
@@ -744,16 +864,26 @@ def studies_checks(browser, base, errors):
     page.locator('#studiesTab').scroll_into_view_if_needed(); page.click('#studiesTab')
     check('0.0123' in page.locator('#studiesResults').inner_text() and len(requests) == 1,
           'reload reconciles an interrupted run and its cost from the server without a search')
+    # Studies are shared with the conversation, through the same consent step as Share; the session link is retired.
+    check(page.locator('#studiesResults [data-share]').count() == 1 and 'Session link' not in page.locator('#studiesResults').inner_text()
+          and page.locator('#studiesResults a[href*="session="]').count() == 0, 'Studies offer Share, not a session link')
+    page.locator('#studiesResults [data-share]').click()
+    page.wait_for_selector('#dlg[open]')
+    check(page.locator('#dlgTitle').inner_text() == 'Share this conversation?', 'Share on the Studies tab asks for consent first')
+    page.click('#shareCancel')
     shared = browser.new_context(viewport={'width': 1440, 'height': 950})
     shared.add_init_script('window.YF_TEST = true')
     other = shared.new_page()
     other.on('pageerror', lambda e: errors.append('shared studies: ' + str(e)))
+    session_gets = []
+    other.on('request', lambda r: session_gets.append(r.url) if '/api/session/' + saved['sid'] in r.url else None)
     other.route('**/api/session/' + saved['sid'], lambda route: route.fulfill(json=saved))
     other.route('**/api/studies', lambda route: (requests.append('unexpected'), route.abort()))
     other.goto(base + '?session=' + saved['sid'])
-    other.wait_for_selector('.study-card')
-    check(other.locator('#tab-studies').is_visible() and len(requests) == 1,
-          'shared session link restores study cards without a model call')
+    other.wait_for_function('window.YF')
+    other.wait_for_timeout(500)
+    check('Session links are no longer used' in (other.locator('#toast').text_content() or '') and other.locator('.study-card').count() == 0
+          and not session_gets and len(requests) == 1, 'an old session link is retired: it explains and opens nothing')
     demo = page.request.get(base + 'static/demos/yale_trees.json').json()
     demo['steps'].append(dict(type='studies', events=[dict(type='studies', result=saved['studies'][0])]))
     demo['final_state']['studies'] = saved['studies']
@@ -775,7 +905,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", help="test a deployed copy instead of a local one (votes are skipped)")
     ap.add_argument("--shots", help="folder for two pictures of the finished demo")
-    ap.add_argument("--demo", default="", help="demo id to replay (default: the first card)")
+    ap.add_argument("--demo", default="yale_trees", help="demo id to replay (default: yale_trees)")
     ap.add_argument("--settle", type=float, default=2, help="seconds to wait before the pictures (previews draw on a live site)")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
@@ -785,8 +915,9 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         from project_smoke import project_checks
-        if not a.url:  # Never create shares on a deployed site as part of a smoke check.
+        if not a.url:  # Never create shares, or count visits, on a deployed site as part of a smoke check.
             project_checks(b, base, errors, check, a.shots or ROOT / 'runtime' / 'save_share')
+            welcome_checks(b, base, errors, True)
         studies_checks(b, base, errors)
         paid_checks(b, base, errors)
         graph_reading_checks(b, base, errors)
@@ -802,7 +933,13 @@ def main():
         page.wait_for_selector("#demos .demo-card")
         check(page.locator(".welcome-foot a[href='design']").count() == 1, "welcome links to the design notes")
         index = page.request.get(base + "static/demos/index.json").json()["cases"]
-        public = [c for c in index if c.get("group") == "catalogs"]
+        groups = {c["id"]: c.get("group") for c in index}
+        featured = page.locator("#demos > .demo-grid .demo-card").evaluate_all("bs => bs.map(b => b.dataset.id)")
+        yale = [i for i in featured if groups.get(i) == "yale"]
+        check(len(featured) == 6 and 2 <= len(yale) <= 3 and any(groups.get(i) == "catalogs" for i in featured)
+              and any(groups.get(i) is None for i in featured), f"the six featured demos mix plain questions, public catalogs and a few Yale cases ({featured})")
+        check(page.locator("#demoWrap .sec-h").inner_text() == "Watch a demo", "the demo heading is plain")
+        public = [c for c in index if c.get("group") == "catalogs" and c["id"] not in featured]
         if public:
             page.locator("details.more-demos summary").click()
             chip = page.get_by_role("button", name=re.compile(r"^Public catalogs"))
@@ -810,7 +947,7 @@ def main():
             if chip.count():
                 chip.click()
                 ids = page.locator("#moreGrid .demo-card:visible").evaluate_all("bs => bs.map(b => b.dataset.id)")
-                check(set(ids) == {c["id"] for c in public}, "Public catalogs shows exactly the harvested cases")
+                check(set(ids) == {c["id"] for c in public}, "Public catalogs shows exactly the harvested cases not featured above")
                 page.locator("#demoQ").fill(public[0]["title"])
                 check(page.locator("#moreGrid .demo-card:visible").count() == 1, "catalog filter combines with text search")
                 page.locator("#demoQ").fill("no-demo-with-this-name")
@@ -828,6 +965,10 @@ def main():
         check(n_bot > 0 and page.locator(".msg.bot .fb").count() == n_bot, f"a Yes/No row under each of the {n_bot} answers")
         cnt = page.locator(".msg.bot .act .cnt").first.inner_text()
         check(bool(re.search(r"\d+k? tokens · (about (\d+¢|\$\d)|under 1¢) · recorded", cnt)), f"cost line reads '{cnt.strip()}'")
+        take = page.locator(".msg.bot .takeaway")
+        check(take.count() == 1 and page.locator(".msg.bot").last.locator(".takeaway").count() == 1
+              and take.locator("button").all_inner_texts() == ["Save research guide", "Short version", "Share"],
+              "the last complete answer offers Save research guide, Short version and Share side by side")
 
         if tmp:  # votes: local runs only
             page.locator(".msg.bot .fb button[data-v=up]").first.click()
@@ -843,12 +984,29 @@ def main():
         g = pi.value
         g.wait_for_load_state()
         text = g.inner_text(".page")
-        check(text.startswith("Data guide:"), "the data guide opens in its own tab")
+        check(text.startswith("Research guide:"), "the research guide opens in its own tab")
         heads = [h.strip() for h in g.locator("h2").all_inner_texts()]
         check(all(h in heads for h in ("Scope", "Factors behind the question", "Data")), f"guide sections: {heads}")
         check(bool(re.search(r"Fit: (fits your scope|partly fits your scope|a poor fit for your scope|not checked)", text)), "each dataset has a fit line")
         check(not re.search(r"undefined|\[object|NaN", text), "no undefined values in the guide")
-        check(g.locator("#copy").count() == 1 and g.locator("#src").text_content().startswith("# Data guide:"), "the guide can be copied as Markdown")
+        check(g.locator("#copy").count() == 1 and g.locator("#src").text_content().startswith("# Research guide:"), "the guide can be copied as Markdown")
+        g.close()
+        with ctx.expect_page() as pi:
+            page.click("#btnGuideShort")
+        g = pi.value
+        g.wait_for_load_state()
+        short = g.inner_text(".page")
+        heads = [h.strip() for h in g.locator("h2").all_inner_texts()]
+        check(short.startswith("Research guide, short version:") and heads == ["Best sources", "Gaps", "Next steps"]
+              and len(short) < len(text) and not re.search(r"undefined|\[object|NaN", short),
+              f"the short version keeps the best sources, gaps and next steps ({heads})")
+        g.close()
+        page.click(".tabs button[data-tab=chat]")
+        with ctx.expect_page() as pi:
+            page.locator(".takeaway [data-t=guide]").click()
+        g = pi.value
+        g.wait_for_load_state()
+        check(g.inner_text(".page").startswith("Research guide:"), "Save research guide under the answer opens the same guide")
         g.close()
 
         page.reload()

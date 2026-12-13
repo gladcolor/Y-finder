@@ -374,5 +374,39 @@ if MUTANT:
     elif MUTANT == 'openalex_no_cooldown':  # every search goes out again right after a 429
         from yfinder import studies
         studies.cool_down = lambda seconds: None
+    elif MUTANT in ('share_updates_without_asking', 'typing_runs_vector_search', 'delete_keeps_shares'):
+        # Front-end mutants: the tests read static/app.js and static/projects.js through Path.read_text.
+        import pytest
+        from pathlib import Path
+        from yfinder.config import STATIC_DIR
+        edits = {
+            # Copy link updates a changed shared copy without asking (review bug 7).
+            'share_updates_without_asking': ('app.js', "const choice = await shareAsk();", "const choice = 'update';"),
+            # Typing runs the search by meaning (paid query embeddings) on every pause of 250 ms.
+            'typing_runs_vector_search': ('app.js', "quick = setTimeout(() => search(false), ms[0]);", "quick = setTimeout(() => search(true), ms[0]);"),
+            # Deleting a conversation leaves its shared copies on the server (review bug 8).
+            'delete_keeps_shares': ('projects.js', "function linksFor(links, owners) {", "function linksFor(links, owners) { return [];"),
+        }
+        target, old, new = edits[MUTANT]
+
+        @pytest.fixture(autouse=True)
+        def front_end_mutant(monkeypatch):
+            original = Path.read_text
+            def read(path, *args, **kw):
+                value = original(path, *args, **kw)
+                if path == STATIC_DIR / target:
+                    assert old in value, f'mutant {MUTANT} no longer matches {target}'
+                    value = value.replace(old, new)
+                return value
+            monkeypatch.setattr(Path, 'read_text', read)
+    elif MUTANT == 'events_accept_any_name':
+        from yfinder import app as _app
+        _app.EVENT_NAMES = type('AnyName', (), {'__contains__': lambda self, name: True})()
+    elif MUTANT == 'events_store_ip':  # the in-memory rate limit keys on the visitor's address itself
+        from yfinder import app as _app
+        _app._event_key = lambda: _app._client_ip()
+    elif MUTANT == 'events_count_robots':
+        from yfinder import app as _app
+        _app._not_counted = lambda: False
     else:
         raise SystemExit(f"unknown mutant {MUTANT}")
