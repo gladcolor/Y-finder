@@ -22,6 +22,7 @@ from xml.sax.saxutils import escape
 
 from flask import Response, jsonify, request
 
+from . import usage
 from .config import PUBLIC_BASE, RUNTIME_DIR
 
 WATCH_DIR = RUNTIME_DIR / "watches"
@@ -145,6 +146,8 @@ def run_one(token: str) -> dict | None:
             text += ev["delta"]
         elif ev["type"] == "error":
             err = ev["message"]
+        elif ev["type"] == "done":
+            usage.add("watch", ev.get("cost_usd"))  # scheduled rounds count in the daily spending
     new = [{k: p.get(k) for k in ("ref", "title", "url", "source", "fit", "why", "limitations", "verified")}
            for p in s.picks if p["ref"] not in known]
     upd = {"at": _now().isoformat(), "summary": text.strip() or (err or "No update text."), "new": new,

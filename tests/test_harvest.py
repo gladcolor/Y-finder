@@ -467,16 +467,50 @@ def test_a_refresh_that_stops_early_keeps_the_cards_it_did_not_reach(tmp_path, m
         job.emit(dict(sample(), id='aws:new', title='New'))
         raise TimeoutError('Source stopped at configured time limit')
     monkeypatch.setattr(hs, 'harvest_aws', stops_early, raising=False)
-    hs.Harvester('aws', tmp_path).run()
+    report = hs.Harvester('aws', tmp_path).run()
     cards = {c['id']: c for c in map(json.loads, (tmp_path / 'aws.jsonl').read_text(encoding='utf-8').splitlines())}
     assert set(cards) == {f'aws:{i}' for i in range(5)} | {'aws:new'}
-    assert cards['aws:0']['title'] == 'Old 0, updated' and not (tmp_path / 'aws.jsonl.part').exists()
+    assert cards['aws:0']['title'] == 'Old 0, updated'
+    assert report['status'] == 'time' and report['cards'] == 2 and (tmp_path / 'aws.jsonl.part').exists()  # it continues
 
     def finishes(job):
         job.emit(dict(sample(), id='aws:only', title='Only'))
     monkeypatch.setattr(hs, 'harvest_aws', finishes, raising=False)
-    hs.Harvester('aws', tmp_path).run()  # a finished refresh replaces the file: retired datasets drop out
+    report = hs.Harvester('aws', tmp_path).run()  # the same refresh ends: what it never found drops out
+    ids = [json.loads(l)['id'] for l in (tmp_path / 'aws.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert sorted(ids) == ['aws:0', 'aws:new', 'aws:only'] and report['status'] == 'done' and report['runs'] == 2
+    assert not (tmp_path / 'aws.jsonl.part').exists()
+    hs.Harvester('aws', tmp_path).run()  # a new refresh finished in one run replaces the file
     assert [json.loads(l)['id'] for l in (tmp_path / 'aws.jsonl').read_text(encoding='utf-8').splitlines()] == ['aws:only']
+
+
+def test_harvested_cards_keep_exact_dates_next_to_their_years(tmp_path):
+    """STAC, CMR, HDX and portal records give full dates; the years stay as they were, the dates ride along to the
+    index row that fit.py receives."""
+    from yfinder import portal_sources as ps
+    root = Path(__file__).parent / 'fixtures'
+    load = lambda name: json.loads((root / name).read_text(encoding='utf-8'))
+    stac = h.normalize('stac', load('harvest/stac.json'), catalog_slug='test', catalog_title='Test')
+    assert (stac['t0'], stac['t1'], stac['date_start'], stac['date_end']) == (2016, 2026, '2016-06-29', '2026-12-02')
+    cmr = h.normalize('cmr', load('harvest/cmr.json'))
+    assert cmr['date_start'] == '1970-01-01' and cmr['t1'] is None and 'date_end' not in cmr  # still running
+    hdx = h.normalize('hdx', load('harvest/hdx.json'))
+    assert hdx['date_start'] == hdx['date_end'] == '2017-05-23' and hdx['t0'] == hdx['t1'] == 2017
+    years_only = load('harvest/stac.json')
+    years_only['extent']['temporal']['interval'] = [['2001', None]]
+    loose = h.normalize('stac', years_only, catalog_slug='test', catalog_title='Test')
+    assert loose['t0'] == 2001 and 'date_start' not in loose and 'date_end' not in loose
+    record = load('discovery/ckan.json')
+    record['extras'] += [{'key': 'temporal_start', 'value': '2010-05-01'}, {'key': 'temporal_end', 'value': '2012'}]
+    ckan = ps.normalize('ckan', record, 'https://data.example.org')
+    assert (ckan['t0'], ckan['t1'], ckan['date_start']) == (2010, 2012, '2010-05-01') and 'date_end' not in ckan
+    assert h.iso_date('2021-02-30') is None and h.iso_date('2021') is None and h.iso_date('2020-02-29T00:00Z') == '2020-02-29'
+    assert h.date_span(['2020-05-01'], ['2019-01-01']) == (None, None)  # an end before the start is not exact
+    p = tmp_path / 'stac.jsonl'
+    p.write_text(json.dumps(stac) + '\n', encoding='utf-8')
+    build_index([p], tmp_path / 'index.sqlite')
+    row = Index(tmp_path / 'index.sqlite').get(stac['id'])
+    assert (row['date_start'], row['date_end'], row['t0']) == ('2016-06-29', '2026-12-02', 2016)
 
 
 def test_old_maps_count_half_unless_the_study_is_about_the_past(tmp_path, monkeypatch):

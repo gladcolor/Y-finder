@@ -20,8 +20,9 @@ TimeoutStartSec=20h
 # Nightly upkeep (scripts/harvest.py daily_plan): the last three days of changes from ArcGIS Online, ArcGIS Hub,
 # NASA CMR and HDX, AWS in full, learned dataset cards every night, portal discovery on Saturdays;
 # STAC, university libraries and approved Socrata/CKAN/CSW/Records portals on Sundays, and every source in full on
-# the 1st of the month (Hub last, up to 10 hours), which is when datasets deleted at the source drop out. A source
-# that stops at its limit keeps its older cards; the index is rebuilt at the end and replaces the old one in one
+# the 1st of the month (Hub last, up to 10 hours). A refresh that stops at its limit keeps its older cards and
+# continues where it stopped on Monday to Saturday nights (at most an hour in all); datasets deleted at the source
+# drop out when a refresh finishes. The index is rebuilt at the end and replaces the old one in one
 # step. Then the new or changed cards are embedded for semantic search (the key comes from /etc/yfinder.env).
 # A second harvest started while one runs exits at once (lock file).
 ExecStart=/opt/yfinder/venv/bin/python scripts/harvest.py --daily

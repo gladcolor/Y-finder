@@ -1,4 +1,5 @@
-"""Harvest metadata only. --resume continues checkpoints; omit it to refresh sources.
+"""Harvest metadata only. A refresh that stops (time limit, metadata cap, errors) continues where it stopped on the
+next run of that source; --resume does the same, and for a source with no refresh under way appends to its file.
 
 --since-days N asks ArcGIS, NASA CMR and HDX only for records changed in the last N days and merges them in.
 --daily is the server's nightly upkeep (deploy/yfinder-harvest.timer); see daily_plan(). It ends by rebuilding the
@@ -15,26 +16,37 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from yfinder.config import RUNTIME_DIR
-from yfinder.harvest_sources import Harvester
+from yfinder.harvest_sources import Harvester, pending
 from yfinder.catalog_index import build_index
 
 
 ALL = ('discovery', 'stac', 'agol', 'cmr', 'hdx', 'ogm', 'aws', 'gibs', 'socrata', 'ckan', 'csw', 'records', 'found', 'hub')  # Hub last
+WEEKLY = ('stac', 'ogm', 'gibs')
+PORTALS = ('socrata', 'ckan', 'csw', 'records')
+# Unfinished refreshes continue on the other nights: CONTINUE_TOTAL seconds a night shared among them, at most
+# CONTINUE_EACH and at least CONTINUE_LEAST for one source. One source at a time, at the usual request pace.
+CONTINUE_TOTAL, CONTINUE_EACH, CONTINUE_LEAST = 3600, 1500, 300
 
 
-def daily_plan(day: dt.date) -> list[tuple[tuple[str, ...], int | None, int]]:
-    """(sources, since_days, seconds per source) for one night. The 1st of the month refreshes everything in full,
-    which is also when datasets deleted at the source drop out. Other nights fetch the last three days of changes
-    from the sources that can list them, refresh AWS, index learned cards, discover portals on Saturdays,
-    and refresh STAC, university libraries and approved portals on Sundays."""
+def daily_plan(day: dt.date, directory: Path | None = None) -> list[tuple[tuple[str, ...], int | None, int]]:
+    """(sources, since_days, seconds per source) for one night. The 1st of the month refreshes everything in full.
+    Other nights fetch the last three days of changes from the sources that can list them, refresh AWS, index learned
+    cards, discover portals on Saturdays, and start (or continue) the weekly refresh of STAC, GIBS, university
+    libraries and approved portals on Sundays. Given the harvest folder, Monday to Saturday also continue each refresh
+    that is still unfinished (harvest_sources.pending, AWS aside: it runs every night anyway) with a small budget, so
+    it finishes within the week. A refresh drops datasets deleted at the source when it finishes."""
     if day.day == 1:
         return [(ALL, None, 36000)]
     plan = [(('agol', 'cmr', 'hdx', 'hub'), 3, 7200), (('aws',), None, 1800), (('found',), None, 60)]
     if day.weekday() == 5:
         plan.append((('discovery',), None, 2700))
-    if day.weekday() == 6:
-        plan.append((('stac', 'ogm', 'gibs'), None, 7200))
-        plan.append((('socrata', 'ckan', 'csw', 'records'), None, 3600))
+    if day.weekday() == 6:  # the longest night already
+        plan.append((WEEKLY, None, 7200))
+        plan.append((PORTALS, None, 3600))
+        return plan
+    behind = tuple(s for s in pending(directory) if s != 'aws') if directory else ()
+    if behind:
+        plan.append((behind, None, max(CONTINUE_LEAST, min(CONTINUE_EACH, CONTINUE_TOTAL // len(behind)))))
     return plan
 
 
@@ -54,8 +66,19 @@ def lock(directory: Path, name: str = '.lock'):
     return f
 
 
+def next_run(source, day: dt.date, directory: Path) -> str:
+    """When an unfinished refresh of source continues after the night of day: 'tonight' (the next night) or the
+    weekday of the first night that runs it in full, for the health line."""
+    for ahead in range(1, 8):
+        night = day + dt.timedelta(days=ahead)
+        if any(source in group and since is None for group, since, _ in daily_plan(night, directory)):
+            return 'tonight' if ahead == 1 else night.strftime('%A')
+    return 'later'
+
+
 def run(directory, sources, resume=False, limit=None, seconds=3600, since_days=None, capture=False):
-    failed = []
+    """Harvest the sources one after another; one report per source (Harvester.run)."""
+    reports = []
     since = time.time() - since_days * 86400 if since_days else None
     for source in sources:
         if source == 'found':
@@ -64,10 +87,22 @@ def run(directory, sources, resume=False, limit=None, seconds=3600, since_days=N
             continue
         job = Harvester(source, directory, resume, limit, seconds, since=since)
         job.state['capture_fixture'] = capture
-        job.run()
-        if not job.state.get('complete') and not limit:
-            failed.append(source)
-    return failed
+        reports.append(job.run())
+    return reports
+
+
+def embedding_errors(result) -> list[str]:
+    """Batches the embedding service refused even after retries are an error for the night: those cards are found by
+    keywords only until the next update embeds them (it does: they are still new or changed)."""
+    if not isinstance(result, dict) or not (result.get('failed_batches') or result.get('without_vectors')):
+        return []
+    return [f"embedding: {result.get('failed_batches', 0)} batches failed, {result.get('without_vectors', 0):,} cards "
+            "without vectors (keyword search still finds them; retried next night)"]
+
+
+def unfinished_text(r) -> str:
+    why = {'time': 'time limit', 'cap': 'metadata cap', 'limit': 'record limit'}.get(r.get('status'), r.get('note') or 'errors')
+    return f"{r['source']}{' (recent changes)' if r.get('mode') == 'recent' else ''}: {why}"
 
 
 def main():
@@ -93,20 +128,25 @@ def main():
     if not embed_only and not (directory / 'news.sqlite').exists():
         from yfinder.catalog_news import record_run
         record_run(directory, baseline=True)  # pre-existing catalog cards are not today's additions
-    failed = []
+    reports = []
     if a.daily:
-        for group, since_days, seconds in daily_plan(dt.date.today()):
-            print(f'{dt.datetime.now():%Y-%m-%d %H:%M} {",".join(group)}' + (f' (last {since_days} days)' if since_days else ' (full)'), flush=True)
-            failed += run(directory, group, seconds=seconds, since_days=since_days)
+        today = dt.date.today()
+        for group, since_days, seconds in daily_plan(today, directory):
+            print(f'{dt.datetime.now():%Y-%m-%d %H:%M} {",".join(group)}' + (f' (last {since_days} days)' if since_days else f' (full, {seconds} s each)'), flush=True)
+            reports += run(directory, group, seconds=seconds, since_days=since_days)
+        for r in reports:
+            if r.get('mode') == 'sweep' and r.get('status') not in ('done', 'limit'):
+                r['next'] = next_run(r['source'], today, directory)
         a.build_index = True
     else:
-        failed = run(directory, sources, a.resume, a.limit, a.source_seconds, a.since_days, a.capture_fixtures)
+        reports = run(directory, sources, a.resume, a.limit, a.source_seconds, a.since_days, a.capture_fixtures)
     if a.daily or a.refresh_arcgis_access:
         from yfinder.arcgis_access import refresh
         access = refresh(directory, force=a.refresh_arcgis_access)
         print('ArcGIS access: ' + str(access), flush=True)
         if access['status'] == 'kept':
-            failed.append('arcgis-access')
+            reports.append({'source': 'arcgis-access', 'mode': 'refresh', 'status': 'error', 'note': 'kept the previous labels'})
+    failed = [r for r in reports if r.get('status') not in ('done', 'limit')]
     if a.build_index:
         print(build_index(sorted(directory.glob('*.jsonl'))), flush=True)
     if not embed_only:
@@ -121,20 +161,22 @@ def main():
             result = vectors.update(vectors.all_cards(directory))
             print(result, flush=True)
             served = result.get('served') if isinstance(result, dict) else None
+            errors += embedding_errors(result)
         except Exception as e:  # no key or the service is down: keyword search still works
             print('Embedding failed: ' + str(e)[:300], file=sys.stderr, flush=True)
             errors.append('embedding failed: ' + str(e)[:120])
     if not a.sources and not a.build_index and not a.daily and not a.embed and not a.refresh_arcgis_access:
         p.error('Specify --sources, --daily, --build-index, --refresh-arcgis-access or --embed')
     if a.daily:
-        # A source that stops at its time limit keeps its older cards and resumes the next night: a warning.
-        # Only real errors fail the nightly service (and so reach the phone; scripts/health.py).
+        # A refresh that stops (time limit, metadata cap, failed portals) keeps its older cards and continues the
+        # next night: a warning, shown on the health line (a WARN once a source makes no progress for three runs in
+        # a row). Only real errors fail the nightly service (and so reach the phone; scripts/health.py).
         from yfinder import health
-        outcome = health.harvest_outcome(failed, errors, served, health.read_last_run(directory).get('cards'))
+        outcome = health.harvest_outcome(reports, errors, served, health.read_last_run(directory).get('cards'))
         health.write_last_run(directory, outcome)
         errors = outcome['errors']
     if failed:
-        print('Incomplete sources (time limit; they resume next time): ' + ', '.join(failed), file=sys.stderr)
+        print('Unfinished (they continue on the next run): ' + '; '.join(unfinished_text(r) for r in failed), file=sys.stderr)
     if errors:
         print('Errors: ' + '; '.join(errors), file=sys.stderr)
     return 1 if errors or (failed and not a.daily) else 0

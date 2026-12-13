@@ -231,6 +231,7 @@ def normalize(family, r, root, portal_title=''):
                  services=svcs, spatial_format=fmt, license=r.get('license_title') or r.get('license_id'),
                  updated=r.get('metadata_modified'), keywords=[t.get('name') for t in r.get('tags', []) if isinstance(t, dict)])
         c['t0'], c['t1'] = h.years(extras.get('temporal_start', '') + '/' + extras.get('temporal_end', ''))
+        h.put_dates(c, *h.date_span([extras.get('temporal_start')], [extras.get('temporal_end')]))
     elif family in ('csw', 'records'):
         p = r.get('properties', {}) if family == 'records' else r
         rid = r.get('id') or p.get('identifier')
@@ -256,6 +257,8 @@ def normalize(family, r, root, portal_title=''):
         if not c['url']:
             c['url'] = root.rstrip('/') + ('/items/' if family == 'records' else '?service=CSW&version=2.0.2&request=GetRecordById&elementSetName=full&id=') + quote(str(rid), safe='')
         c['t0'], c['t1'] = h.years(p.get('temporal', ''))
+        if isinstance(p.get('temporal'), str) and p['temporal'].count('/') == 1:  # CSW "begin/end"
+            h.put_dates(c, *h.date_span(*([v] for v in p['temporal'].split('/'))))
     else:
         return None
     c['id'] = h.text(family + ':' + namespace + '/' + str(rid), 500)
@@ -379,7 +382,15 @@ def commit_progress(job):
         atomic_json(job.directory / (job.source + '.progress.json'), job.state['portal_progress'])
 
 
+PORTAL_TRIES = 3  # runs in a row a portal may fail before this sweep goes on without it
+
+
 def harvest_portals(job):
+    """One run through the approved portals of a family, from their saved cursors. A run ends in one of three ways,
+    reported apart: the time limit (TimeoutError), a metadata cap (MetadataCap: PER_PORTAL or PER_FAMILY records
+    scanned; the cursors are saved) or failures (SourceErrors: those portals are tried again on the next run; one that
+    fails PORTAL_TRIES runs in a row is left out of this sweep, so the others are refreshed again next week)."""
+    from .harvest_sources import MetadataCap, SourceErrors
     from .portal_discovery import load_registry
     registry = load_registry(job.directory)
     path = job.directory / (job.source + '.progress.json')
@@ -395,14 +406,14 @@ def harvest_portals(job):
         for p in portals:
             states[p['id']] = dict(cursor=0, done=False, last_run=0)
     portals.sort(key=lambda p: (states.get(p['id'], {}).get('last_run', 0), p['id']))
-    scanned_family = 0
+    scanned_family, capped, failed = 0, 0, 0
     for portal in portals:
         state = states.setdefault(portal['id'], dict(cursor=0, done=False, last_run=0))
         if state['done']:
             continue
         if scanned_family >= PER_FAMILY:
-            job.notes.append('Per-family metadata cap reached; continuation saved')
-            break
+            capped += 1
+            continue
         cursor, scanned, visited = state['cursor'], 0, set()
         state['last_run'] = time.time()
         try:
@@ -428,7 +439,9 @@ def harvest_portals(job):
                 if str(nxt) in visited:
                     raise ValueError('Pagination cycle')
                 state['cursor'] = cursor = nxt
+            state.pop('fails', None)
             if not state['done']:
+                capped += 1
                 job.counts['portals_incomplete'] += 1
                 job.notes.append(portal['id'] + ': Per-portal or family metadata cap reached; continuation saved')
         except (TimeoutError, InterruptedError):
@@ -436,8 +449,20 @@ def harvest_portals(job):
         except Exception as e:
             job.notes.append(portal['id'] + ': ' + h.text(str(e), 180))
             job.counts['portals_incomplete'] += 1
+            state['fails'] = state.get('fails', 0) + 1
+            if state['fails'] >= PORTAL_TRIES:
+                state.update(done=True, cursor=0, skipped=True)
+                job.counts['portals_skipped'] += 1
+                job.notes.append(f"{portal['id']}: failed {PORTAL_TRIES} runs in a row; left out of this sweep")
+            else:
+                failed += 1
         job.save()
-    # Continuation pages merge old cards, including pages completed on earlier Sundays.
+    if capped and scanned_family >= PER_FAMILY:
+        job.notes.append('Per-family metadata cap reached; continuation saved')
+    job.save(units=[sum(bool(states[p['id']]['done']) for p in portals), len(portals)])
+    # Continuation pages merge old cards, including pages completed on earlier runs.
     # Source deletions are not inferred from a multi-run, non-snapshot enumeration.
-    if any(not states[p['id']]['done'] for p in portals):
-        raise ValueError('Resumable portal harvest; retaining prior family cards')
+    if failed:
+        raise SourceErrors(f'{failed} portal{"s" if failed > 1 else ""} failed' + (f', {capped} stopped at the metadata cap' if capped else ''))
+    if capped or any(not states[p['id']]['done'] for p in portals):
+        raise MetadataCap(f'{capped} portal{"s" if capped != 1 else ""} stopped at the metadata cap')

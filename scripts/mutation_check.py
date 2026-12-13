@@ -30,6 +30,9 @@ MUTANTS += ['likely_counts_as_good', 'country_check_ignored', 'dates_rounded_to_
             'preview_late_job_overwrites', 'stale_findings_fed_to_chat', 'stale_findings_exported', 'grid_drops_rows',
             'join_ignores_duplicate_ids', 'join_trusts_any_shared_id', 'join_ignores_study_area',
             'studies_authors_truncated', 'studies_keep_weak_matches', 'studies_instruments_as_datasets', 'openalex_no_cooldown']
+MUTANTS += ['refresh_restarts_from_scratch', 'sweep_drops_recent_updates', 'sweep_drops_failed_parts',
+            'adopted_refresh_drops_cards', 'stop_reasons_merged', 'stall_never_warns', 'failed_embeddings_ok',
+            'vectors_mixed_sets_served', 'spend_skips_background', 'method_search_scans_vectors', 'dates_cut_to_years']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -68,6 +71,11 @@ for names, files in [
     ('stale_findings_fed_to_chat grid_drops_rows join_ignores_duplicate_ids join_trusts_any_shared_id join_ignores_study_area', 'test_explore'),
     ('stale_findings_exported', 'test_project_browser'),
     ('studies_authors_truncated studies_keep_weak_matches studies_instruments_as_datasets openalex_no_cooldown', 'test_studies'),
+    ('refresh_restarts_from_scratch sweep_drops_recent_updates sweep_drops_failed_parts adopted_refresh_drops_cards '
+     'stop_reasons_merged stall_never_warns', 'test_harvest_sweeps'),
+    ('failed_embeddings_ok vectors_mixed_sets_served method_search_scans_vectors', 'test_vectors'),
+    ('spend_skips_background', 'test_health test_vectors'),
+    ('dates_cut_to_years', 'test_harvest'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]

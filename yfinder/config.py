@@ -83,6 +83,8 @@ def price_for(model: str) -> dict | None:
 # Published built-in web search fee: $10 / 1,000 calls, plus tokens at model rates.
 # https://developers.openai.com/api/docs/pricing (verified 2026-12-04)
 WEB_SEARCH_CALL_USD = 10.0 / 1000
+# text-embedding-3-small (yfinder/vectors.py): $0.02 per million input tokens (list price, December 2026).
+EMBED_USD_PER_M = float(os.environ.get("YFINDER_EMBED_PRICE", "0.02"))
 
 
 def token_cost(usage: dict, model: str) -> float | None:

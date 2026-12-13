@@ -455,13 +455,27 @@ def run_tool(name: str, args: dict, question: str | None = None) -> tuple[dict, 
 
 
 def respond(client, model: str, prompt: str, max_output_tokens: int = 5000, max_steps: int = 8) -> str:
-    """One answer with web access, for callers outside the chat loop (the handbook writer)."""
+    """One answer with web access, for callers outside the chat loop (the handbook writer). Its model calls and
+    built-in web searches are added to the daily tally as "handbook" (counts and dollars only)."""
+    answers: list = []
+    try:
+        return _respond(client, model, prompt, max_output_tokens, max_steps, answers)
+    finally:
+        from . import usage
+        if answers:
+            searches = sum(_value(o, "type") == "web_search_call" for r in answers for o in (_value(r, "output", []) or []))
+            usage.add("handbook", sum(usage.response_cost(r, model) for r in answers) + searches * WEB_SEARCH_CALL_USD)
+
+
+def _respond(client, model, prompt, max_output_tokens, max_steps, answers) -> str:
     if provider() == "openai":
         r = client.responses.create(model=model, input=prompt, tools=[{"type": "web_search"}],
                                     reasoning={"effort": "low"}, max_output_tokens=max_output_tokens)
+        answers.append(r)
         return r.output_text or ""
     r = client.responses.create(model=model, input=prompt, tools=FUNCTION_TOOLS, reasoning={"effort": "low"},
                                 max_output_tokens=max_output_tokens)
+    answers.append(r)
     for step in range(max_steps):
         calls = [o for o in (r.output or []) if getattr(o, "type", "") == "function_call"]
         if not calls:
@@ -477,4 +491,5 @@ def respond(client, model: str, prompt: str, max_output_tokens: int = 5000, max_
         kw = {"tool_choice": "none"} if step == max_steps - 1 else {}
         r = client.responses.create(model=model, previous_response_id=r.id, input=outs, tools=FUNCTION_TOOLS,
                                     reasoning={"effort": "low"}, max_output_tokens=max_output_tokens, **kw)
+        answers.append(r)
     return r.output_text or ""

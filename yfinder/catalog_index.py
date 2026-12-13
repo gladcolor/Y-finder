@@ -146,6 +146,17 @@ class Index:
                 _values_cache[key] = {r[0] for r in db.execute('SELECT DISTINCT ' + field + ' FROM cards')}
         return _values_cache[key]
 
+    def may_hold(self, kind='any', access='any', source='any'):
+        """Whether any harvested card can pass these filters: the index holds that kind and access class and a source
+        of that name. Harvested cards are all datasets, so a method or tool search need not look at them (or at
+        their vectors) at all."""
+        if not self.path.exists():
+            return False
+        for field, value in (('kind', kind), ('access', access)):
+            if value != 'any' and value not in self.values(field):
+                return False
+        return source == 'any' or any(source.lower() in name.lower() for name in self.counts())
+
     def _search(self, terms, kind='any', access='any', source='any', limit=100, box=None, offset=0):
         for field, value in (('kind', kind), ('access', access)):
             if value != 'any' and value not in self.values(field):
