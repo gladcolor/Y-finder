@@ -116,6 +116,39 @@ if MUTANT:
     elif MUTANT == "search_ignores_meaning":  # the semantic score never reaches the ranking
         from yfinder import catalog as catalog_module
         catalog_module.hybrid = lambda lex, cos: lex
+    elif MUTANT == "series_key_merges_products":  # the first three title words name a series again (NO2 = SO2)
+        from yfinder import catalog as catalog_module
+        catalog_module.series_key = lambda it: (it.get("provider") or "").lower().strip() + "|" + " ".join(
+            re.findall(r"[a-z0-9]+", (it.get("title") or "").lower())[:3])
+    elif MUTANT == "versions_dropped":  # grouped versions are hidden instead of listed under their result
+        from yfinder import catalog as catalog_module
+        catalog_module.MAX_VERSIONS = 0
+    elif MUTANT == "oldest_version_stands":  # the best-scoring version stands for its product even when outdated
+        from yfinder import catalog as catalog_module
+        catalog_module.NEWER_NEAR = 2.0
+    elif MUTANT == "place_cards_capped":  # the study place's own layers wait behind three worldwide ones again
+        from yfinder import catalog as catalog_module
+        catalog_module.MAX_PLACE_EXTRA = 0
+    elif MUTANT == "any_card_passes_the_cap":  # every strong harvested card counts as one of the study place
+        from yfinder import catalog as catalog_module
+        catalog_module.of_the_place = lambda it, scope: True
+    elif MUTANT == "non_latin_finds_nothing":  # a question written in Chinese finds nothing again
+        from yfinder import catalog as catalog_module
+        catalog_module.meaning_only = lambda query: False
+    elif MUTANT == "start_outranks_version":  # GSMaP V7 (from 2014) counts as newer than V8 (from 1998)
+        from yfinder import catalog as catalog_module
+        _recency = catalog_module.recency
+        catalog_module.recency = lambda it: (lambda r: (r[0], r[1], r[3], r[2]))(_recency(it))
+    elif MUTANT == "waiting_copy_keeps_the_place":  # an original is folded under a mirror that waits behind the cap
+        import inspect
+        import textwrap
+        from yfinder import catalog as catalog_module
+        _src = textwrap.dedent(inspect.getsource(catalog_module.Catalog.search))
+        _old = 'if g is not None and (g["wait"] is None or len(result) >= limit):'
+        assert _src.count(_old) == 1, "the takeover test in Catalog.search has changed: update this mutant"
+        _ns = {}
+        exec(compile(_src.replace(_old, "if g is not None:"), catalog_module.__file__, "exec"), catalog_module.__dict__, _ns)
+        catalog_module.Catalog.search = _ns["search"]
     elif MUTANT == "deepseek_no_credit_no_fallback":  # every search keeps failing when DeepSeek is out of credit
         from yfinder import websearch
         websearch.OUT_OF_CREDIT_PAUSE = 0

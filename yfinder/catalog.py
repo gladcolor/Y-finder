@@ -7,11 +7,12 @@ import math
 import os
 import re
 import threading
+import unicodedata
 from collections import Counter
 
 from . import fit
 from .config import DATA_DIR
-from .catalog_index import Index, dedup_keys
+from .catalog_index import LOCAL_MAX_DEG, Index, dedup_keys
 from . import vectors
 
 # Harvested cards (yfinder/catalog_index.py: STAC, ArcGIS, NASA, HDX, university and AWS catalogs) are scored with the
@@ -42,6 +43,11 @@ def _passes(it: dict, kind: str, access: str, source: str) -> bool:
             and (source == "any" or source.lower() in (it.get("source") or "").lower()))
 MAX_HARVESTED = 3
 WEAK = 0.3
+# Past those places, a harvested card of the study place itself (see of_the_place) that scores at least PLACE_NEAR of
+# the best result still takes one, up to MAX_PLACE_EXTRA more: Kenya's own boundaries or health facilities then rank
+# above a World Bank table that merely names the country.
+PLACE_NEAR = 0.6
+MAX_PLACE_EXTRA = 3
 FILE_TITLE = re.compile(r"[\w.-]*_[\w.-]*")  # no spaces and at least one underscore
 # Half of the university map-library cards are maps drawn before 1950 (fire-insurance atlases, old topographic
 # sheets): first-rate for history, noise for today's data. They count half unless the study is about the past.
@@ -70,10 +76,91 @@ def drawable_service(it: dict) -> bool:
     return bool(services.available(it))
 
 
+# What tells versions of one product apart in a title: dates ("as of 31 August 2022", "8/31/2017"), years and year
+# ranges, "v2", "Version 3", "V2-0", collection numbers ("MOD11A1.061"), release codes ("P2023A"), quality tiers
+# ("Tier 2"), "deprecated" and the processing stream ("NRTI" near real-time or "OFFL" offline). Everything else in the
+# title names the product: its variable (NO2 or SO2), its level, its area, its resolution.
+_MONTH = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december"
+          r"|(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?:\.|(?=\s*\d)))")
+VERSION_MARKS = re.compile(
+    r"\b\d{1,2}/\d{1,2}/(?:\d{4}|\d\d)\b"
+    rf"|\b(?:\d{{1,2}}(?:st|nd|rd|th)?\s+)?{_MONTH}(?:\s+\d{{1,2}}(?:st|nd|rd|th)?\b)?"
+    r"|\b(?:1[6-9]|20)\d\d(?:\s*(?:-|–|to|/)\s*(?:(?:1[6-9]|20)\d\d|\d\d))?\b"
+    r"|\bv(?:ersion)?\s?\d+(?:[.-]\d+)*[a-z]?\b"
+    r"|(?<=[a-z0-9])\.0\d\d\b"
+    r"|\b[pr]20\d\d[a-z]?\b"
+    r"|\btier\s?\d\b"
+    r"|\b(?:deprecated|nrti|offl|offline|near[\s-]real[\s-]time|nrt)\b")
+# The marks of a copy at the end of a title: ArcGIS's export suffixes ("_WFL1"), a number ("_2", " (1)"), "- copy".
+COPY_SUFFIX = re.compile(r"(?:_w[fes]l\d*|_\d{1,2}|\s*\(\d{1,2}\)|[\s_-]*\bcopy\b[^()]*)+$")
+MAX_VERSIONS = 10  # versions listed under one result
+NEWER_NEAR = 0.9  # the newest version stands for its product when it scores at least this share of the best one
+
+
+def product_words(title: str) -> list[str]:
+    """The words of a title that name the product, without its version marks."""
+    raw = unicodedata.normalize("NFKC", title or "").casefold().strip()
+    t = (COPY_SUFFIX.sub("", raw) or raw).replace("_", " ")
+    words = re.findall(r"[^\W_]+|%", VERSION_MARKS.sub(" ", t))  # "%" keeps "teachers (% female)" apart from a count
+    return words or re.findall(r"[^\W_]+|%", t)
+
+
+def recency(it: dict) -> tuple:
+    """How recent a version is: a deprecated one never is, then the end of its time span (ongoing last), then the
+    numbers in its version marks ("v8" after "v7", "2021" after "2016"; not "Tier 2" after "Tier 1"), then its start
+    (a new version often reaches further back: GSMaP V8 starts in 1998, V7 in 2014)."""
+    num = lambda t: float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) else None
+    start = num(it.get("t0"))
+    end = num(it.get("t1"))
+    if end is None:
+        end = 9999.0 if re.search(r"present|ongoing", str(it.get("time") or ""), re.I) else (start or -1.0)
+    title = unicodedata.normalize("NFKC", it.get("title") or "").casefold().replace("_", " ")
+    marks = " ".join(m.group(0) for m in VERSION_MARKS.finditer(title) if not m.group(0).startswith("tier"))
+    return "deprecated" not in title, end, tuple(int(x) for x in re.findall(r"\d+", marks)), start or -1.0
+
+
 def series_key(it: dict) -> str:
-    """Provider plus the first three title words: versions and siblings of one product share it."""
-    words = re.findall(r"[a-z0-9]+", (it.get("title") or "").lower())[:3]
-    return (it.get("provider") or "").lower().strip() + "|" + " ".join(words)
+    """Provider plus the product words of the title: the versions of one product share it ("Sentinel-5P NRTI NO2"
+    and "Sentinel-5P OFFL NO2", "Tree Canopy 2016" and "Tree Canopy 2021"), its siblings do not (NO2 and SO2)."""
+    return (it.get("provider") or "").lower().strip() + "|" + " ".join(product_words(it.get("title")))
+
+
+def _box(it: dict):
+    b = it.get("bbox")
+    if isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(x, (int, float)) for x in b):
+        return [float(x) for x in b]
+    return None
+
+
+def same_place(a: dict, b: dict) -> bool:
+    """Two cards cover the same area: nearly the same extent, or no extent and the same named region."""
+    ba, bb = _box(a), _box(b)
+    if ba and bb:
+        w, s, e, n = max(ba[0], bb[0]), max(ba[1], bb[1]), min(ba[2], bb[2]), min(ba[3], bb[3])
+        if w >= e or s >= n:
+            return ba == bb
+        area = lambda x: max(1e-12, (x[2] - x[0]) * (x[3] - x[1]))
+        inter = (e - w) * (n - s)
+        return inter / (area(ba) + area(bb) - inter) > 0.8
+    ra, rb = ((it.get("region") or "").lower().strip() for it in (a, b))
+    return not ba and not bb and ra == rb and ra not in NOWHERE
+
+
+def copy_of(it: dict, kept: dict) -> bool:
+    """The same dataset posted again by another publisher or catalog: the same product title over the same area.
+    Over the whole globe a short title ("Land Cover") is too common to tell, so it takes four or more words."""
+    words = product_words(it.get("title"))
+    if words != product_words(kept.get("title")) or not same_place(it, kept):
+        return False
+    b = _box(it)
+    return len(words) >= 4 or not b or b[2] - b[0] < 180
+
+
+def version_entry(it: dict) -> dict:
+    """How a grouped version is listed under the result that stands for it."""
+    found = re.findall(r"(?<!\d)(?:1[6-9]|20)\d\d(?!\d)", it.get("title") or "")
+    years = (found[0] if len(set(found)) == 1 else f"{min(found)}-{max(found)}") if found else str(it.get("time") or "")
+    return {"id": it["id"], "title": it.get("title"), "url": it.get("url"), "years": years, "source": it.get("source")}
 
 
 def place_weight(it: dict, scope: dict | None) -> float:
@@ -87,6 +174,37 @@ def place_weight(it: dict, scope: dict | None) -> float:
     place = (scope.get("extent_name") or "").lower()
     names = [w for w in re.split(r"[,;/]+", region) if w.strip()]
     return 1.0 if any(n.strip() in place for n in names) else 0.35
+
+
+def region_box(region: str | None) -> list[float] | None:
+    """The outline box of a card's region when it names one country, else None."""
+    from . import countries
+    named = countries.region_countries(region)
+    if not named or len(named[1]) != 1 or countries._norm(region) in countries.US_STATES:
+        return None
+    f = countries.load()["by_iso"].get(named[1][0])
+    return list(f["box"]) if f else None
+
+
+def of_the_place(it: dict, scope: dict | None) -> bool:
+    """A card about the study place itself: its extent (or, without one, the outline of the country its region names)
+    mostly lies inside the study area or mostly covers it, and is at most a few times wider: a city's layer, a state
+    layer for a city, a national one for a province or a country; not a neighbour's, not a nation's for a city, not
+    the globe. A card whose region names a smaller place counts when the study place's name includes it."""
+    box = (scope or {}).get("bbox")
+    if not box:
+        return False
+    b = _box(it) or region_box(it.get("region"))
+    if not b:
+        region = (it.get("region") or "").lower().strip()
+        names = [x.strip() for x in re.split(r"[,;/]+", region) if x.strip()]
+        return region not in NOWHERE and any(x in (scope.get("extent_name") or "").lower() for x in names)
+    w, s, e, n = max(b[0], box[0]), max(b[1], box[1]), min(b[2], box[2]), min(b[3], box[3])
+    if w > e or s > n or b[2] - b[0] > max(LOCAL_MAX_DEG, 4 * (box[2] - box[0])):
+        return False
+    area = lambda x: max(1e-12, (x[2] - x[0]) * (x[3] - x[1]))
+    inter = max(1e-12, (e - w) * (n - s))
+    return inter >= 0.5 * area(b) or inter >= 0.5 * area(box)
 
 STOP = set("""a an and are as at be by for from has have how i in into is it its me my of on or our over
 that the their them these this those to was we what when where which who why will with would can could do does
@@ -160,6 +278,12 @@ def tokens(text: str) -> list[str]:
     return out
 
 
+def meaning_only(query: str) -> bool:
+    """A question with letters but no keyword in Latin letters (written in Chinese, Arabic or Russian, say): searched
+    by meaning alone rather than not at all. A question of stop words ("the data") is not."""
+    return bool(re.search(r"[^\W\d_a-z]", (query or "").lower()))
+
+
 class Catalog:
     def __init__(self, items: list[dict], meta: dict | None = None):
         self.items = items
@@ -192,7 +316,7 @@ class Catalog:
     def search(self, query: str, kind: str = "any", access: str = "any", limit: int = 10,
                scope: dict | None = None, source: str = "any", semantic: bool = True) -> list[dict]:
         q = self._expand(query)
-        if not q:
+        if not q and not (SEMANTIC and semantic and meaning_only(query)):
             return []
         phrase = re.sub(r"\s+", " ", query.lower()).strip()
         k1, b = 1.2, 0.75
@@ -248,7 +372,8 @@ class Catalog:
         # catalog IDF keeps scores comparable and preserves established curated ranking.
         unseen_idf = math.log(1 + (self.N + 0.5) / 0.5)
         past = about_the_past(phrase, scope)
-        cands = idx.search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100), bbox=(scope or {}).get("bbox"))
+        cands = idx.search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100),
+                           bbox=(scope or {}).get("bbox")) if q else []  # no keywords: the vectors' candidates only
         if qv is not None:
             have = {it["id"] for it in cands}
             extra = [cid for cid, c in near if cid not in have and cid not in self.by_id and c > COS_FLOOR]
@@ -286,11 +411,28 @@ class Catalog:
                     base_urls.add(u)
                 base_titles.add(t)
         # A search limited to one harvested source browses that source: no cap there. Elsewhere harvested cards take
-        # at most MAX_HARVESTED places while good long-standing matches remain; weak ones (under WEAK of the best
-        # score, such as a World Bank table that shares one word) give their places to further harvested cards.
+        # at most MAX_HARVESTED places while good long-standing matches remain (plus up to MAX_PLACE_EXTRA strong
+        # cards of the study place itself); weak ones (under WEAK of the best score, such as a World Bank table that
+        # shares one word) give their places to further harvested cards.
         cap = limit if source != "any" else MAX_HARVESTED
         top = out[0][0] if out else 0
-        n_harvested, series, extra, weak = 0, set(), [], []
+        if source == "any":  # the newest version of a product takes its place when it scores nearly as well
+            slot, best = {}, {}
+            for i, (score, it, f) in enumerate(out):
+                if it.get("source") == "Curated":
+                    continue
+                k = series_key(it)
+                j = slot.setdefault(k, i)
+                best.setdefault(k, score)
+                if j != i and score >= NEWER_NEAR * best[k] and recency(it) > recency(out[j][1]):
+                    out[i], out[j] = out[j], out[i]
+        n_harvested, n_place, extra, weak = 0, 0, [], []
+        # One place per product: its other versions ("YCEO Surface Urban Heat Islands" comes in six; "Tree Canopy
+        # 2016", "Tree Canopy 2021") and copies posted by other publishers are listed under the card that stands for
+        # it, as its versions. That card is the first one (after the swap above), unless it waits behind the harvested
+        # places and a later one is listed now: then the later one takes the place. The scan goes on past a full list
+        # to collect versions.
+        groups, kept = {}, {}  # series key -> group; product words -> [(card, group)]
         for score, it, f in out:
             u, t = dedup_keys(it)
             harvested = it["id"] not in self.by_id
@@ -298,29 +440,60 @@ class Catalog:
                 continue
             if (u and u in seen_urls) or t in seen_titles:
                 continue
-            if it.get("source") != "Curated" and source == "any":  # one card per series ("YCEO Surface Urban
-                k = series_key(it)                                   # Heat Islands" comes in six versions)
-                if k in series:
-                    continue
-                series.add(k)
-            if harvested:
-                if n_harvested >= cap:
-                    extra.append((score, it, f))
-                    continue
-                n_harvested += 1
-            elif score < WEAK * top:
-                weak.append((score, it, f))
+            k = series_key(it) if it.get("source") != "Curated" and source == "any" else None
+            g = None
+            if k is not None:
+                g = groups.get(k)
+                if g is None:
+                    g = next((og for other, og in kept.get(k.split("|", 1)[1], []) if copy_of(it, other)), None)
+            if g is None and len(result) >= limit:
                 continue
             if u:
                 seen_urls.add(u)
             seen_titles.add(t)
-            result.append(dict(card(it, f), score=round(score, 2)))
-            if len(result) >= limit:
-                return result
-        for score, it, f in extra + weak:
-            result.append(dict(card(it, f), score=round(score, 2)))
+            if g is not None and (g["wait"] is None or len(result) >= limit):
+                if len(g["versions"]) < MAX_VERSIONS:
+                    g["versions"].append(version_entry(it))
+                groups.setdefault(k, g)
+                continue
+            if harvested and n_harvested >= cap and not (
+                    n_place < MAX_PLACE_EXTRA and score >= PLACE_NEAR * top and of_the_place(it, scope)):
+                wait = extra
+            elif not harvested and score < WEAK * top:
+                wait = weak
+            else:
+                wait = None
+            if g is not None:
+                if wait is not None:  # it waits too: a version of the waiting one
+                    if len(g["versions"]) < MAX_VERSIONS:
+                        g["versions"].append(version_entry(it))
+                    groups.setdefault(k, g)
+                    continue
+                w = g["wait"]  # listed now: it takes the place of the waiting one, which becomes its version
+                del w[next(i for i, e in enumerate(w) if e is g["entry"])]
+                g["versions"].insert(0, version_entry(g["entry"][1]))
+                del g["versions"][MAX_VERSIONS:]
+            else:
+                g = {"versions": []}
+            if k is not None:
+                groups.setdefault(k, g)
+                kept.setdefault(k.split("|", 1)[1], []).append((it, g))
+            g["wait"] = wait
+            if wait is not None:
+                g["entry"] = (score, it, f, g["versions"])
+                wait.append(g["entry"])
+                continue
+            if harvested:
+                n_place += n_harvested >= cap
+                n_harvested += 1
+            result.append(dict(card(it, f), score=round(score, 2), versions=g["versions"]))
+        for score, it, f, versions in extra + weak:
             if len(result) >= limit:
                 break
+            result.append(dict(card(it, f), score=round(score, 2), versions=versions))
+        for c in result:  # the versions key only where there are some
+            if not c["versions"]:
+                del c["versions"]
         return result
 
     def get(self, cid: str) -> dict | None:

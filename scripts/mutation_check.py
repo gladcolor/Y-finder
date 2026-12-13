@@ -36,6 +36,12 @@ MUTANTS += ['refresh_restarts_from_scratch', 'sweep_drops_recent_updates', 'swee
 # Sharing integrity, the Catalog search while typing and the privacy-safe visit counts.
 MUTANTS += ['share_updates_without_asking', 'delete_keeps_shares', 'typing_runs_vector_search',
             'events_accept_any_name', 'events_store_ip', 'events_count_robots']
+# Search lists: one place per product, its newest version first and the others listed under it (a listed original
+# stands for a mirror that waits); the study place's own strong layers pass the harvested cap, and only they do; a
+# question without Latin letters is searched by meaning.
+MUTANTS += ['series_key_merges_products', 'versions_dropped', 'oldest_version_stands', 'place_cards_capped',
+            'any_card_passes_the_cap', 'non_latin_finds_nothing', 'start_outranks_version',
+            'waiting_copy_keeps_the_place']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -81,6 +87,9 @@ for names, files in [
     ('dates_cut_to_years', 'test_harvest'),
     ('share_updates_without_asking delete_keeps_shares typing_runs_vector_search events_accept_any_name events_store_ip '
      'events_count_robots', 'test_share_and_counts'),
+    ('series_key_merges_products versions_dropped oldest_version_stands place_cards_capped any_card_passes_the_cap '
+     'non_latin_finds_nothing start_outranks_version waiting_copy_keeps_the_place',
+     'test_search_lists test_harvest test_vectors'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]
