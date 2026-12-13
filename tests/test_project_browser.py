@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 from tests.test_projects import project
+from tests.frontend_js import front_end_js
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -75,7 +76,7 @@ def test_findings_from_an_earlier_scope_or_graph_are_stale(browser):
 
 
 def test_guide_and_project_files_leave_stale_findings_out():
-    js = (ROOT / 'static/app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     # The guide and the project snapshot take findings only through currentExplore; the graph through xFindings.
     assert js.count('YFProject.currentExplore(state.explore') == 2
     assert 'xFindings().forEach' in js and "if ((st && st !== 'idle' && st !== 'stale') || xStale()) return;" in js

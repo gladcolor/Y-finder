@@ -5,6 +5,7 @@ import pytest
 
 from yfinder import refine
 from yfinder.session import Session
+from tests.frontend_js import front_end_js
 
 
 def version():
@@ -209,7 +210,7 @@ def test_deadline_and_model_failure(monkeypatch):
 def test_static_toggle_tour_and_history():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
-    js = (root / 'static/app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     html = (root / 'static/index.html').read_text(encoding='utf-8')
     assert "local.get('yf_refine') !== '0'" in js
     assert "local.get('yf_tour_seen')" in js and '!window.YF_TEST' in js and '!lastConv' in js and '!wtok' in js
@@ -332,12 +333,12 @@ def web_lead(**kw):
 def test_web_validation_and_dead_links(monkeypatch):
     monkeypatch.setenv('YFINDER_LINKCHECK', '1')
     monkeypatch.setattr(refine.sources, '_public_host', lambda h: h == 'data.example.org')
-    from yfinder import agent
+    from yfinder import verify
     opened = []
     def dead(url):
         opened.append(url)
         return url.endswith('/dead')
-    monkeypatch.setattr(agent, '_link_dead', dead)
+    monkeypatch.setattr(verify, '_link_dead', dead)
     leads = [web_lead(), web_lead(), web_lead(version=99), web_lead(need=-1), web_lead(version=True),
              web_lead(url='file:///etc/passwd'), web_lead(url='http://127.0.0.1/'),
              web_lead(url='https://data.example.org/dead'), web_lead(version=1)]

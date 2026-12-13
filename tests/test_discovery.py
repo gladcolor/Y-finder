@@ -181,7 +181,7 @@ def test_discovery_registries_probe_persistence_and_retries(tmp_path, monkeypatc
 
 
 def test_found_hook_only_checked_non_catalog_picks(tmp_path, monkeypatch):
-    from yfinder import found, agent, session
+    from yfinder import found, agent, agent_tools, session, verify
     from yfinder.catalog import Catalog
     monkeypatch.setattr(found, 'DIRECTORY', tmp_path)
     monkeypatch.setenv('YFINDER_LINKCHECK', '1')
@@ -190,7 +190,8 @@ def test_found_hook_only_checked_non_catalog_picks(tmp_path, monkeypatch):
             if p['verified'] in kinds:
                 p['link_checked'] = p['url'] != 'https://example.org/dead'
         return []
-    monkeypatch.setattr(agent, '_check_web_links', check)
+    monkeypatch.setattr(agent_tools, '_check_web_links', check)   # recommend_data, before the answer
+    monkeypatch.setattr(verify, '_check_web_links', check)        # the background check after it
     monkeypatch.setattr(found, 'link_ok', lambda url: pytest.fail('duplicate link check'))
     monkeypatch.setattr(agent.catalog_mod, 'load', lambda: Catalog([]))
     s = session.get(None)

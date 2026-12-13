@@ -5,6 +5,7 @@ import pytest
 
 from yfinder import studies, websearch
 from yfinder.session import Session
+from tests.frontend_js import front_end_js
 
 
 @pytest.fixture(autouse=True)
@@ -95,7 +96,7 @@ def test_studies_web_focus_only_sourced_urls(monkeypatch):
 
 def test_no_automatic_studies():
     from yfinder.config import STATIC_DIR
-    js = (STATIC_DIR / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     # Only the function definition and the invitation's onclick binding may refer to the paid action.
     assert js.count('startStudies') == 2
 

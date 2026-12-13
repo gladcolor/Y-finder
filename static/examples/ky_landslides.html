@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What triggered the 2022 Kentucky landslides? | Y-finder example</title>
+<meta name="description" content="What triggered the 2022 Kentucky landslides? The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey&#x27;s landslide reconnaissance as a live map service, storm rainfall totals from…">
+<link rel="canonical" href="https://app.researcharchitect.ai/y-finder/examples/ky_landslides">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Y-finder">
+<meta property="og:title" content="What triggered the 2022 Kentucky landslides? | Y-finder example">
+<meta property="og:description" content="What triggered the 2022 Kentucky landslides? The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey&#x27;s landslide reconnaissance as a live map service, storm rainfall totals from…">
+<meta property="og:url" content="https://app.researcharchitect.ai/y-finder/examples/ky_landslides">
+<meta property="og:image" content="https://app.researcharchitect.ai/y-finder/examples/ky_landslides.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-finder at the end of this example: the map and the datasets found">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://app.researcharchitect.ai/y-finder/examples/ky_landslides.jpg">
+<meta name="twitter:title" content="What triggered the 2022 Kentucky landslides? | Y-finder example">
+<meta name="twitter:description" content="What triggered the 2022 Kentucky landslides? The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey&#x27;s landslide reconnaissance as a live map service, storm rainfall totals from…">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "What triggered the 2022 Kentucky landslides?", "description": "What triggered the 2022 Kentucky landslides? The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey's landslide reconnaissance as a live map service, storm rainfall totals from…", "url": "https://app.researcharchitect.ai/y-finder/examples/ky_landslides", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Y-finder", "url": "https://app.researcharchitect.ai/y-finder/"}}</script>
+<style>
+:root {
+  --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486;
+  --line: #e3e7ee; --bg: #ffffff; --soft: #f4f6fa; --soft-2: #eef2f8;
+  --good: #1a7f37; --good-bg: #e8f5ec; --partial: #a15c00; --partial-bg: #fff4e0;
+  --likely: #3d7a4f; --likely-bg: #f1f7f2;
+  --poor: #b42318; --poor-bg: #fdecea; --unknown: #6b7486; --unknown-bg: #f1f3f6;
+  --yale: #1f3a68; --yale-bg: #e7eef9;
+  --shadow: 0 2px 6px rgba(20, 30, 50, .12), 0 8px 24px rgba(20, 30, 50, .10);
+  --canvas: #edf1f6; --card-line: #d9e0ea; --card-line-2: #c3cfdf; --well: #f3f6fa;
+  --lift-1: 0 1px 2px rgba(0, 38, 84, .07), 0 2px 8px rgba(0, 38, 84, .05);
+  --lift-2: 0 2px 4px rgba(0, 38, 84, .07), 0 10px 28px rgba(0, 38, 84, .14);
+  --r: 12px; --panel-w: clamp(440px, 34vw, 560px); --hist-w: 244px; --col: 780px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge.good { color: var(--good); background: var(--good-bg); }
+.badge.likely { color: var(--likely); background: var(--likely-bg); box-shadow: inset 0 0 0 1px #b9d6c1; }
+.badge.partial { color: var(--partial); background: var(--partial-bg); }
+.badge.poor { color: var(--poor); background: var(--poor-bg); }
+.badge.unknown { color: var(--unknown); background: var(--unknown-bg); }
+.badge.open { color: var(--good); background: var(--good-bg); }
+.badge.yale { color: var(--yale); background: var(--yale-bg); }
+.badge.request, .badge.paid { color: var(--partial); background: var(--partial-bg); }
+.fitdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.fitdot.good { background: var(--good); } .fitdot.likely { background: #fff; box-shadow: inset 0 0 0 2px var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--soft); font-size: 16px; line-height: 1.55; }
+a { color: var(--navy-2); }
+.top { background: var(--navy); color: #fff; padding: 10px 16px; font-size: 15px; }
+.top a { color: #fff; text-decoration: none; font-weight: 600; }
+.top a + a { font-weight: 400; margin-left: 14px; opacity: .9; }
+main { max-width: 780px; margin: 0 auto; padding: 18px 16px 40px; background: var(--bg); }
+h1 { font-size: 27px; line-height: 1.25; margin: 6px 0 8px; color: var(--navy); }
+h2 { font-size: 20px; margin: 30px 0 10px; color: var(--navy); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 8px; color: var(--ink-2); }
+h4 { font-size: 16px; margin: 0 0 4px; }
+.kicker, .who, .based, .muted { color: var(--muted); }
+.kicker { font-size: 13px; margin: 0; }
+.who { margin: 0 0 6px; }
+.based { font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.btn { display: inline-block; border: 1px solid var(--card-line); background: #fff; border-radius: 18px; padding: 7px 14px;
+  color: var(--navy); text-decoration: none; font-size: 14px; }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+figure { margin: 10px 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--card-line); border-radius: 8px; display: block; }
+.turn { border-left: 3px solid var(--card-line); padding: 2px 0 2px 14px; margin: 16px 0; }
+.tag { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.q { font-weight: 600; margin: 2px 0 8px; }
+.answer p, .answer li { margin: 6px 0; }
+.cites { font-size: 14px; color: var(--ink-2); }
+.cites ul { margin: 4px 0; padding-left: 20px; }
+dl.scope { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+dl.scope dt { color: var(--muted); }
+dl.scope dd { margin: 0; }
+.assumed { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
+.ds { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ds .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 4px; }
+.ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.ds .one { margin: 4px 0; font-size: 15px; }
+.ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds p { margin: 4px 0; font-size: 15px; }
+.ds .link { font-size: 14px; overflow-wrap: anywhere; }
+.list { list-style: none; padding: 0; }
+.list li { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.list .t { font-weight: 600; font-size: 17px; }
+footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 520px) { body { font-size: 15px; } h1 { font-size: 23px; } dl.scope { grid-template-columns: 1fr; } dl.scope dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<header class="top"><a href="../">Y-finder</a><a href="./">Examples</a></header>
+<main>
+<p class="kicker">Example · <span>Natural hazards</span></p>
+<h1>What triggered the 2022 Kentucky landslides?</h1>
+<p class="who">Rosa (fictional), geomorphology master&#x27;s student.</p>
+<p class="based">The July 2022 floods in eastern Kentucky: the Kentucky Geological Survey&#x27;s landslide reconnaissance as a live map service, storm rainfall totals from PNNL&#x27;s RIFT flood tool on ArcGIS Hub and NOAA MRMS radar rainfall, SMAP soil moisture from NASA, University of Kentucky soil moisture and terrain data, and a statewide elevation model.</p>
+<p class="actions"><a class="btn primary" href="../?demo=ky_landslides">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<figure><img src="ky_landslides.jpg" width="1200" height="630" alt="Y-finder at the end of this example: the map and the datasets found" loading="lazy"></figure>
+<h2>The conversation</h2>
+<section class="turn"><p class="tag">Question</p>
+<p class="q">Which landslides were mapped after the July 2022 floods in Eastern Kentucky, and what rainfall and soil moisture data can I use to study what triggered them?</p>
+<div class="answer">
+<p><a href="https://uknowledge.uky.edu/kgs_ri/72/" rel="noopener">KGS mapped</a> over 1,000 landslides and debris flows—mostly shallow slides. Compare their locations with NOAA rainfall and SMAP soil moisture; see Data.</p>
+<ul><li>The mapped reconnaissance is incomplete and biased toward roads.</li><li>SMAP is too coarse for individual slopes; check local soil-moisture records.</li><li>I used a statewide box to cover eastern Kentucky and assumed a summer 2022 study window.</li></ul>
+<p>Would you prefer hourly rainfall or local soil moisture next?</p>
+</div><div class="cites">Sources cited in this answer<ul><li><a href="https://uknowledge.uky.edu/kgs_ri/72/" rel="noopener">Reconnaissance of Landslides and Debris Flows Associated with the July 2022 Flooding in Eastern Kentucky</a></li></ul></div></section>
+<section class="turn"><p class="tag">Follow-up</p>
+<p class="q">Which soil moisture data cover eastern Kentucky in late July 2022, and how fine are they?</p>
+<div class="answer">
+<p><a href="https://nsidc.org/data/smap/data" rel="noopener">SMAP</a> covers eastern Kentucky in July 2022, but is too coarse to resolve individual landslide slopes.</p>
+<ul><li><strong>L4:</strong> three-hourly surface and root-zone estimates; 9 km native grid, about 11 km pixels in Earth Engine.</li><li><strong>L3:</strong> daily surface moisture on a 9 km grid; actual sensing footprint is larger.</li><li><a href="https://uknowledge.uky.edu/ce_data/4/" rel="noopener">Kentucky research data</a> include local modeled and field measurements, but their exact July 2022 coverage and spacing need checking.</li></ul>
+</div><div class="cites">Sources cited in this answer<ul><li><a href="https://nsidc.org/data/smap/data" rel="noopener">Data | National Snow and Ice Data Center</a></li><li><a href="https://uknowledge.uky.edu/ce_data/4/" rel="noopener">&quot;Soil Moisture and Geomorphologic Data for Use in Dynamic and Forecasta&quot; by Daniel M. Francis and L. Sebastian Bryson</a></li></ul></div></section>
+<h2>Scope after the last answer</h2>
+<dl class="scope"><dt>Area<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>Kentucky, including eastern Kentucky flood area</span></dd><dt>Years<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>2022-06-01</span> to <span>2022-08-31</span></dd><dt>Detail<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>30</span> m</dd><dt>Unit<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>mapped landslide and surrounding terrain</span></dd><dt>Frequency<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>daily</span></dd></dl>
+<p class="muted">A statewide bounding box covers the full eastern Kentucky event area; daily summer observations capture antecedent and storm conditions, while 30 m terrain contextualizes individual mapped slides.</p>
+<h2>Datasets found</h2>
+<p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
+<h3>Core data</h3>
+<article class="ds"><h4>KGS July 2022 landslide inventory</h4>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one partial">Covers 2022 of your 2022 window</p>
+<p>Maps reconnaissance landslides from the storm.</p>
+<p><b>Limits:</b> <span>Incomplete reconnaissance, mainly along roads; points do not outline landslides.</span></p>
+<p class="link">Source: <a href="https://kgs.uky.edu/arcgis/rest/services/Hazards/KYLandslideStormInventory/MapServer/layers" rel="noopener">kgs.uky.edu</a></p>
+</article>
+<article class="ds"><h4>Rainfall accumulation for RIFT20220729_18z - Kentucky</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Hub</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Shows event rainfall totals.</p>
+<p><b>Limits:</b> <span>Four-day total does not show hourly bursts.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=bdba48942e9041f39cfcbf7d6b9b4785" rel="noopener">www.arcgis.com</a></p>
+</article>
+<article class="ds"><h4>SPL4SMGP.008 SMAP L4 Global 3-hourly 9-km Surface and Root Zone Soil Moisture</h4>
+<div class="badges"><span class="badge poor"><span class="fitdot poor"></span>Poor fit</span></div>
+<p class="src"><span>Earth Engine</span> · <span>11 km</span> · <span>2015 to present</span></p>
+<p class="one poor">11 km cells are too coarse for 30 m features</p>
+<p>Provides three-hourly surface and root-zone estimates covering July 2022.</p>
+<p><b>Limits:</b> <span>Earth Engine pixels are 11 km, much too coarse for individual slopes; modeled product assimilates satellite observations.</span></p>
+<p class="link">Source: <a href="https://developers.google.com/earth-engine/datasets/catalog/NASA_SMAP_SPL4SMGP_008" rel="noopener">developers.google.com</a></p>
+</article>
+<h3>Supporting data</h3>
+<article class="ds"><h4>Eastern Kentucky soil moisture and geomorphologic data</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Includes eastern Kentucky model estimates and in-situ data for 2017–2023.</p>
+<p><b>Limits:</b> <span>Check file-specific dates, station locations and spatial resolution before using for July 2022.</span></p>
+<p class="link">Source: <a href="https://uknowledge.uky.edu/ce_data/4/" rel="noopener">uknowledge.uky.edu</a></p>
+</article>
+<article class="ds"><h4>Root Zone Soil Moisture (L4, 12z Instantaneous, Model Value-Added, SMAP)</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>NASA GIBS</span> · <span>2015 to 2026</span></p>
+<p class="one likely">Likely fit: spatial detail not stated in the metadata</p>
+<p>Visualizes root-zone soil moisture at 12 UTC on July 27 2022.</p>
+<p><b>Limits:</b> <span>Visualization only; use original L4 data for analysis; too coarse for individual slopes.</span></p>
+<p class="link">Source: <a href="https://worldview.earthdata.nasa.gov/?l=SMAP_L4_Analyzed_Root_Zone_Soil_Moisture" rel="noopener">worldview.earthdata.nasa.gov</a></p>
+</article>
+<article class="ds"><h4>Kentucky Phase1 Digital Elevation Model (Image Service)</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Online</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Provides pre-event elevation for terrain controls.</p>
+<p><b>Limits:</b> <span>Predates event and terrain may have changed.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=20bb1a7a16744c139022495253c060d4" rel="noopener">www.arcgis.com</a></p>
+</article>
+<h3>Alternatives</h3>
+<article class="ds"><h4>SMAP enhanced L3 daily surface soil moisture version 6</h4>
+<div class="badges"><span class="badge poor"><span class="fitdot poor"></span>Poor fit</span></div>
+<p class="src"><span>Web</span> · <span>9 km</span></p>
+<p class="one poor">9 km cells are too coarse for 30 m features</p>
+<p>Daily surface retrievals on a 9 km grid cover 2022 in the current NSIDC version.</p>
+<p><b>Limits:</b> <span>Grid spacing is not actual measurement footprint; coarse for individual slopes and retrievals can be missing.</span></p>
+<p class="link">Source: <a href="https://nsidc.org/data/smap/data" rel="noopener">nsidc.org</a></p>
+</article>
+<article class="ds"><h4>NOAA MRMS QPE 24-Hour Pass 2</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>Planetary Computer</span> · <span>2022 to present</span></p>
+<p class="one likely">Likely fit: spatial detail not stated in the metadata</p>
+<p>Daily rolling rainfall is a potential alternative.</p>
+<p><b>Limits:</b> <span>Verify July 2022 scenes and spatial resolution.</span></p>
+<p class="link">Source: <a href="https://planetarycomputer.microsoft.com/dataset/noaa-mrms-qpe-24h-pass2" rel="noopener">planetarycomputer.microsoft.com</a></p>
+</article>
+<h2>Methods</h2>
+<ul><li><b>Spatial joins and antecedent rainfall</b> <span class="muted">QGIS or Python</span><br><span>Combine landslide locations with rainfall and antecedent moisture while accounting for differing scales.</span></li><li><b>Terrain-adjusted event analysis</b> <span class="muted">QGIS and R</span><br><span>Control for terrain and assess reconnaissance bias.</span></li></ul>
+<h2>Next steps</h2>
+<ol><li>Verify exact dates and spacing of Kentucky soil moisture field and model records.</li><li>Extract SMAP soil moisture before and during the event and compare with precipitation.</li></ol>
+<p class="actions"><a class="btn primary" href="../?demo=ky_landslides">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<footer>Recorded on <span>2026-12-07</span>. <a href="./">All examples</a> · <a href="../design">How Y-finder was built and tested</a></footer>
+</main>
+</body>
+</html>

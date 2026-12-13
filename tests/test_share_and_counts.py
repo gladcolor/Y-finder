@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 from tests.test_projects import project
+from tests.frontend_js import front_end_js
 
 ROOT = Path(__file__).resolve().parent.parent
 BROWSER_UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'}
@@ -16,8 +17,8 @@ NAMES = {'landing', 'example_opened', 'question_asked', 'first_recommendation', 
 
 
 def app_function(name):
-    """The source of one function of static/app.js (they sit two spaces in, inside the page script)."""
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    """The source of one function of the page script (they sit two spaces in, inside each script's wrapper)."""
+    js = front_end_js()
     m = re.search(rf'\n  (?:async )?function {name}\(', js)
     assert m, name
     return js[m.start() + 1:js.index('\n  }\n', m.start()) + 4]
@@ -145,7 +146,7 @@ def test_links_for_owners(page):
 
 def test_delete_confirmations_name_the_shared_link():
     assert 'deleteShares([id])' in app_function('deleteConv') and 'its shared link will stop working' in app_function('deleteConv')
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     clear = js[js.index("$('#histClear').onclick"):]
     clear = clear[:clear.index('\n  };\n')]
     assert 'deleteShares(null)' in clear and 'their shared links will stop working' in clear
@@ -153,7 +154,7 @@ def test_delete_confirmations_name_the_shared_link():
 
 # ---------------------------------------------------------------- the Studies tab shares like everything else
 def test_studies_share_through_the_conversation_and_the_session_link_is_retired():
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     assert '>Session link<' not in js and 'openStudiesSession' not in js and '?session=' not in js
     studies = app_function('renderStudies')
     assert 'data-share' in studies and 'shareNow' in studies
@@ -202,7 +203,7 @@ def test_catalog_search_by_meaning_only_when_asked():
     search = app_function('catSearch')
     assert "!meaning || q === state.studyCatalogName ? '&keywords_only=1'" in search
     assert 'if (live && !meaning) return;' in search
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     assert "$('#catQ').oninput = () => catType.input();" in js and 'catType.enter()' in js
 
 
@@ -236,7 +237,7 @@ def events(monkeypatch, tmp_path):
 def test_event_names_are_the_agreed_steps():
     from yfinder import app as module
     assert module.EVENT_NAMES == NAMES
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     assert set(re.findall(r"countStep\('([a-z_]+)'\)", js)) == NAMES
     assert "JSON.stringify({ e: name })" in app_function('countStep') and 'keepalive: true' in app_function('countStep')
 
@@ -294,7 +295,7 @@ def test_events_skip_robots_and_do_not_track(events, headers):
 
 def test_page_counts_nothing_for_robots_or_do_not_track():
     head = app_function('countStep')
-    js = (ROOT / 'static' / 'app.js').read_text(encoding='utf-8')
+    js = front_end_js()
     rule = js[js.index('const NO_COUNT'):js.index('function countStep')]
     for word in ('navigator.webdriver', 'headless', 'bot', "doNotTrack === '1'", 'globalPrivacyControl === true'):
         assert word in rule, word

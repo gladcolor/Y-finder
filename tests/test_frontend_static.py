@@ -4,9 +4,10 @@ Every element the script looks up by id must exist in index.html or in a templat
 from CDNs must be pinned to a version, and the page must not load a script twice."""
 import re
 from pathlib import Path
+from tests.frontend_js import front_end_js
 
 ROOT = Path(__file__).resolve().parent.parent
-JS = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+JS = front_end_js()   # static/projects.js, static/js/*.js and static/app.js
 HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 CSS = (ROOT / "static" / "app.css").read_text(encoding="utf-8")
 
@@ -29,7 +30,7 @@ def test_every_id_the_script_uses_exists():
     used = set(re.findall(r"""\$\(\s*['"]#([A-Za-z][\w-]*)""", JS))
     defined = set(re.findall(r"""\bid=["']([A-Za-z][\w-]*)["']""", HTML)) | set(re.findall(r"""\bid=\\?["']([A-Za-z][\w-]*)""", JS))
     missing = sorted(used - defined)
-    assert not missing, f"ids used in app.js but defined nowhere: {missing}"
+    assert not missing, f"ids used in the page script but defined nowhere: {missing}"
 
 
 def test_cdn_scripts_are_pinned_and_loaded_once():
@@ -55,7 +56,8 @@ def test_no_control_characters_in_source():
     """A patch once turned the regex word boundary into a backspace character, so "hours" never matched."""
     bad = []
     for p in list((ROOT / "yfinder").glob("*.py")) + list((ROOT / "tests").glob("*.py")) + list((ROOT / "scripts").glob("*.py")) + \
-            [ROOT / "static" / "app.js", ROOT / "static" / "app.css", ROOT / "static" / "index.html"]:
+            [ROOT / "static" / "app.js", ROOT / "static" / "app.css", ROOT / "static" / "index.html"] + \
+            sorted((ROOT / "static" / "js").glob("*.js")):
         for i, line in enumerate(p.read_text(encoding="utf-8").split("\n"), 1):
             if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", line):
                 bad.append(f"{p.name}:{i}")
@@ -72,7 +74,7 @@ def test_stylesheet_comments_are_closed_and_braces_balance():
 
 def test_layer_rows_say_what_each_layer_is():
     """Layers panel, legend and popups draw a glyph per geometry (image, areas, lines, points, footprints, study box)."""
-    js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    js = front_end_js()
     for k in ("image", "polygon", "line", "point", "footprint", "scope", "boundary"):
         assert f"k === '{k}'" in js or f"{k}:" in js
     assert js.count("layerGlyph(e)") >= 3 and "layerGlyph(entry)" in js

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do daily mobility routines relate to health? | Y-finder example</title>
+<meta name="description" content="Do daily mobility routines relate to health? Daily movement and health across US counties: CDC PLACES health estimates, Delphi&#x27;s open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly…">
+<link rel="canonical" href="https://app.researcharchitect.ai/y-finder/examples/mobility_health">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Y-finder">
+<meta property="og:title" content="Do daily mobility routines relate to health? | Y-finder example">
+<meta property="og:description" content="Do daily mobility routines relate to health? Daily movement and health across US counties: CDC PLACES health estimates, Delphi&#x27;s open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly…">
+<meta property="og:url" content="https://app.researcharchitect.ai/y-finder/examples/mobility_health">
+<meta property="og:image" content="https://app.researcharchitect.ai/y-finder/examples/mobility_health.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-finder at the end of this example: the map and the datasets found">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://app.researcharchitect.ai/y-finder/examples/mobility_health.jpg">
+<meta name="twitter:title" content="Do daily mobility routines relate to health? | Y-finder example">
+<meta name="twitter:description" content="Do daily mobility routines relate to health? Daily movement and health across US counties: CDC PLACES health estimates, Delphi&#x27;s open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly…">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Do daily mobility routines relate to health?", "description": "Do daily mobility routines relate to health? Daily movement and health across US counties: CDC PLACES health estimates, Delphi's open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly…", "url": "https://app.researcharchitect.ai/y-finder/examples/mobility_health", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Y-finder", "url": "https://app.researcharchitect.ai/y-finder/"}}</script>
+<style>
+:root {
+  --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486;
+  --line: #e3e7ee; --bg: #ffffff; --soft: #f4f6fa; --soft-2: #eef2f8;
+  --good: #1a7f37; --good-bg: #e8f5ec; --partial: #a15c00; --partial-bg: #fff4e0;
+  --likely: #3d7a4f; --likely-bg: #f1f7f2;
+  --poor: #b42318; --poor-bg: #fdecea; --unknown: #6b7486; --unknown-bg: #f1f3f6;
+  --yale: #1f3a68; --yale-bg: #e7eef9;
+  --shadow: 0 2px 6px rgba(20, 30, 50, .12), 0 8px 24px rgba(20, 30, 50, .10);
+  --canvas: #edf1f6; --card-line: #d9e0ea; --card-line-2: #c3cfdf; --well: #f3f6fa;
+  --lift-1: 0 1px 2px rgba(0, 38, 84, .07), 0 2px 8px rgba(0, 38, 84, .05);
+  --lift-2: 0 2px 4px rgba(0, 38, 84, .07), 0 10px 28px rgba(0, 38, 84, .14);
+  --r: 12px; --panel-w: clamp(440px, 34vw, 560px); --hist-w: 244px; --col: 780px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge.good { color: var(--good); background: var(--good-bg); }
+.badge.likely { color: var(--likely); background: var(--likely-bg); box-shadow: inset 0 0 0 1px #b9d6c1; }
+.badge.partial { color: var(--partial); background: var(--partial-bg); }
+.badge.poor { color: var(--poor); background: var(--poor-bg); }
+.badge.unknown { color: var(--unknown); background: var(--unknown-bg); }
+.badge.open { color: var(--good); background: var(--good-bg); }
+.badge.yale { color: var(--yale); background: var(--yale-bg); }
+.badge.request, .badge.paid { color: var(--partial); background: var(--partial-bg); }
+.fitdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.fitdot.good { background: var(--good); } .fitdot.likely { background: #fff; box-shadow: inset 0 0 0 2px var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--soft); font-size: 16px; line-height: 1.55; }
+a { color: var(--navy-2); }
+.top { background: var(--navy); color: #fff; padding: 10px 16px; font-size: 15px; }
+.top a { color: #fff; text-decoration: none; font-weight: 600; }
+.top a + a { font-weight: 400; margin-left: 14px; opacity: .9; }
+main { max-width: 780px; margin: 0 auto; padding: 18px 16px 40px; background: var(--bg); }
+h1 { font-size: 27px; line-height: 1.25; margin: 6px 0 8px; color: var(--navy); }
+h2 { font-size: 20px; margin: 30px 0 10px; color: var(--navy); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 8px; color: var(--ink-2); }
+h4 { font-size: 16px; margin: 0 0 4px; }
+.kicker, .who, .based, .muted { color: var(--muted); }
+.kicker { font-size: 13px; margin: 0; }
+.who { margin: 0 0 6px; }
+.based { font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.btn { display: inline-block; border: 1px solid var(--card-line); background: #fff; border-radius: 18px; padding: 7px 14px;
+  color: var(--navy); text-decoration: none; font-size: 14px; }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+figure { margin: 10px 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--card-line); border-radius: 8px; display: block; }
+.turn { border-left: 3px solid var(--card-line); padding: 2px 0 2px 14px; margin: 16px 0; }
+.tag { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.q { font-weight: 600; margin: 2px 0 8px; }
+.answer p, .answer li { margin: 6px 0; }
+.cites { font-size: 14px; color: var(--ink-2); }
+.cites ul { margin: 4px 0; padding-left: 20px; }
+dl.scope { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+dl.scope dt { color: var(--muted); }
+dl.scope dd { margin: 0; }
+.assumed { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
+.ds { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ds .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 4px; }
+.ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.ds .one { margin: 4px 0; font-size: 15px; }
+.ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds p { margin: 4px 0; font-size: 15px; }
+.ds .link { font-size: 14px; overflow-wrap: anywhere; }
+.list { list-style: none; padding: 0; }
+.list li { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.list .t { font-weight: 600; font-size: 17px; }
+footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 520px) { body { font-size: 15px; } h1 { font-size: 23px; } dl.scope { grid-template-columns: 1fr; } dl.scope dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<header class="top"><a href="../">Y-finder</a><a href="./">Examples</a></header>
+<main>
+<p class="kicker">Example · <span>Health geography</span></p>
+<h1>Do daily mobility routines relate to health?</h1>
+<p class="who">Jordan (fictional), epidemiology PhD student.</p>
+<p class="based">Daily movement and health across US counties: CDC PLACES health estimates, Delphi&#x27;s open SafeGraph time-at-home metrics (2019 to April 2021), Advan Weekly Patterns through Dewey Data (Yale access) as a licensed visit proxy, BTS daily mobility, EPA walkability, Census controls, and a paid search that adds Medicare chronic-condition files by request and finds no licensed 2022 time-away measure.</p>
+<p class="actions"><a class="btn primary" href="../?demo=mobility_health">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<figure><img src="mobility_health.jpg" width="1200" height="630" alt="Y-finder at the end of this example: the map and the datasets found" loading="lazy"></figure>
+<h2>The conversation</h2>
+<section class="turn"><p class="tag">Question</p>
+<p class="q">What is the relationship between people&#x27;s mobility routines and their health?</p>
+<div class="answer">
+<p>Compare walking and cycling to work with health indicators using CDC’s ACS and BRFSS tables; see Data for additional sources.</p>
+<ul><li>I assumed a 2022–2023 US study. State comparisons cannot establish individual effects or causation.</li><li>The CDC tables’ year coverage needs checking; ACS area data fit poorly for individual analysis.</li><li>Advan offers richer mobility data; Yale users can register through Dewey.</li></ul>
+<p>Which place should the study focus on?</p>
+</div></section>
+<section class="turn"><p class="tag">Follow-up</p>
+<p class="q">Start with US counties from 2019 to 2022: compare time spent away from home with obesity, diabetes and depression.</p>
+<div class="answer">
+<p>Join Delphi’s county time-at-home data to CDC PLACES health estimates by county and survey year; see Data for supporting sources.</p>
+<ul><li>Delphi is a <strong>partial fit</strong>: it ends in April 2021. PLACES releases also cover only part of the requested period; check measure years.</li><li>Advan is a licensed mobility proxy, not total time away. Yale users can register through Dewey.</li><li>The map covers contiguous counties; Alaska and Hawaii need separate runs. County associations cannot establish individual effects.</li></ul>
+<p>How should we handle the missing 2022 time-away measure?</p>
+</div></section>
+<section class="turn"><p class="tag">Paid data search</p>
+<p class="q">Search paid and licensed data for this question</p>
+<div class="answer">
+<p>Paid data cost money. Open data stay the first choice where they fit.</p>
+<p>Keep open data first where they fit; paid or restricted alternatives add claims-based health measures and mobility proxies.</p>
+<ul><li><a href="https://resdac.org/cms-data/files/mbsf-other-conditions" rel="noopener">Medicare condition files</a> cover obesity and depression; request them with the county-coded base file. Diabetes needs a separate segment. Claims cover Medicare beneficiaries, not everyone.</li><li>Advan’s licensed US visits and dwell data are a good fit, but <strong>not total time away</strong>. Yale users can access them through Dewey.</li><li>No direct licensed 2022 time-away measure was confirmed; Delphi’s open series remains partial.</li></ul>
+<p>Which gap should we investigate next?</p>
+</div><div class="cites">Sources cited in this answer<ul><li><a href="https://resdac.org/cms-data/files/mbsf-other-conditions" rel="noopener">Master Beneficiary Summary File Other Chronic or Potentially Disabling Conditions | ResDAC</a></li></ul></div></section>
+<h2>Scope after the last answer</h2>
+<dl class="scope"><dt>Area<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>Contiguous United States; Alaska and Hawaii require separate runs</span></dd><dt>Years</dt><dd><span>2019</span> to <span>2022</span></dd><dt>Detail<span class="assumed" title="Y-finder chose this default">default</span></dt><dd>reporting units</dd><dt>Unit</dt><dd><span>county</span></dd><dt>Frequency<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>annual</span></dd></dl>
+<p class="muted">The map cannot represent a nationwide box across the antimeridian; use contiguous states and separately study Alaska and Hawaii.</p>
+<h2>Datasets found</h2>
+<p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
+<h3>Core data</h3>
+<article class="ds"><h4>Nutrition, Physical Activity, and Obesity - American Community Survey</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>Updated 2025-11-21</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>State commute mode percentages can be compared to state health indicators.</p>
+<p><b>Limits:</b> <span>Commuting is only one component of routine mobility; verify matching survey years.</span></p>
+<p class="link">Source: <a href="https://data.cdc.gov/d/8mrp-rmkw" rel="noopener">data.cdc.gov</a></p>
+</article>
+<article class="ds"><h4>Nutrition, Physical Activity, and Obesity - Behavioral Risk Factor Surveillance System</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>Updated 2026-09-24</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>State health and activity indicators can be compared with commuting measures.</p>
+<p><b>Limits:</b> <span>Aggregated state estimates do not link an individual&#x27;s travel to their health.</span></p>
+<p class="link">Source: <a href="https://data.cdc.gov/d/hn4x-zwk7" rel="noopener">data.cdc.gov</a></p>
+</article>
+<article class="ds"><h4>Time at home and away from home by county, 2019 to 2021 (SafeGraph metrics, Delphi COVIDcast)</h4>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Curated</span> · <span>2019-01-01 to 2021-04-16, daily</span></p>
+<p class="one partial">Covers 2019 to 2021 of your 2019 to 2022 window</p>
+<p>Direct county time-at-home metrics, available openly.</p>
+<p><b>Limits:</b> <span>Partial time fit: ends April 2021; smartphone panel bias.</span></p>
+<p class="link">Source: <a href="https://cmu-delphi.github.io/delphi-epidata/api/covidcast-signals/safegraph.html" rel="noopener">cmu-delphi.github.io</a></p>
+</article>
+<article class="ds"><h4>PLACES: Local Data for Better Health, County Data 2021 release</h4>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>2018 to 2019 (dates in the table)</span></p>
+<p class="one partial">Covers 2019 of your 2019 to 2022 window</p>
+<p>Model-based county health measures.</p>
+<p><b>Limits:</b> <span>Partial time fit; survey year differs from release year.</span></p>
+<p class="link">Source: <a href="https://data.cdc.gov/d/pqpp-u99h" rel="noopener">data.cdc.gov</a></p>
+</article>
+<article class="ds"><h4>PLACES: Local Data for Better Health, County Data 2023 release</h4>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>2020 to 2021 (dates in the table)</span></p>
+<p class="one partial">Covers 2020 to 2021 of your 2019 to 2022 window</p>
+<p>Later county-level model-based health estimates.</p>
+<p><b>Limits:</b> <span>Partial time fit; confirm measure survey years.</span></p>
+<p class="link">Source: <a href="https://data.cdc.gov/d/h3ej-a9ec" rel="noopener">data.cdc.gov</a></p>
+</article>
+<h3>Supporting data</h3>
+<article class="ds"><h4>EPA Walkability Index</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Online</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Block-group built-environment scores provide context for walking.</p>
+<p><b>Limits:</b> <span>Time coverage is unknown and geographic aggregation requires care.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=e09a600e67654f5093f7ece6d8c3feab" rel="noopener">www.arcgis.com</a></p>
+</article>
+<article class="ds"><h4>American Community Survey 5-year estimates</h4>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Curated</span> · <span>2005 to present</span></p>
+<p class="one good">Fits your area, time and detail</p>
+<p>County demographic and socioeconomic context.</p>
+<p><b>Limits:</b> <span>Five-year estimates overlap and cannot represent individual circumstances.</span></p>
+<p class="link">Source: <a href="https://www.census.gov/programs-surveys/acs" rel="noopener">www.census.gov</a></p>
+</article>
+<article class="ds"><h4>Medicare MBSF Base A/B/C/D</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Provides county FIPS and beneficiary enrollment needed to aggregate claims-based condition flags.</p>
+<p><b>Limits:</b> <span>Restricted to Medicare beneficiaries; no individual mobility linkage established.</span></p>
+<p class="link">Source: <a href="https://www.resdac.org/cms-data/files/mbsf-base" rel="noopener">www.resdac.org</a></p>
+</article>
+<h3>Alternatives</h3>
+<article class="ds"><h4>Advan Weekly Patterns Plus (foot traffic, through Dewey)</h4>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span><span class="badge yale">Yale access</span></div>
+<p class="src"><span>Curated</span> · <span>January 2017 to present, weekly</span></p>
+<p class="one good">Fits your area, time and detail</p>
+<p>Paid weekly US place visits and dwell times provide a proxy; Yale users register with Yale email through Dewey.</p>
+<p><b>Limits:</b> <span>Visit dwell is not total time away; panel bias applies.</span></p>
+<p class="link">Source: <a href="https://www.deweydata.io/data-partners/advan" rel="noopener">www.deweydata.io</a></p>
+</article>
+<article class="ds"><h4>Daily Mobility Statistics</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (data.bts.gov)</span> · <span>2019 to 2024 (dates in the table)</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Daily mobility and share not staying home offer an open alternative proxy.</p>
+<p><b>Limits:</b> <span>Not total time away; geographic and temporal metadata need verification.</span></p>
+<p class="link">Source: <a href="https://data.bts.gov/d/w96p-f2qv" rel="noopener">data.bts.gov</a></p>
+</article>
+<article class="ds"><h4>MBSF 30 CCW Chronic Conditions</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Medicare fee-for-service claims identify diabetes and mood disorders, complementing modeled PLACES health estimates.</p>
+<p><b>Limits:</b> <span>Medicare fee-for-service only; depression category includes bipolar and other mood disorders.</span></p>
+<p class="link">Source: <a href="https://resdac.org/cms-data/files/mbsf-30-cc" rel="noopener">resdac.org</a></p>
+</article>
+<article class="ds"><h4>MBSF Other Chronic or Potentially Disabling Conditions</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Medicare claims flags include obesity and major depressive disorder, offering a claims-based alternative to modeled health estimates.</p>
+<p><b>Limits:</b> <span>Medicare fee-for-service only; diagnosed obesity is not BMI-derived population obesity.</span></p>
+<p class="link">Source: <a href="https://resdac.org/cms-data/files/mbsf-other-conditions" rel="noopener">resdac.org</a></p>
+</article>
+<h2>Methods</h2>
+<ul><li><b>County-year comparison</b> <span class="muted">R or Python under CMS data-use agreement</span><br><span>Aggregate eligible Medicare beneficiaries to counties and compare with county mobility by year and FIPS.</span></li><li><b>Sensitivity analysis</b> <span class="muted">R or Python</span><br><span>Contrast Medicare claims with PLACES modeled estimates and test mobility proxies.</span></li></ul>
+<h2>Next steps</h2>
+<ol><li>Confirm CMS approval, fees, county output disclosure rules and diagnosis definitions.</li><li>Find a licensed source for actual 2022 time away; Advan place dwell is only a proxy.</li></ol>
+<p class="actions"><a class="btn primary" href="../?demo=mobility_health">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<footer>Recorded on <span>2026-12-04</span>. <a href="./">All examples</a> · <a href="../design">How Y-finder was built and tested</a></footer>
+</main>
+</body>
+</html>
