@@ -267,3 +267,14 @@ def test_a_question_in_chinese_is_searched_by_meaning(tmp_path, monkeypatch):
     assert [r['id'] for r in Catalog(core).search('土地覆盖', limit=5)] == ['cur:lc']
     assert Catalog(core).search('北京人口分布', limit=5, semantic=False) == []  # typing in the search box: keywords only
     assert Catalog(core).search('the data', limit=5) == []
+
+
+def test_versions_reach_the_assistant_and_the_page():
+    from yfinder import agent_tools
+    from tests.frontend_js import front_end_js
+    row = {'ref': 'gee:X/006', 'title': 'Soil moisture', 'versions': [{'id': 'gee:X/005', 'years': '2015 to 2020'}, {'id': 'gee:X/004'}]}
+    out = agent_tools._compact_results([row], {})
+    assert out[0]['other_versions'] == '2 (2015 to 2020)'
+    assert 'other_versions' not in agent_tools._compact_results([{'ref': 'a', 'title': 'A'}], {})[0]
+    js = front_end_js()
+    assert 'function catVersions(c)' in js and '${catVersions(c)}' in js

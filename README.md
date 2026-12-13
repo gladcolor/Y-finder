@@ -51,11 +51,12 @@ Y-finder is an open research prototype by [Huan Ning](https://www.huanning.me/),
 
 | What | Result | Where |
 |---|---|---|
-| Unit and API tests, no model calls | 839 pass | `tests/` |
-| Injected faults ("test the tests") | 88 of 88 caught | `scripts/mutation_check.py` |
+| Unit and API tests, no model calls | 850 pass | `tests/` |
+| Injected faults ("test the tests") | 96 of 96 caught | `scripts/mutation_check.py` |
 | Broken text in the demos ("undefined", NaN, null shown as a value, dead link targets) | 54 of 54 demos clean, every tab, card details and Layers opened | `scripts/demo_text_check.py` |
 | Demo cases from real research programs | 54 cases: 38 based on Yale programs, 11 whose best data come from the public catalogs (asked as plain questions; Y-finder finds the catalog data itself), 4 broad questions asked plainly and 1 that refines a rough question. Each recording read and its previews and findings inspected; every check passes | `docs/demo_case_results.md`, `docs/demo_batch3_review.md`, `docs/demo_data_audit.md`, `docs/demo_catalog_review.md` |
 | Fictional users (10 personas) | 190 of 195 checks across three models in the first run; 64 of 64 on the default model after the fixes | `docs/persona_results.md` |
+| Search benchmark (67 judged questions: local US, international, historical, non-English, methods, broad) | relevant results in the top 10: 4.24 -> 4.60; duplicates 3.1% -> 0.9%; needs met 84% -> 90%; a relevant result in the top 5 for 94% | `docs/search_benchmark.md`, `scripts/search_benchmark.py` |
 | Independent code review (Codex CLI) | 15 findings, all fixed with regression tests | `handoff.md` |
 | The page in a real browser | welcome, a demo replay, votes, the data guide, a reload, a phone screen, a saved file and a shared link opened in a fresh browser | `scripts/ui_smoke.py` |
 

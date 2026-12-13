@@ -949,6 +949,16 @@
     $('#catMeta').classList.add('loading');
     await catPage(seq);
   }
+  // Other versions of the same product (other years or releases) are grouped under the card the search kept.
+  function catVersions(c) {
+    const v = Array.isArray(c.versions) ? c.versions : [];
+    if (!v.length) return '';
+    const li = v.map((x) => {
+      const t = esc(x.title || x.id || 'Version'), u = safeUrl(x.url), yrs = x.years ? ` <span class="muted">${esc(String(x.years))}</span>` : '';
+      return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t}${yrs}</li>`;
+    }).join('');
+    return `<details class="versions"><summary>${v.length} other version${v.length > 1 ? 's' : ''}</summary><ul>${li}</ul></details>`;
+  }
   async function catPage(seq = cat.seq) {
     if (cat.loading || seq !== cat.seq || (cat.offset && !cat.more)) return;
     cat.loading = true;
@@ -966,7 +976,7 @@
       if (foot) { if (catSeen) catSeen.unobserve(foot); foot.remove(); }
       $('#catRes').insertAdjacentHTML('beforeend', fresh.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
         <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
-        <div class="d">${esc(c.description || '')}</div>
+        <div class="d">${esc(c.description || '')}</div>${catVersions(c)}
         <div class="row">${c.fit ? fitBadges(c.fit) : badge(c.access_class || 'unknown', accessLabel[c.access_class] || c.access || '', c.access)}${c.map ? '<button class="btn primary" data-act="map" title="Draw its layers on the map">Map</button>' : ''}${safeUrl(c.viewer) ? `<a class="btn" href="${esc(safeUrl(c.viewer))}" target="_blank" rel="noopener" title="The original, styled map in GeoLibre">GeoLibre</a>` : ''}<button class="btn" data-act="ask">Ask Y-finder</button><button class="btn" data-act="hb">How to access</button></div></div>`).join(''));
       $$('#catRes .ccard:not([data-bound])').forEach((el) => {
         const c = cat.byId.get(el.dataset.id); el.dataset.bound = '1'; if (!c) return;

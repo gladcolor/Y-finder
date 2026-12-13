@@ -145,6 +145,14 @@ def _slug(s: str) -> str:
     return s[:40] or "node"
 
 
+def _versions_note(versions) -> str:
+    """'3 (2016, 2018, 2020)': other years or releases of the same product, grouped under this result by the search."""
+    if not isinstance(versions, list) or not versions:
+        return ""
+    years = [str(v.get("years")) for v in versions if isinstance(v, dict) and v.get("years")][:6]
+    return f"{len(versions)}" + (f" ({', '.join(years)})" if years else "")
+
+
 def _compact_results(results: list[dict], scope: dict) -> list[dict]:
     out = []
     for r in results:
@@ -152,7 +160,8 @@ def _compact_results(results: list[dict], scope: dict) -> list[dict]:
         out.append({k: v for k, v in {
             "ref": r.get("ref"), "title": r.get("title"), "provider": r.get("provider"), "time": r.get("time"),
             "access": r.get("access"), "type": r.get("type"), "service_url": r.get("service_url"),
-            "description": (r.get("description") or "")[:160], "fit": fit.short(f)}.items() if v})
+            "description": (r.get("description") or "")[:160], "fit": fit.short(f),
+            "other_versions": _versions_note(r.get("versions"))}.items() if v})
     return out
 
 
