@@ -68,7 +68,8 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    (usually 4 to 8 datasets, plus 2 to 4 methods and tools). The server checks every pick against the scope and
    returns fit labels for extent, time and resolution. Those labels are authoritative: report them, and explain
    poor fits plainly (for example, 10 m Sentinel-2 cannot resolve individual larval habitats; suggest sub-meter
-   imagery, drone surveys, or field data).
+   imagery, drone surveys, or field data). An overall "likely" means what could be checked fits but the metadata
+   leave out something the study needs (the fit says what): name what to confirm, never call it a confirmed fit.
 Put useful data on the map: the study area appears after geocode; add one or two previews when they help
 (map_stac_preview for an imagery item, map_census_boundaries for reporting units, map_osm_features for
 local features such as water or parks, map_feature_service for an ArcGIS layer you found, map_catalog_layer for
@@ -250,10 +251,10 @@ def _coverage(session: Session) -> None:
     g = session.graph
     if not g:
         return
-    rank = {"good": 3, "partial": 2, "unknown": 2, "poor": 1}
+    rank = {"good": 3, "likely": 2, "partial": 2, "unknown": 2, "poor": 1}
     best: dict[str, int] = {}
     for p in session.picks:
-        # Unverified picks never count, and a "good" with unchecked dimensions counts only as partial coverage.
+        # Unverified picks never count; a "likely" fit, or a "good" with unchecked dimensions, counts only as partial coverage.
         if p.get("role") == "alternative" or p.get("verified") == "unverified":
             continue
         r = rank.get(p["fit"]["overall"], 1)
@@ -979,13 +980,18 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
             meta = {"title": p.get("title"), "url": p.get("ref") if str(p.get("ref", "")).startswith("http") else "",
                     "access": "Check the source", "access_class": "", **model_meta}
             filled = True
+            from_model = [k for k, v in model_meta.items() if v]
         else:
             meta = dict(meta)
             filled = False
+            from_model = []
             for k, v in model_meta.items():  # fill gaps only; never overwrite catalog metadata
                 if v and not meta.get(k) and not (k == "region" and meta.get("bbox")):
                     meta[k] = v
                     filled = True
+                    from_model.append(k)
+        if from_model:  # the fit reasons say these values came from a web page or the model, not catalog metadata
+            meta["from_model"] = {k: "web" if how == "web" else "model" for k in from_model}
         if how == "web":
             if p.get("access") in ("open", "paid", "yale", "request", "unknown"):
                 meta["access_class"] = p["access"]
@@ -1041,9 +1047,10 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
     if s.graph:
         ev.append({"type": "graph", "graph": s.graph})
     good = sum(p["fit"]["overall"] == "good" for p in new)
+    likely = sum(p["fit"]["overall"] == "likely" for p in new)
     from . import previews  # map previews of the picks are built in the background (previews.py)
     previews.start(s, [p["ref"] for p in new])
-    return res, ev, f"{len(new)} datasets checked, {good} fit well"
+    return res, ev, f"{len(new)} datasets checked, {good} fit well" + (f", {likely} likely" if likely else "")
 
 
 def h_offer_choices(s: Session, a: dict):
@@ -1150,6 +1157,9 @@ def restore(s: Session, b: dict) -> None:
             "access": p.get("access"), "access_class": p.get("access_class"), "time": p.get("time"),
             "t0": p.get("t0"), "t1": p.get("t1"), "unit": p.get("unit"),
             "res_m": geo_parse_res(p.get("resolution")), "bbox": p.get("bbox") if valid_bbox(p.get("bbox")) else None}
+        if not it and p.get("verified") != "search":  # a web page's or the model's values, not catalog metadata
+            meta["from_model"] = {k: "web" if p.get("verified") == "web" else "model"
+                                  for k in ("t0", "t1", "res_m", "bbox") if meta.get(k)}
         # fit labels are recomputed by the rules, never taken from the browser
         p.update(fit=fit.assess(meta, s.scope), meta=meta, map=mappable(meta) if it else False,
                  verified=p.get("verified") if p.get("verified") in _VERIFIED else "unverified",

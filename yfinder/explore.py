@@ -1081,22 +1081,32 @@ def _spatial_pairs(a: dict, b: dict, s, same: bool = False):
     if a["type"] == b["type"] == "area":
         fine, coarse = (a, b) if ga.n >= gb.n else (b, a)
         gf, gc = fine["geo"], coarse["geo"]
+        in_f, in_c = _in_box(gf, sb), _in_box(gc, sb)  # only places in the study area
         key = _shared_key(gf, gc)
         if key:
             kf, kc = key
-            look = {str(p.get(kc)): i for i, p in enumerate(gc.props)}
-            pairs = [(i, look[str(p.get(kf))]) for i, p in enumerate(gf.props) if str(p.get(kf)) in look]
+            for g, k in ((gf, kf), (gc, kc)):
+                if _repeats(g, k):
+                    return f"the ID column {k} repeats in {g.title}, so places cannot be matched one to one"
+            look = {str(p.get(kc)): i for i, p in enumerate(gc.props) if _id_value(p.get(kc)) and in_c[i]}
+            pairs = [(i, look[str(p.get(kf))]) for i, p in enumerate(gf.props)
+                     if in_f[i] and _id_value(p.get(kf)) and str(p.get(kf)) in look]
+            if len(pairs) < 8:
+                return f"too few places in the study area share an ID ({kf})"
             fi, ci = np.array([p[0] for p in pairs], int), np.array([p[1] for p in pairs], int)
+            if _same_places(gf, gc, fi, ci) < 0.8:  # the same ID must name the same place in both layers
+                return f"the shared column {kf} names different places in the two layers"
             vf, vc = gf.values[fi], gc.values[ci]
             how, unit = f"matched by {kf}", gc.units()
         else:
             at = locate(gf.x, gf.y, gc)
-            ok = (at >= 0) & np.isfinite(gf.values)
+            inside = (gf.x >= sb[0]) & (gf.x <= sb[2]) & (gf.y >= sb[1]) & (gf.y <= sb[3]) if sb else np.ones(gf.n, bool)
+            ok = (at >= 0) & np.isfinite(gf.values) & inside
             if ok.sum() < 8:
                 return "the layers barely overlap"
             sums = np.bincount(at[ok], weights=gf.values[ok], minlength=gc.n)
             cnt = np.bincount(at[ok], minlength=gc.n)
-            has = (cnt > 0) & np.isfinite(gc.values)
+            has = (cnt > 0) & np.isfinite(gc.values) & in_c
             vf, vc = (sums[has] / cnt[has]), gc.values[has]
             unit = gc.units()
             how = (f"{gf.units()} averaged into each of the {int(has.sum())} {unit} that holds their centres" if gf.n > gc.n * 1.3
@@ -1130,29 +1140,26 @@ def _spatial_pairs(a: dict, b: dict, s, same: bool = False):
             unit = g_area.units()
             how = f"{int(inside.sum()):,} points counted in each of {int(ok.sum()):,} {unit} and divided by its area"
         return ({"a": va, "b": vp} if area is a else {"a": vp, "b": va}) | {"unit": unit, "how": how, "la": la, "lb": lb}
-    # two point layers: counts (or mean values) on a shared grid over the study area
+    # two point layers: counts (or mean values) on a shared grid that covers the whole study area
     box = sb or [min(ga.x.min(), gb.x.min()), min(ga.y.min(), gb.y.min()), max(ga.x.max(), gb.x.max()), max(ga.y.max(), gb.y.max())]
-    W, H = _km(np.array([box[0], box[2]]), np.array([box[1], box[3]]))
-    cell = max(0.25, math.sqrt(max((W[1] - W[0]) * (H[1] - H[0]), 1) / 400))
+    kx, ky, cell, nx, ny = _grid_shape(box)
     cols = []
     for v, xs, ys in ((a, xa_pts, ya_pts), (b, xb_pts, yb_pts)):
         g = v["geo"]
         xs, ys = (g.x, g.y) if xs is None else (xs, ys)
-        X, Y = _km(np.r_[xs, box[0]], np.r_[ys, box[1]])
-        gx = np.floor((X[:-1] - X[-1]) / cell).astype(int)
-        gy = np.floor((Y[:-1] - Y[-1]) / cell).astype(int)
-        nx = int(math.ceil((W[1] - W[0]) / cell)) + 1
-        inb = (gx >= 0) & (gy >= 0) & (gx < nx) & (gy < nx * 4)
-        cid = gy[inb] * nx + gx[inb]
+        inb = (xs >= box[0]) & (xs <= box[2]) & (ys >= box[1]) & (ys <= box[3])  # only points in the study area
+        gx = np.clip(np.floor((xs[inb] - box[0]) * kx / cell).astype(int), 0, nx - 1)
+        gy = np.clip(np.floor((ys[inb] - box[1]) * ky / cell).astype(int), 0, ny - 1)
+        cid = gy * nx + gx
         if v["valued"]:
             vals = g.values[inb] if xs is g.x else np.full(inb.sum(), np.nan)
             okv = np.isfinite(vals)
-            sm = np.bincount(cid[okv], weights=vals[okv], minlength=nx * nx * 4)
-            ct = np.bincount(cid[okv], minlength=nx * nx * 4)
+            sm = np.bincount(cid[okv], weights=vals[okv], minlength=nx * ny)
+            ct = np.bincount(cid[okv], minlength=nx * ny)
             with np.errstate(invalid="ignore", divide="ignore"):
                 cols.append(np.where(ct > 0, sm / np.maximum(ct, 1), np.nan))
         else:
-            cols.append(np.bincount(cid, minlength=nx * nx * 4).astype(float))
+            cols.append(np.bincount(cid, minlength=nx * ny).astype(float))
     ca, cb = cols
     ok = np.isfinite(ca) & np.isfinite(cb) & ((ca > 0) | (cb > 0))
     if ok.sum() < 8:
@@ -1178,16 +1185,41 @@ def _thin(x, y):
     return x[::step], y[::step]
 
 
+def _grid_shape(box) -> tuple[float, float, float, int, int]:
+    """About 400 square cells over the whole box, in one projection for both layers: km per degree east and north,
+    the cell size in km, and the columns and rows (a tall box gets more rows than columns)."""
+    kx, ky = 111.32 * math.cos(math.radians((box[1] + box[3]) / 2)), 110.57
+    w, h = (box[2] - box[0]) * kx, (box[3] - box[1]) * ky
+    cell = max(0.25, math.sqrt(max(w * h, 1) / 400))
+    return kx, ky, cell, max(1, math.ceil(w / cell)), max(1, math.ceil(h / cell))
+
+
+def _same_places(gf: Geo, gc: Geo, fi, ci) -> float:
+    """The share of ID matches where the finer place's centre lies in the matched coarser place's bounds."""
+    bx = gc.box[ci]
+    return float(((gf.x[fi] >= bx[:, 0]) & (gf.x[fi] <= bx[:, 2]) & (gf.y[fi] >= bx[:, 1]) & (gf.y[fi] <= bx[:, 3])).mean())
+
+
+def _id_value(v) -> bool:
+    """A usable identifier: not empty, not a missing-value marker (two blanks are not the same place)."""
+    return v is not None and str(v).strip().lower() not in ("", "none", "nan", "null")
+
+
+def _repeats(g: Geo, key: str) -> bool:
+    vals = [str(p.get(key)) for p in g.props if _id_value(p.get(key))]
+    return len(vals) != len(set(vals))
+
+
 def _shared_key(gf: Geo, gc: Geo) -> tuple[str, str] | None:
     if not gf.props or not gc.props:
         return None
     for kf in gf.props[0]:
         if not re.search(r"geoid|fips|key|iso|code|gid", kf, re.I):
             continue
-        vf = {str(p.get(kf)) for p in gf.props}
+        vf = {str(p.get(kf)) for p in gf.props if _id_value(p.get(kf))}
         for kc in gc.props[0]:
             if re.search(r"geoid|fips|key|iso|code|gid", kc, re.I):
-                vc = {str(p.get(kc)) for p in gc.props}
+                vc = {str(p.get(kc)) for p in gc.props if _id_value(p.get(kc))}
                 if len(vf & vc) >= 0.8 * min(len(vf), len(vc)) and len(vf & vc) >= 8:
                     return kf, kc
     return None
@@ -1362,8 +1394,9 @@ def synthesis(s, findings: list[dict]) -> dict | None:
 
 # ---------------------------------------------------------------------------- the run and its controls
 class Run:
-    def __init__(self, key):
+    def __init__(self, key, basis=""):
         self.key = key
+        self.basis = basis               # the scope and graph the findings answer (basis_of)
         self.status = "running"          # running, paused, waiting, stopped, done
         self.steps: list[dict] = []      # planned steps (with their variables), in order
         self.findings: list[dict] = []
@@ -1378,11 +1411,23 @@ class Run:
         self.cache: dict = {}
 
 
-def key_of(s) -> str:
-    from .previews import _sig
+def basis_of(s) -> str:
+    """The study the findings answer: the scope (area, years, unit) and the graph (question, factors, links).
+    When it changes, earlier findings are stale: not given to the chat, not exported."""
+    from .previews import scope_sig
     g = s.graph or {}
-    return repr((_sig(s.scope or {}), tuple(sorted(p["ref"] for p in s.picks)), g.get("outcome"), len(g.get("nodes", [])),
-                 len(g.get("edges", []))))
+    return repr((scope_sig(s.scope or {}), str(g.get("question") or ""), str(g.get("outcome") or ""),
+                 sorted(f"{n.get('id')}:{n.get('label')}" for n in g.get("nodes", [])),
+                 sorted(f"{e.get('source')}>{e.get('target')}" for e in g.get("edges", []))))
+
+
+def key_of(s) -> str:
+    """The basis plus the data explored: new picks or new factors for a pick restart the run."""
+    return repr((basis_of(s), sorted(f"{p['ref']}:{','.join(map(str, p.get('factors') or []))}" for p in s.picks)))
+
+
+def outdated(run, s) -> bool:
+    return bool(run) and run.basis != basis_of(s)
 
 
 def _previews_busy(s) -> int:
@@ -1472,7 +1517,7 @@ def control(s, action: str) -> dict:
     if action == "start":
         if run and run.key == key_of(s) and run.status in ("running", "paused", "waiting"):
             return public(s)
-        run = Run(key_of(s))
+        run = Run(key_of(s), basis_of(s))
         s.explore = run
         threading.Thread(target=_worker, args=(s, run), name=f"explore-{s.sid[:8]}", daemon=True).start()
     elif run and action == "pause" and run.status in ("running", "waiting"):
@@ -1510,12 +1555,12 @@ def public(s) -> dict:
         return {"status": st, "step": run.step, "done": done, "total": len(run.steps),
                 "plan": [{"id": x["id"], "title": x["title"], "status": x["status"], "why": x.get("why")} for x in run.steps],
                 "findings": [_public_finding(f) for f in run.findings], "synthesis": run.synthesis or None,
-                "skipped": run.skipped[:6]}
+                "skipped": run.skipped[:6], "outdated": outdated(run, s)}
 
 
 def brief(s) -> str:
-    """One line for the chat agent: what the exploration found so far."""
+    """One line for the chat agent: what the exploration found so far, never findings from an earlier scope or graph."""
     run: Run | None = getattr(s, "explore", None)
-    if not run or not run.findings:
+    if not run or not run.findings or outdated(run, s):
         return ""
     return "exploration of the previews found: " + " | ".join(f["headline"][:150] for f in run.findings[:6])

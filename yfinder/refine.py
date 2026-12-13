@@ -331,7 +331,38 @@ def solid(f, scope=None):
     t, r = f.get('time', {}).get('label'), f.get('resolution', {}).get('label')
     if t != 'good' and not (t == 'unknown' and not (scope.get('time_start') or scope.get('time_end'))):
         return False
-    return r == 'good' or (r == 'unknown' and not scope.get('spatial_resolution_m'))
+    # A reporting unit the version names (tracts, counties) must be confirmed like a cell size; only a version with
+    # neither leaves the detail open.
+    return r == 'good' or (r == 'unknown' and not scope.get('spatial_resolution_m')
+                           and not str(scope.get('unit_of_analysis') or '').strip())
+
+
+DIM_WORDS = {'extent': 'Area', 'time': 'Time', 'resolution': 'Detail'}
+
+
+def uncertain(need, scope=None):
+    """Why a required measure is not yet certain, in a few words ('' when its best source fits for sure)."""
+    best = need.get('best')
+    if need.get('via') == 'web':
+        return 'Found only on the web; the full search checks its fit'
+    if not best:
+        return need.get('note') or 'No relevant source found'
+    f = best.get('fit') or {}
+    if solid(f, scope):
+        return ''
+    if f.get('overall') == 'likely' and f.get('overall_reason'):
+        return f['overall_reason']
+    for k in ('extent', 'time', 'resolution'):
+        d = f.get(k) or {}
+        if d.get('label') == 'good' or (d.get('label') == 'unknown' and k != 'extent' and k not in fit.asked(scope)):
+            continue
+        return f"{DIM_WORDS[k]}: {d.get('reason') or 'not checked'}"
+    return 'Fit not confirmed'
+
+
+def checked_pick(p) -> bool:
+    """A source no search returned, or one with a dead link, never makes a version Ready."""
+    return p.get('verified') != 'unverified' and not p.get('link_dead')
 
 
 def readiness(needs, scope=None):
@@ -355,6 +386,8 @@ def check_version(s, v, deadline):
             continue
         candidates = []
         for p in s.picks:
+            if not checked_pick(p):
+                continue
             meta = p.get('meta') or p
             if relevant(n['measure'], meta):
                 candidates.append((p.get('ref'), meta))
@@ -371,12 +404,15 @@ def check_version(s, v, deadline):
         ranked = []
         for rank, (ref, meta) in enumerate(candidates):
             f = fit.assess(meta, sc)
-            ranked.append(({'good': 3, 'partial': 2, 'unknown': 1, 'poor': 0}[f['overall']], -rank,
+            ranked.append(({'good': 4, 'likely': 3, 'partial': 2, 'unknown': 1, 'poor': 0}[f['overall']], -rank,
                            dict(ref=ref, title=meta.get('title'), source=meta.get('source'), fit=f,
                                 access=fit.check_access(meta), url=meta.get('url'))))
         best = max(ranked, key=lambda x: x[:2])[2] if ranked else None
-        needs.append(dict(measure=n['measure'], best=best,
-                          found=bool(best and best['fit']['overall'] in ('good', 'partial', 'unknown'))))
+        need = dict(measure=n['measure'], best=best,
+                    found=bool(best and best['fit']['overall'] in ('good', 'likely', 'partial', 'unknown')))
+        if why := uncertain(need, sc):
+            need['uncertain'] = why
+        needs.append(need)
     # A need not searched in time is not a gap: the version is reported unchecked, with what was found so far.
     return dict(readiness='unchecked' if late else readiness(needs, sc), needs=needs, scope=sc)
 
@@ -468,6 +504,7 @@ def merge_web(check, leads, i):
         need['web'] = [x for x in leads if x['version'] == i and x['need'] == j]
         if need['web'] and not need.get('found'):
             need.update(found=True, best=None, via='web')
+            need['uncertain'] = uncertain(need)
     if out['readiness'] != 'unchecked':
         out['readiness'] = readiness(out['needs'], out.get('scope'))
     return out

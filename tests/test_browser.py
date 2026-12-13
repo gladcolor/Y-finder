@@ -99,7 +99,7 @@ def test_a_page_with_nothing_for_plain_requests_goes_to_the_browser_and_maps_its
         return {"name": "trees.geojson"}
     monkeypatch.setattr(downloads, "fetch", fetch)
     s.picks = [dict(PAGE)]
-    previews._one(s, s.picks[0], previews._sig(s.scope))
+    previews._one(s, s.picks[0], previews._sig(s, s.picks[0]))
     for t in threads:
         t.join(5)
     r = s.previews[PAGE["ref"]]
@@ -115,7 +115,7 @@ def test_progress_shows_on_the_card_while_the_browser_works(s, monkeypatch):
     monkeypatch.setattr(browser, "submit", lambda url, progress, done, year=None, alive=None, words=None: (progress("Clicking “Download” on data.example.org"),
                                                                                                 seen.update(pub=previews.public(s))))
     s.picks = [dict(PAGE)]
-    previews._one(s, s.picks[0], previews._sig(s.scope))
+    previews._one(s, s.picks[0], previews._sig(s, s.picks[0]))
     item = seen["pub"]["items"][PAGE["ref"]]
     assert item["status"] == "pending" and item["browser"] and "Clicking" in item["step"] and seen["pub"]["running"]
 
@@ -126,7 +126,7 @@ def test_walls_are_reported_not_crossed(s, monkeypatch, wall, words):
     threads = _fake_browser(monkeypatch, {"host": "data.example.org", "wall": wall, "links": [], "files": [], "services": [], "rasters": []}, [])
     monkeypatch.setattr(downloads, "fetch", lambda *a, **k: pytest.fail("nothing is downloaded past a wall"))
     s.picks = [dict(PAGE)]
-    previews._one(s, s.picks[0], previews._sig(s.scope))
+    previews._one(s, s.picks[0], previews._sig(s, s.picks[0]))
     for t in threads:
         t.join(5)
     r = s.previews[PAGE["ref"]]
@@ -142,7 +142,7 @@ def test_too_large_files_and_rasters_are_explained(s, monkeypatch):
     threads = _fake_browser(monkeypatch, {"host": "zenodo.org", "wall": None, "links": ["https://zenodo.org/records/1/files/all.zip?download=1"],
                                           "files": [], "services": [], "rasters": []}, [])
     s.picks = [dict(PAGE)]
-    previews._one(s, s.picks[0], previews._sig(s.scope))
+    previews._one(s, s.picks[0], previews._sig(s, s.picks[0]))
     for t in threads:
         t.join(5)
     assert "150 MB" in s.previews[PAGE["ref"]]["note"]
@@ -168,9 +168,9 @@ def test_a_result_after_the_scope_changed_is_dropped(s, monkeypatch):
     held = {}
     monkeypatch.setattr(browser, "submit", lambda url, progress, done, year=None, alive=None, words=None: held.update(done=done))
     s.picks = [dict(PAGE)]
-    previews._one(s, s.picks[0], previews._sig(s.scope))
+    previews._one(s, s.picks[0], previews._sig(s, s.picks[0]))
     s.scope = dict(s.scope, time_start="2010")
-    s.previews[PAGE["ref"]] = {"status": "pending", "sig": previews._sig(s.scope)}  # a new pass started
+    s.previews[PAGE["ref"]] = {"status": "pending", "sig": previews._sig(s, s.picks[0])}  # a new pass started
     held["done"]({"host": "data.example.org", "wall": "signin"})
     assert s.previews[PAGE["ref"]]["status"] == "pending"
 

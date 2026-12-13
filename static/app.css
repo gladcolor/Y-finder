@@ -2,6 +2,7 @@
   --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486;
   --line: #e3e7ee; --bg: #ffffff; --soft: #f4f6fa; --soft-2: #eef2f8;
   --good: #1a7f37; --good-bg: #e8f5ec; --partial: #a15c00; --partial-bg: #fff4e0;
+  --likely: #3d7a4f; --likely-bg: #f1f7f2;
   --poor: #b42318; --poor-bg: #fdecea; --unknown: #6b7486; --unknown-bg: #f1f3f6;
   --yale: #1f3a68; --yale-bg: #e7eef9;
   --shadow: 0 2px 6px rgba(20, 30, 50, .12), 0 8px 24px rgba(20, 30, 50, .10);
@@ -219,6 +220,7 @@ body.wide .demo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* mi
 .matrix { table-layout: fixed; }
 .matrix th:first-child, .matrix td:first-child { width: 44%; }
 .dcard .one.unknown { color: var(--ink-2); }
+.dcard .one.likely { color: var(--likely); }
 .data-foot { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; }
 /* the Yes or No under an answer */
 .fb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }
@@ -363,6 +365,7 @@ body.wide .how { grid-template-columns: repeat(4, 1fr); }
 /* ---------- fit badges ---------- */
 .badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .badge.good { color: var(--good); background: var(--good-bg); }
+.badge.likely { color: var(--likely); background: var(--likely-bg); box-shadow: inset 0 0 0 1px #b9d6c1; }
 .badge.partial { color: var(--partial); background: var(--partial-bg); }
 .badge.poor { color: var(--poor); background: var(--poor-bg); }
 .badge.unknown { color: var(--unknown); background: var(--unknown-bg); }
@@ -370,7 +373,7 @@ body.wide .how { grid-template-columns: repeat(4, 1fr); }
 .badge.yale { color: var(--yale); background: var(--yale-bg); }
 .badge.request, .badge.paid { color: var(--partial); background: var(--partial-bg); }
 .fitdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.fitdot.good { background: var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
+.fitdot.good { background: var(--good); } .fitdot.likely { background: #fff; box-shadow: inset 0 0 0 2px var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
 
 /* ---------- data cards ---------- */
 .group-h { font-size: 13.5px; color: var(--ink); margin: 18px 2px 8px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
@@ -741,6 +744,7 @@ body.wide.hist-open .hist { display: flex; }
 .xcite:hover { background: var(--navy); color: #fff; }
 .xcard { background: #fff; border: 1px solid var(--card-line); border-radius: 12px; padding: 11px 14px 12px; margin-bottom: 10px; box-shadow: var(--lift-1); transition: box-shadow .2s, border-color .2s; }
 .xcard:hover { border-color: var(--card-line-2); box-shadow: var(--lift-2); }
+.xcard.old, .xsyn.old { opacity: .55; box-shadow: none; } /* explored under an earlier scope or graph */
 .xcard.flash { border-color: var(--navy-2); box-shadow: 0 0 0 3px rgba(40, 109, 192, .25), var(--lift-2); }
 .xc-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11.5px; }
 .xnum { width: 20px; height: 20px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; flex: none; }

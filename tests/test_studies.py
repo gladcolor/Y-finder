@@ -10,6 +10,7 @@ from yfinder.session import Session
 @pytest.fixture(autouse=True)
 def public_hosts(monkeypatch):
     monkeypatch.setattr(websearch, 'public_page_url', lambda u: str(u).startswith('https://'))
+    monkeypatch.setitem(studies._cooldown, 'until', 0.0)  # no cooldown carried over from another test
 
 
 def work(title='Trees and heat', doi='10.1234/trees', abstract=None):
@@ -22,7 +23,10 @@ def work(title='Trees and heat', doi='10.1234/trees', abstract=None):
 
 
 def extraction(index=0, **kw):
-    return dict(index=index, data=[dict(name='Landsat', canonical='Landsat')],
+    kw.setdefault('match', 'factor_and_outcome')
+    kw.setdefault('shared', 'x')
+    kw.setdefault('data', [dict(name='Landsat', canonical='Landsat', kind='dataset')])
+    return dict(index=index,
                 unit='not stated', place='not stated', years='not stated',
                 methods='Measured heat.', why_similar='Shared heat outcome.', **kw)
 
@@ -51,7 +55,7 @@ def test_merge_and_untrusted_model_fields():
     assert cards[0]['url'] == a['url'] and cards[0]['title'] == a['title']
     assert cards[0]['doi'] == a['doi'] and 'evil' not in json.dumps(cards)
     assert cards[0]['unit'] == 'not stated'
-    assert studies.group_data(cards) == [dict(name='Landsat', count=1)]
+    assert studies.group_data(cards) == [dict(name='Landsat', count=1, kind='dataset')]
 
 
 def test_resolve_doi_title_and_refuse_loose_or_news(monkeypatch):
@@ -167,14 +171,14 @@ def test_unsupported_data_name_dropped():
     c = studies.record(work(), 'OpenAlex')
     item = extraction()
     item['data'].append(dict(name='SafeGraph', canonical='SafeGraph'))
-    assert studies.parse(json.dumps(dict(studies=[item])), [c])[0]['data'] == [dict(name='Landsat', canonical='Landsat')]
+    assert studies.parse(json.dumps(dict(studies=[item])), [c])[0]['data'] == [dict(name='Landsat', canonical='Landsat', kind='dataset')]
 
 
 def test_restore_rejects_malformed_nested_data():
     c = studies.record(work(), 'web')
     c['data'] = [None, 'bad', dict(name='Landsat', canonical=None), dict(name='Landsat', canonical='Landsat')]
     r = studies.restore([dict(studies=[c], warnings=123, usage='bad')])[0]
-    assert r['groups'] == [dict(name='Landsat', count=1)]
+    assert r['groups'] == [dict(name='Landsat', count=1, kind='dataset')]
     assert len(r['studies'][0]['data']) == 1
 
 
@@ -229,7 +233,7 @@ def test_canonical_names_cannot_invent_another_source():
     item = extraction()
     item['data'][0]['canonical'] = 'SafeGraph'
     r = studies.parse(json.dumps(dict(studies=[item])), [c])
-    assert studies.group_data(r) == [dict(name='Landsat', count=1)]
+    assert studies.group_data(r) == [dict(name='Landsat', count=1, kind='dataset')]
     assert studies.canonical_name('2007 Medical Expenditure Panel Survey data', 'MEPS') == 'MEPS'
     assert studies.canonical_name('2019 Census data', 'Census data') == 'Census data'
 
@@ -273,6 +277,7 @@ def test_openalex_key_is_sent_but_never_cached_or_in_errors(monkeypatch):
     except studies.requests.HTTPError as e:
         assert e.response.status_code == 429 and 'k-secret' not in str(e)
     assert calls[0]['params']['api_key'] == 'k-secret'
+    studies._cooldown['until'] = 0.0  # the cooldown after a 429 is tested separately
     studies.openalex(dict(search='trees'))
     assert not any('k-secret' in k for k in studies._cache)
 
@@ -320,7 +325,7 @@ def test_data_families_group_stated_names_only():
              dict(data=[dict(name='county-level community mobility estimates from mobile apps', canonical='')]),
              dict(data=[dict(name='Patient Health Questionnaire', canonical='')])]
     groups = studies.group_data(cards)
-    assert groups[0] == dict(name='Landsat', count=2)
+    assert groups[0] == dict(name='Landsat', count=2, kind='dataset')
     names = {g['name'] for g in groups}
     assert {'LiDAR', 'Smartphone mobility data', 'Patient Health Questionnaire'} <= names
     assert studies.family('Medical Expenditure Panel Survey 2007') == 'MEPS' and studies.family('tree survey') == ''
@@ -335,3 +340,80 @@ def test_openalex_retries_one_429(monkeypatch):
                         json=lambda: dict(results=[work()])))
     assert len(studies.openalex(dict(search='retry'))) == 1 and codes == []
 
+
+
+# ---------------------------------------------------------------- precision, authors, instruments and OpenAlex cooldown
+def test_every_author_is_kept_for_citations():
+    w = work()
+    w['authorships'] = [dict(author=dict(display_name=f'Author {i}')) for i in range(7)]
+    c = dict(studies.record(w, 'OpenAlex'), data=[])
+    assert c['authors'] == [f'Author {i}' for i in range(7)]
+    assert studies.restore([dict(studies=[c])])[0]['studies'][0]['authors'] == c['authors']
+
+
+GRAPH = dict(question='Does canopy cool streets?', outcome='h', nodes=[
+    dict(id='h', label='Heat', role='outcome'), dict(id='c', label='Tree canopy')])
+
+
+def test_only_clear_factor_outcome_or_design_matches_are_listed():
+    cands = [studies.record(work(title=f'Paper {i}', doi=f'10.1234/p{i}'), 'OpenAlex') for i in range(5)]
+    raw = json.dumps(dict(studies=[
+        extraction(0, match='factor_and_outcome', shared='c'),
+        extraction(1, match='topic_only', shared='c'),            # a broad topic is not enough
+        extraction(2, match='factor_and_outcome', shared='h'),    # the outcome alone is not a factor match
+        extraction(3, match='factor_and_outcome', shared='ghost'),  # a factor the question does not have
+        extraction(4, match='same_design', shared='Heat')]))      # the same design for the outcome elsewhere
+    cards = studies.parse(raw, cands, GRAPH)
+    assert [c['title'] for c in cards] == ['Paper 0', 'Paper 4']
+    assert cards[0]['match'] == 'factor_and_outcome' and cards[0]['shared'] == 'Tree canopy'
+    assert cards[1]['match'] == 'same_design' and cards[1]['shared'] == 'Heat'
+    assert studies.SCHEMA['properties']['studies']['items']['properties']['match']['enum'] == list(studies.MATCHES)
+
+
+def test_instruments_are_labelled_apart_from_datasets():
+    c = studies.record(work(abstract={'Landsat': [0], 'and': [1], 'the': [2], 'PHQ-9': [3], 'questionnaire': [4],
+                                      'and,': [5], 'WRF': [6], 'model': [7], 'runs.': [8]}), 'OpenAlex')
+    item = extraction(data=[dict(name='Landsat', canonical='Landsat', kind='dataset'),
+                            dict(name='PHQ-9 questionnaire', canonical='PHQ-9', kind='dataset'),
+                            dict(name='WRF model', canonical='WRF', kind='instrument')])
+    card = studies.parse(json.dumps(dict(studies=[item])), [c])[0]
+    assert {d['name']: d['kind'] for d in card['data']} == {'Landsat': 'dataset', 'PHQ-9 questionnaire': 'instrument', 'WRF model': 'instrument'}
+    groups = {g['name']: g['kind'] for g in studies.group_data([card])}
+    assert groups == {'Landsat': 'dataset', 'PHQ-9': 'instrument', 'WRF': 'instrument'}
+    assert studies.data_kind('Landsat 8 imagery', 'instrument') == 'dataset'  # a named data family stays findable
+    assert studies.data_kind('GPS loggers') == 'instrument'
+    old = dict(card, data=[dict(name='Patient Health Questionnaire', canonical='')])  # saved before kinds existed
+    assert studies.restore([dict(studies=[old])])[0]['groups'][0]['kind'] == 'instrument'
+
+
+def test_openalex_cools_down_after_a_refusal(monkeypatch):
+    studies._cache.clear()
+    calls = []
+    monkeypatch.setattr(studies.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(studies, 'openalex_key', lambda: None)
+    monkeypatch.setattr(studies.requests, 'get', lambda url, **kw: calls.append(kw) or Obj(
+        status_code=429, headers={'Retry-After': '120'}, json=lambda: {}))
+    with pytest.raises(studies.requests.HTTPError):
+        studies.openalex(dict(search='first'))
+    assert len(calls) == 1  # a long Retry-After is not retried at once
+    for q in ('second', 'third'):
+        with pytest.raises(studies.Busy):
+            studies.openalex(dict(search=q))
+    assert len(calls) == 1  # no request is sent while cooling down
+    assert studies._cooldown['until'] - studies.time.monotonic() > 100
+
+
+def test_a_refused_search_stops_the_remaining_ones(monkeypatch):
+    s = Session('cooldownrun', graph=dict(question='Trees and heat?', nodes=[
+        dict(id='t', label='Trees', core=True, observable='canopy'), dict(id='h', label='Heat', core=True, observable='temperature')]))
+    sent = []
+    def oa(params):
+        sent.append(params)
+        response = studies.requests.Response()
+        response.status_code = 429
+        raise studies.requests.HTTPError(response=response)
+    monkeypatch.setattr(studies, 'openalex', oa)
+    monkeypatch.setattr(websearch, 'search', lambda *a, **kw: [])
+    result = list(studies.run(s))[-1]['result']
+    assert len(studies.queries(s.graph, s.scope)) > 1 and len(sent) == 1
+    assert any('free daily allowance' in w for w in result['warnings'])

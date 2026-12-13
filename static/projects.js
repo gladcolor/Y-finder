@@ -26,7 +26,7 @@
     for (const [k, v] of Object.entries(value)) {
       if (drop.has(k.toLowerCase())) continue;
       if (k === 'data') {
-        if (Array.isArray(v)) out[k] = v.filter(x => obj(x) && typeof x.name === 'string').map(x => ({name: x.name}));
+        if (Array.isArray(v)) out[k] = v.filter(x => obj(x) && typeof x.name === 'string').map(x => x.kind === 'instrument' ? {name: x.name, kind: 'instrument'} : {name: x.name});
       } else if (k === 'layer') {
         if (obj(v)) out[k] = Object.fromEntries(['id', 'title', 'kind', 'source', 'style'].filter(f => typeof v[f] === 'string' && !/https?:\/\/|api\//.test(v[f])).map(f => [f, v[f]]));
       } else if (k !== 'layers') out[k] = ['url', 'free_url', 'viewer', 'link'].includes(k) ? url(v) : clean(v, depth + 1);
@@ -56,14 +56,14 @@
   }
   const slug = title => String(title || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'project';
   function csv(picks) {
-    const columns = ['title', 'source', 'provider', 'link', 'access_class', 'fit', 'area_reason', 'time_reason', 'detail_reason', 'access_reason', 'years', 'spatial_detail', 'factors', 'role', 'license_or_access_note'];
+    const columns = ['title', 'source', 'provider', 'link', 'access_class', 'fit', 'fit_note', 'area_reason', 'time_reason', 'detail_reason', 'access_reason', 'years', 'spatial_detail', 'factors', 'role', 'license_or_access_note'];
     const cell = v => {
       let s = String(v ?? '');
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"';
     };
     const rows = picks.map(p => [p.title, p.source, p.provider, url(p.url), p.access_class || p.fit?.access?.label,
-      p.fit?.overall, p.fit?.extent?.reason, p.fit?.time?.reason, p.fit?.resolution?.reason, p.fit?.access?.reason,
+      p.fit?.overall, p.fit?.overall_reason, p.fit?.extent?.reason, p.fit?.time?.reason, p.fit?.resolution?.reason, p.fit?.access?.reason,
       p.time || [p.t0, p.t1].filter(Boolean).join(' - '), p.resolution || p.res_m, (p.factors || []).join('; '), p.role,
       p.license || p.access || p.limitations]);
     return '\ufeff' + [columns, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
@@ -72,8 +72,23 @@
     const line = (tag, v) => v == null || v === '' ? '' : `${tag}  - ${String(v).replace(/[\r\n\u0000-\u001f]+/g, ' ')}\r\n`;
     return (run?.studies || []).map(c => line('TY', c.venue ? 'JOUR' : 'GEN') + line('TI', c.title) +
       (c.authors || []).map(a => line('AU', a)).join('') + line('PY', c.year) + line('JO', c.venue) + line('DO', c.doi) +
-      line('UR', url(c.url)) + line('AB', `Data: ${(c.data || []).map(d => d.name).join('; ') || 'not stated'}; Methods: ${c.methods || 'not stated'}`) +
+      line('UR', url(c.url)) + line('AB', `Data: ${(c.data || []).map(d => d.name + (d.kind === 'instrument' ? ' (instrument)' : '')).join('; ') || 'not stated'}; Methods: ${c.methods || 'not stated'}`) +
       line('N1', 'Found with Y-finder') + 'ER  - \r\n').join('\r\n');
   }
-  window.YFProject = {MAX, clean, validate, csv, ris, slug};
+  // Exploration findings answer one scope (area, years, unit) and one graph. After either changes they are stale:
+  // shown as earlier findings, never exported or counted as checked links.
+  function exploreBasis(scope, graph) {
+    const s = obj(scope) ? scope : {}, g = obj(graph) ? graph : {};
+    return JSON.stringify([['bbox', 'time_start', 'time_end', 'unit_of_analysis'].map(k => s[k] ?? null),
+      String(g.question || ''), String(g.outcome || ''),
+      (Array.isArray(g.nodes) ? g.nodes : []).filter(obj).map(n => `${n.id}:${n.label}`).sort(),
+      (Array.isArray(g.edges) ? g.edges : []).filter(obj).map(e => `${e.source}>${e.target}`).sort()]);
+  }
+  function exploreStale(x, scope, graph) {
+    if (!obj(x)) return false;
+    if (typeof x.basis === 'string') return x.basis !== exploreBasis(scope, graph);
+    return x.outdated === true;
+  }
+  const currentExplore = (x, scope, graph) => obj(x) && !exploreStale(x, scope, graph) ? x : null;
+  window.YFProject = {MAX, clean, validate, csv, ris, slug, exploreBasis, exploreStale, currentExplore};
 })();

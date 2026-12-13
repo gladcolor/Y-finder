@@ -1814,8 +1814,30 @@ def build(s, pick) -> dict:
 
 
 # ---------------------------------------------------------------------------- running in the background
-def _sig(scope: dict) -> str:
+def scope_sig(scope: dict) -> str:
     return repr([scope.get(k) for k in ("bbox", "time_start", "time_end", "unit_of_analysis")])
+
+
+def _sig(s, pick) -> str:
+    """What decides a pick's preview: the scope, and the factors and reason that choose its variable (ACS income or
+    population, CT ECO canopy or water). A new measure for the same dataset rebuilds the preview."""
+    nodes = {n.get("id"): f"{n.get('label', '')} {n.get('observable', '')}".strip().lower() for n in (s.graph or {}).get("nodes", [])}
+    factors = sorted(nodes.get(f, str(f)) for f in pick.get("factors") or [])
+    return repr([scope_sig(s.scope or {}), factors, " ".join(str(pick.get("why") or "").lower().split())])
+
+
+def _current(s, ref: str, sig: str) -> bool:
+    """Is a job for this signature still the one asked for? (call with s.plock held)"""
+    return (s.previews.get(ref) or {}).get("sig", sig) == sig
+
+
+def _store(s, ref: str, sig: str, r: dict) -> bool:
+    """Keep a finished preview only if it is still the one asked for (call with s.plock held): a background job for an
+    earlier scope or measure never overwrites a newer preview."""
+    if not _current(s, ref, sig):
+        return False
+    s.previews[ref] = r
+    return True
 
 
 def _one(s, pick, sig):
@@ -1832,12 +1854,18 @@ def _one(s, pick, sig):
         escalate = r.pop("fallthrough", False) | r.pop("retry_browser", False)
         handoff = escalate and r.get("status") == "none" and _browser_ok(s, pick)
         with s.plock:
+            if not _current(s, pick["ref"], sig):  # a newer scope or measure took over
+                current = [l for v in s.previews.values() for l in v.get("layers") or []]
+                for l in r.get("layers", []):
+                    if l in s.layers and l not in current:
+                        s.layers.remove(l)
+                return
             if handoff:
                 s.browser_tries += 1
                 n = browser.ahead()
                 r = {"status": "pending", "browser": True, "sig": sig, "at": time.time(), "before": r.get("note"),
                      "step": f"Waiting for Y-finder's browser ({n} ahead)" if n else "Starting Y-finder's browser"}
-            s.previews[pick["ref"]] = r
+            _store(s, pick["ref"], sig, r)
         if handoff:  # outside the lock: the browser reports back on its own thread
             _submit_browser(s, pick, sig)
 
@@ -1946,7 +1974,7 @@ def _browser_done(s, pick, meta, sig, found: dict):
             for l in r.get("layers", []):
                 if l not in s.layers:
                     s.layers.append(l)
-            s.previews[ref] = r
+            _store(s, ref, sig, r)
     finally:
         for f in found.get("files") or []:
             import shutil
@@ -1957,20 +1985,19 @@ def start(s, refs: list[str] | None = None, sync: bool = False) -> bool:
     """Build previews for the session's picks that do not have one for the current scope yet."""
     if not enabled():
         return False
-    sig = _sig(s.scope)
     with s.plock:
-        todo = [p for p in s.picks if (not refs or p["ref"] in refs)
-                and (s.previews.get(p["ref"]) or {}).get("sig") != sig][:MAX_PICKS]
+        todo = [(p, _sig(s, p)) for p in s.picks if not refs or p["ref"] in refs]
+        todo = [(p, sig) for p, sig in todo if (s.previews.get(p["ref"]) or {}).get("sig") != sig][:MAX_PICKS]
         if not todo:
             return False
-        for p in todo:
+        for p, sig in todo:
             s.previews[p["ref"]] = {"status": "pending", "sig": sig}
         s.preview_running = True
 
     def run():
         try:
             with cf.ThreadPoolExecutor(3) as ex:
-                list(ex.map(lambda p: _one(s, p, sig), todo))
+                list(ex.map(lambda ps: _one(s, *ps), todo))
         finally:
             with s.plock:
                 s.preview_running = False

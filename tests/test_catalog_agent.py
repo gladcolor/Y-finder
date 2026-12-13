@@ -166,3 +166,27 @@ def test_stac_preview_adds_mosaic_partners(monkeypatch):
     lay = [e["layer"] for e in ev if e["type"] == "layer"]
     assert len(lay) == 1 and len(lay[0]["parts"]) == 1      # one map entry; the neighbor is a part of it
     assert lay[0]["title"] == "NAIP · 2023-07-05 · 2 scenes" and lay[0]["date"] == "2023-07-05"
+
+
+def test_likely_fit_counts_as_partial_coverage():
+    s = _session()
+    s.graph = {"question": "q", "outcome": "y", "edges": [], "nodes": [{"id": "y", "label": "Y"}, {"id": "x", "label": "X"}]}
+    good = {k: {"label": "good", "reason": ""} for k in ("extent", "time", "resolution")}
+    likely = dict(good, time={"label": "unknown", "reason": "Dates not listed"})
+    s.picks = [{"ref": "a", "role": "core", "verified": "catalog", "factors": ["y"], "fit": dict(good, overall="good")},
+               {"ref": "b", "role": "core", "verified": "catalog", "factors": ["x"], "fit": dict(likely, overall="likely")}]
+    agent._coverage(s)
+    assert [n["data_coverage"] for n in s.graph["nodes"]] == ["covered", "partial"]
+
+
+def test_values_the_model_supplied_are_named_in_the_fit(cat):
+    s = _session()
+    agent.h_set_scope(s, dict(extent_name="New Haven", bbox=SCOPE["bbox"], time_start="2025", time_end="2025",
+                              spatial_resolution_m=1, unit_of_analysis="water site", temporal_frequency="annual", assumed=[], rationale=""))
+    res, _, label = agent.h_recommend_data(s, {"picks": [dict(ref="https://example.org/made-up-dataset", title="t", factors=[], role="core",
+                                                              why="", limitations="", spatial_resolution_m=0.1, time_start=None,
+                                                              time_end=None, coverage=None)], "methods": [], "next_steps": []})
+    f = s.picks[0]["fit"]
+    assert s.picks[0]["meta"]["from_model"] == {"res_m": "model"}
+    assert f["resolution"]["reason"].endswith("(detail from the AI model, not catalog metadata)")
+    assert f["overall"] == "likely" and "likely" in label  # no dates or area listed: not a confirmed fit

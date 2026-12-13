@@ -444,6 +444,10 @@ def graph_reading_checks(browser, base, errors):
     check(thumb_result, 'detailed geometry produces a finite thumbnail without overflowing the argument stack')
     page.goto(base + '?demo=mobility_health')
     page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
+    page.click('.tabs button[data-tab="data"]')
+    likely = page.locator('#picks .one.likely')
+    check(page.locator('#picks .fitdot.likely').count() > 0 and likely.count() > 0 and likely.first.inner_text().startswith('Likely fit:'),
+          'a likely fit shows its own dot and says what the metadata leave out')
     page.click('.tabs button[data-tab="frame"]')
     check(page.locator('#graphReading').is_visible(), 'demo renders graph explanation')
     if not page.locator('#graphReading').count():
@@ -501,6 +505,28 @@ def graph_reading_checks(browser, base, errors):
           'same-value finding type and synthesis changes refresh prose')
     check(page.evaluate("YF.state.cy.edges('.tested').some(e=>e.data('rl')==='ρ +0.55')"),
           'same-value finding type update refreshes graph label')
+    # A new scope makes the findings stale: dimmed with a note, out of the graph and project files, rerun only on a click.
+    scope = page.evaluate('YF.state.scope')
+    def scope_chat(route):
+        events = [dict(type='scope', scope=dict(scope, time_start='1999')), dict(type='done', elapsed=1, usage={})]
+        route.fulfill(content_type='text/event-stream', body=''.join('data: '+json.dumps(e)+'\n\n' for e in events))
+    page.unroute('**/api/chat', fake_chat)
+    page.route('**/api/chat', scope_chat)
+    page.evaluate("YF.send('Scope fixture')")
+    page.wait_for_function('!YF.state.busy')
+    page.click('.tabs button[data-tab="frame"]')
+    check(page.evaluate("YF.state.cy.edges('.tested').length") == 0 and 'Checked on' not in page.locator('#graphReading').inner_text(),
+          'findings from an earlier scope leave the graph labels and reading')
+    check(page.evaluate("!('explore' in YF.projectSnapshot().conversation)"), 'project files leave findings from an earlier scope out')
+    page.click('.tabs button[data-tab="insights"]')
+    check('Findings are from the earlier scope; explore again' in page.locator('#insHead').inner_text()
+          and page.locator('#insList .xcard.old').count() == 2 and page.locator('#xPill').is_hidden(),
+          'a new scope marks earlier findings stale, with a note and no map pill')
+    page.locator('#insHead [data-xa=start]').click()
+    page.wait_for_function("document.querySelectorAll('#insList .xcard.old').length === 0")
+    check('earlier scope' not in page.locator('#insHead').inner_text(), 'Explore again brings the findings up to date')
+    page.unroute('**/api/chat', scope_chat)
+    page.route('**/api/chat', fake_chat)
     graph = dict(question='Hub and thresholds',outcome='o',nodes=[
         dict(id=i,label=label,core=True,data_coverage='covered')
         for i,label in [('a','Upstream A'),('b','Upstream B'),('h','Hub'),('z','Upstream Z'),('o','Outcome')]],
@@ -572,7 +598,7 @@ def paid_checks(browser, base, errors):
     page.on('pageerror', lambda e: errors.append('paid: ' + str(e)))
     page.goto(base + '?demo=foottraffic')
     page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
-    covered = page.evaluate("YF.state.graph.nodes.filter(n => n.core).every(n => YF.state.picks.some(p => p.factors.includes(n.id) && ['good','partial'].includes(p.fit.overall)))")
+    covered = page.evaluate("YF.state.graph.nodes.filter(n => n.core).every(n => YF.state.picks.some(p => p.factors.includes(n.id) && ['good','likely','partial'].includes(p.fit.overall)))")
     check(covered and page.locator('.msg.bot').last.locator('.paid-note').count() == 0, 'covered demo answer has no paid gap note')
     page.click('.tabs button[data-tab="data"]')
     check(page.locator('#paidDataRow').is_visible() and page.locator('#btnPaid').is_visible(), 'Data tab offers paid search after demo')
@@ -639,12 +665,14 @@ def studies_checks(browser, base, errors):
                 authors=['A Researcher', 'B Researcher', 'C Researcher'], year=2020, venue='Research Journal',
                 citations=12, open_access=True, free_url='https://example.org/paper', found_on=['OpenAlex', 'web'],
                 evidence_kind='abstract', abstract='Landsat measured heat across neighborhoods.',
-                data=[dict(name='Landsat', canonical='Landsat')], unit='neighborhoods', place='not stated',
+                data=[dict(name='Landsat', canonical='Landsat'), dict(name='PHQ-9 questionnaire', canonical='PHQ-9', kind='instrument')],
+                unit='neighborhoods', place='not stated',
                 years='not stated', methods='Compared canopy and heat across neighborhoods.', why_similar='Shared tree canopy and heat measures.')
     def fake(route):
         requests.append(route.request.post_data_json)
         question = page.evaluate('YF.state.graph.question')
-        result = dict(question=question, studies=[card], groups=[dict(name='Landsat', count=1)], warnings=[],
+        result = dict(question=question, studies=[card], groups=[dict(name='Landsat', count=1, kind='dataset'),
+                      dict(name='PHQ-9', count=1, kind='instrument')], warnings=[],
                       cost_usd=.014, elapsed=12, usage=dict(input=2000, output=300))
         events = [dict(type='status', text='Searching OpenAlex'), dict(type='studies', result=result)]
         route.fulfill(status=200, content_type='text/event-stream', body=''.join('data: ' + json.dumps(e) + '\n\n' for e in events))
@@ -672,6 +700,9 @@ def studies_checks(browser, base, errors):
     check(page.locator('.studies-data').is_visible() and 'Data named in these studies' in page.locator('.studies-data').inner_text(),
           'study data summary renders (one study per source: "named", not "most often")')
     check('Landsat' in page.locator('.study-card').inner_text(), 'study card includes extracted data and methods')
+    check('PHQ-9: 1 study instrument, not a dataset' in page.locator('.studies-data').inner_text()
+          and page.locator('[data-study-data]').count() == 1 and 'PHQ-9 questionnaire (instrument)' in page.locator('.study-card').inner_text(),
+          'instruments are labelled and not offered as data to find')
     saved = page.evaluate('({sid:YF.state.sid,graph:YF.state.graph,scope:YF.state.scope,picks:YF.state.picks,methods:YF.state.methods,studies:YF.state.studies,turns:1,layers:[]})')
     page.screenshot(path=str(shots / 'studies-desktop.png'))
     with page.expect_request('**/api/catalog/search?*') as catalog_request:

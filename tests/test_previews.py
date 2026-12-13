@@ -255,3 +255,52 @@ def test_gadm_boundaries_for_the_study_country(s, monkeypatch):
     assert got == ["https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_PAK_1.json"]      # a big study area: provinces
     assert r["layers"][0]["n"] == 3 and r["layers"][0]["style"] == "boundary" and "academic" in r["layers"][0]["source"]
     assert not list(downloads.session_dir(s.sid).glob("pv-*"))
+
+
+# ---------------------------------------------------------------------------- previews follow the measure, not only the scope
+ACS_GRAPH = {"question": "Does income or crowding explain asthma?", "edges": [],
+             "nodes": [{"id": "inc", "label": "Household income"}, {"id": "pop", "label": "Population", "observable": "people per tract"}]}
+
+
+def test_preview_signature_follows_the_measure(s):
+    s.graph = ACS_GRAPH
+    income = {"ref": "esri:acs", "factors": ["inc"], "why": "Income by tract"}
+    assert previews._sig(s, income) != previews._sig(s, dict(income, factors=["pop"]))
+    assert previews._sig(s, income) != previews._sig(s, dict(income, why="Population by tract"))
+    assert previews._sig(s, income) == previews._sig(s, dict(income, why="  income BY tract "))
+    before = previews._sig(s, income)
+    s.scope = dict(s.scope, time_start="2019")  # the scope is still part of it
+    assert previews._sig(s, income) != before and previews.scope_sig(s.scope) in previews._sig(s, income)
+
+
+def test_a_new_measure_rebuilds_and_a_late_job_cannot_overwrite_it(s, monkeypatch):
+    s.graph = ACS_GRAPH
+    built = []
+
+    def build(ses, pick):
+        layer = {"id": "L-" + pick["factors"][0], "kind": "geojson"}
+        built.append(layer["id"])
+        ses.layers.append(dict(layer))
+        return {"status": "ready", "kind": "geojson", "layers": [layer]}
+    monkeypatch.setattr(previews, "build", build)
+    monkeypatch.setattr(previews, "enabled", lambda: True)
+    s.picks = [{"ref": "esri:acs", "role": "core", "title": "ACS", "factors": ["inc"], "meta": {"title": "ACS"}}]
+    assert previews.start(s, sync=True) and built == ["L-inc"]
+    assert not previews.start(s, sync=True)  # same scope and measure: the preview is kept
+    old = previews._sig(s, s.picks[0])
+    s.picks[0]["factors"] = ["pop"]           # same dataset, new measure
+    assert previews.start(s, sync=True) and built == ["L-inc", "L-pop"]
+    newest = s.previews["esri:acs"]
+    extra = s.layers.count({"id": "L-inc", "kind": "geojson"})
+    previews._one(s, dict(s.picks[0], factors=["inc"]), old)  # the earlier job finishes late
+    assert s.previews["esri:acs"] is newest and newest["layers"][0]["id"] == "L-pop"
+    assert s.layers.count({"id": "L-inc", "kind": "geojson"}) == extra  # its layer is not left behind
+
+
+def test_store_refuses_a_result_for_another_signature(s):
+    s.previews["r"] = {"status": "pending", "sig": "new"}
+    with s.plock:
+        assert not previews._store(s, "r", "old", {"status": "ready", "sig": "old"})
+        assert s.previews["r"]["sig"] == "new"
+        assert previews._store(s, "r", "new", {"status": "ready", "sig": "new"})
+    assert s.previews["r"]["status"] == "ready"

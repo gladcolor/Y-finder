@@ -274,3 +274,90 @@ def test_explore_endpoint(s):
     assert c.get(f"/api/session/{s.sid}/explore").json["findings"]
     s.explore_runs = explore.MAX_RUNS
     assert c.post(f"/api/session/{s.sid}/explore", json={"action": "start"}).status_code == 429
+
+
+# ---------------------------------------------------------------------------- findings follow the scope and the graph
+@pytest.mark.parametrize("change", ["years", "area", "unit", "graph"])
+def test_findings_from_an_earlier_scope_or_graph_are_not_given_to_the_chat(s, change):
+    use(s, heat_graph(), heat_data())
+    explore.control(s, "start")
+    p = wait(s)
+    assert p["findings"] and not p["outdated"] and "exploration of the previews found" in agent._state_note(s)
+    if change == "graph":
+        s.graph = dict(s.graph, edges=[])  # the link the findings tested was removed
+    else:
+        key = {"years": "time_start", "area": "bbox", "unit": "unit_of_analysis"}[change]
+        s.scope = dict(s.scope, **{key: {"years": "2010", "area": [-74.0, 40.0, -73.0, 41.0], "unit": "county"}[change]})
+    p = explore.public(s)
+    assert p["status"] == "stale" and p["outdated"]
+    assert explore.brief(s) == "" and "exploration of the previews found" not in agent._state_note(s)
+
+
+def test_new_data_for_the_same_scope_is_not_outdated(s):
+    use(s, heat_graph(), heat_data())
+    explore.control(s, "start")
+    wait(s)
+    s.picks.append({"ref": "cur:extra", "title": "extra", "factors": ["income"], "role": "supporting", "meta": {}})
+    p = explore.public(s)
+    assert p["status"] == "stale" and not p["outdated"]  # explore again for the new data; findings still answer the study
+    assert explore.brief(s)
+
+
+# ---------------------------------------------------------------------------- joins and grids are checked before a correlation
+def _id_layers(inc_id, rate_id, box=BOX, n=8):
+    rng = np.random.default_rng(5)
+    inc = layer(grid(lambda i, j: {"GEOID": inc_id(i, j), "inc": 30000 + 10000 * j + float(rng.normal(0, 800))}, n=n, box=box),
+                "ACS median household income by tract", "inc", "Median household income (US$)")
+    ast = layer(grid(lambda i, j: {"GEOID": rate_id(i, j), "rate": 15 - j + float(rng.normal(0, 0.3))}, n=n, box=box),
+                "CDC PLACES asthma by tract", "rate", "Current asthma (%)")
+    return [("cur:acs", ["income"], "core", [inc], None), ("cur:places", ["asthma"], "core", [ast], None)]
+
+
+def _relate(s, data):
+    use(s, heat_graph(), data)
+    explore.control(s, "start")
+    p = wait(s)
+    rel = [f for f in p["findings"] if f["kind"] == "relate"]
+    why = " ".join(x.get("why") or "" for x in p["plan"])
+    return rel, why
+
+
+def test_a_shared_id_column_joins_the_same_places(s):
+    rel, _ = _relate(s, _id_layers(lambda i, j: f"09{i}{j}", lambda i, j: f"09{i}{j}"))
+    assert rel and rel[0]["rho"] < -0.8 and "matched by GEOID" in rel[0]["detail"]
+
+
+def test_repeated_ids_are_not_joined(s):
+    rel, why = _relate(s, _id_layers(lambda i, j: f"09{i}{j}", lambda i, j: f"09{i}{j % 4}"))
+    assert not rel and "repeats" in why
+
+
+def test_ids_that_name_different_places_are_not_joined(s):
+    rel, why = _relate(s, _id_layers(lambda i, j: f"09{i}{j}", lambda i, j: f"09{j}{i}"))  # same codes, other places
+    assert not rel and "names different places" in why
+
+
+def test_only_places_in_the_study_area_are_compared(s):
+    wide = [-73.0, 41.0, -71.0, 42.0]  # twice as wide as the study box: the eastern half lies outside it
+    rel, _ = _relate(s, _id_layers(lambda i, j: f"09{i}{j}", lambda i, j: f"09{i}{j}", box=wide))
+    assert rel and rel[0]["n"] < 64
+
+
+def test_the_point_grid_covers_a_tall_study_area(s):
+    s.scope = dict(s.scope, bbox=[0.0, 0.0, 0.1, 1.0])
+    ys = [0.0125 + 0.025 * k for k in range(40)]
+    a = points([(0.05, y, {}) for y in ys], "Clinics")
+    b = points([(0.05 + 0.001 * r, y, {}) for k, y in enumerate(ys) for r in range(1 + k % 3)], "Pharmacies")
+    pa = explore._spatial_pairs(*_two_point_vars(s, a, b), s)
+    assert isinstance(pa, dict) and len(pa["a"]) == 40  # every row of the box, up to latitude 0.99
+
+
+def _two_point_vars(s, a, b):
+    g = {"question": "Do clinics and pharmacies sit together?", "outcome": "c",
+         "nodes": [{"id": "c", "label": "Clinics", "role": "outcome", "core": True}, {"id": "p", "label": "Pharmacies", "core": True}],
+         "edges": [{"source": "p", "target": "c"}]}
+    use(s, g, [("cur:a", ["c"], "core", [a], None), ("cur:b", ["p"], "core", [b], None)])
+    vs, _ = explore._variables(s, {})
+    va = next(v for v in vs if v["geo"].title == "Clinics")
+    vb = next(v for v in vs if v["geo"].title == "Pharmacies")
+    return va, vb

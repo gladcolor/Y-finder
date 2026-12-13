@@ -39,9 +39,9 @@ def test_csv_and_ris_exports(browser):
     text = page.evaluate('titles => YFProject.csv(titles.map(title => ({title, role:"core", factors:["heat"], url:"javascript:alert(1)", fit:{extent:{reason:"area"}}})))', titles)
     assert text.startswith('\ufeff')
     rows = list(csv.reader(io.StringIO(text[1:])))
-    assert len(rows[0]) == 15 and len(rows) == 8
+    assert len(rows[0]) == 16 and len(rows) == 8
     assert [r[0] for r in rows[1:]] == ["'" + t for t in titles[:6]] + titles[6:]
-    assert rows[1][3] == '' and rows[1][6] == 'area'
+    assert rows[1][3] == '' and rows[0][6] == 'fit_note' and rows[1][7] == 'area'
     ris = page.evaluate('() => YFProject.ris({studies:[{title:"Trees\\nER  - hacked",authors:["A", "B"],year:2020,venue:"Journal",doi:"10.1/test",url:"https://example.org",data:[{name:"Landsat"}],methods:"Regression"}]})')
     assert ris.count('\nER  - ') == 1 and 'TY  - JOUR' in ris and 'AU  - A' in ris and 'AU  - B' in ris
     assert 'AB  - Data: Landsat; Methods: Regression' in ris and 'N1  - Found with Y-finder' in ris
@@ -52,3 +52,30 @@ def test_menu_controls_exist():
     html = (ROOT / 'static/index.html').read_text(encoding='utf-8')
     assert 'aria-label="Save or share"' in html
     assert 'id="projectMenu"' in html and 'id="histOpenProject"' in html
+
+
+def test_findings_from_an_earlier_scope_or_graph_are_stale(browser):
+    page = browser.new_page()
+    page.add_script_tag(content=(ROOT / 'static/projects.js').read_text(encoding='utf-8'))
+    got = page.evaluate('''() => {
+      const scope = {bbox: [0, 0, 1, 1], time_start: '2020', time_end: '2024', unit_of_analysis: 'tract', extent_name: 'Town'};
+      const graph = {question: 'q', outcome: 'o', nodes: [{id: 'o', label: 'Outcome'}, {id: 'a', label: 'A'}], edges: [{source: 'a', target: 'o'}]};
+      const x = {status: 'done', findings: [{id: 'f1', headline: 'h'}], basis: YFProject.exploreBasis(scope, graph)};
+      const P = YFProject;
+      return [P.exploreStale(x, scope, graph),
+        P.exploreStale(x, {...scope, time_start: '2010'}, graph), P.exploreStale(x, {...scope, bbox: [0, 0, 2, 2]}, graph),
+        P.exploreStale(x, {...scope, unit_of_analysis: 'county'}, graph), P.exploreStale(x, scope, {...graph, edges: []}),
+        P.exploreStale(x, scope, {...graph, question: 'other'}), P.currentExplore(x, {...scope, time_end: '2025'}, graph),
+        P.exploreStale(x, {...scope, extent_name: 'Same box', assumed: ['time']}, {...graph, nodes: graph.nodes.map(n => ({...n, data_coverage: 'covered'}))}),
+        P.exploreStale({findings: [], outdated: true}, scope, graph), P.exploreStale({findings: []}, scope, graph),
+        P.currentExplore(x, scope, graph) === x, P.validate({format: 'yfinder-project', version: 1, conversation: {title: 't', turns: [{q: 'q', ev: []}], explore: x}}).conversation.explore.basis === x.basis];
+    }''')
+    assert got == [False, True, True, True, True, True, None, False, True, False, True, True]
+    page.close()
+
+
+def test_guide_and_project_files_leave_stale_findings_out():
+    js = (ROOT / 'static/app.js').read_text(encoding='utf-8')
+    # The guide and the project snapshot take findings only through currentExplore; the graph through xFindings.
+    assert js.count('YFProject.currentExplore(state.explore') == 2
+    assert 'xFindings().forEach' in js and "if ((st && st !== 'idle' && st !== 'stale') || xStale()) return;" in js

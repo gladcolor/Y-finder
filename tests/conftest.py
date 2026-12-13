@@ -256,5 +256,81 @@ if MUTANT:
                     value = value.replace("if (obj(v)) out[k] = Object.fromEntries", "if (obj(v)) out[k] = v; else out[k] = Object.fromEntries")
                 return value
             monkeypatch.setattr(Path, 'read_text', read)
+    # ---- answer correctness: confirmed versus likely fit, countries, dates, readiness, versions, joins, studies
+    elif MUTANT == 'likely_counts_as_good':  # an unknown dimension the study asks for no longer holds back "good"
+        _overall = fit.overall
+        fit.overall = lambda parts, scope, meta=None: (("good", "") if _overall(parts, scope, meta)[0] == "likely"
+                                                       else _overall(parts, scope, meta))
+    elif MUTANT == 'country_check_ignored':  # only the rectangle decides: the US box holds Toronto
+        from yfinder import countries
+        countries.study_verdict = lambda bbox, codes: None
+    elif MUTANT == 'dates_rounded_to_month':  # day dates count as their whole month
+        _period = fit._period
+
+        def month_period(s):
+            p = _period(s)
+            if not p or p[2] != "day":
+                return p
+            import datetime as _dt
+            d = _dt.date.fromordinal(p[0])
+            return _period(f"{d.year}-{d.month:02d}")
+        fit._period = month_period
+    elif MUTANT == 'model_values_unlabelled':  # values from the model or a web page read like catalog metadata
+        fit._from_model = lambda meta, keys, what, out: out
+    elif MUTANT == 'refine_trusts_unverified_picks':
+        from yfinder import refine
+        refine.checked_pick = lambda p: True
+    elif MUTANT == 'refine_unit_not_required':  # a named reporting unit no longer needs confirming
+        from yfinder import refine
+        _solid = refine.solid
+        refine.solid = lambda f, scope=None: _solid(f, {k: v for k, v in (scope or {}).items() if k != 'unit_of_analysis'})
+    elif MUTANT == 'preview_sig_ignores_measure':  # a new measure for the same dataset keeps the old preview
+        from yfinder import previews
+        previews._sig = lambda s, pick: previews.scope_sig(s.scope or {})
+    elif MUTANT == 'preview_late_job_overwrites':  # an earlier background job replaces a newer preview
+        from yfinder import previews
+        previews._current = lambda s, ref, sig: True
+    elif MUTANT == 'stale_findings_fed_to_chat':  # findings from an earlier scope or graph still reach the chat
+        from yfinder import explore
+        explore.outdated = lambda run, s: False
+    elif MUTANT == 'stale_findings_exported':
+        import pytest
+        from pathlib import Path
+        from yfinder.config import STATIC_DIR
+
+        @pytest.fixture(autouse=True)
+        def stale_export_mutant(monkeypatch):
+            original = Path.read_text
+            def read(path, *args, **kw):
+                value = original(path, *args, **kw)
+                if path == STATIC_DIR / 'projects.js':
+                    value = value.replace("function exploreStale(x, scope, graph) {", "function exploreStale(x, scope, graph) { return false;")
+                return value
+            monkeypatch.setattr(Path, 'read_text', read)
+    elif MUTANT == 'grid_drops_rows':  # the old grid: as many rows as columns, so a tall study area loses its top
+        from yfinder import explore
+        _shape = explore._grid_shape
+        explore._grid_shape = lambda box: (*_shape(box)[:4], _shape(box)[3])
+    elif MUTANT == 'join_ignores_duplicate_ids':
+        from yfinder import explore
+        explore._repeats = lambda g, key: False
+    elif MUTANT == 'join_trusts_any_shared_id':  # a shared ID column is believed even when it names other places
+        from yfinder import explore
+        explore._same_places = lambda gf, gc, fi, ci: 1.0
+    elif MUTANT == 'join_ignores_study_area':
+        from yfinder import explore
+        explore._in_box = lambda g, box: __import__("numpy").ones(g.n, bool)
+    elif MUTANT == 'studies_authors_truncated':
+        from yfinder import studies
+        studies.MAX_AUTHORS = 3
+    elif MUTANT == 'studies_keep_weak_matches':  # a broad topic or an unnamed factor is listed as a similar study
+        from yfinder import studies
+        studies.shared_node = lambda match, shared, graph: ''
+    elif MUTANT == 'studies_instruments_as_datasets':
+        from yfinder import studies
+        studies.data_kind = lambda name, proposed='': 'dataset'
+    elif MUTANT == 'openalex_no_cooldown':  # every search goes out again right after a 429
+        from yfinder import studies
+        studies.cool_down = lambda seconds: None
     else:
         raise SystemExit(f"unknown mutant {MUTANT}")

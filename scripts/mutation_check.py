@@ -24,6 +24,12 @@ MUTANTS = ["studies_model_links_trusted", "studies_run_without_click", "paid_mod
 
 
 MUTANTS += ['share_ignores_delete_token', 'import_trusts_layer_urls', 'time_limit_fails_nightly', 'health_always_ok']
+# Answer correctness: confirmed versus likely fit, countries, dates, readiness, versions, joins and similar studies.
+MUTANTS += ['likely_counts_as_good', 'country_check_ignored', 'dates_rounded_to_month', 'model_values_unlabelled',
+            'refine_trusts_unverified_picks', 'refine_unit_not_required', 'preview_sig_ignores_measure',
+            'preview_late_job_overwrites', 'stale_findings_fed_to_chat', 'stale_findings_exported', 'grid_drops_rows',
+            'join_ignores_duplicate_ids', 'join_trusts_any_shared_id', 'join_ignores_study_area',
+            'studies_authors_truncated', 'studies_keep_weak_matches', 'studies_instruments_as_datasets', 'openalex_no_cooldown']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -56,6 +62,12 @@ for names, files in [
     ('share_ignores_delete_token', 'test_projects'),
     ('import_trusts_layer_urls', 'test_project_browser'),
     ('time_limit_fails_nightly health_always_ok', 'test_health'),
+    ('likely_counts_as_good country_check_ignored dates_rounded_to_month model_values_unlabelled', 'test_fit test_catalog_agent'),
+    ('refine_trusts_unverified_picks refine_unit_not_required', 'test_refine'),
+    ('preview_sig_ignores_measure preview_late_job_overwrites', 'test_previews test_browser'),
+    ('stale_findings_fed_to_chat grid_drops_rows join_ignores_duplicate_ids join_trusts_any_shared_id join_ignores_study_area', 'test_explore'),
+    ('stale_findings_exported', 'test_project_browser'),
+    ('studies_authors_truncated studies_keep_weak_matches studies_instruments_as_datasets openalex_no_cooldown', 'test_studies'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]
