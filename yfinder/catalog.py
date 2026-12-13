@@ -199,9 +199,14 @@ class Catalog:
         vec = vectors.shared() if SEMANTIC and semantic else None
         qv = vectors.query_vector(query) if vec is not None and len(vec) else None
         sem = vec.similarity(qv, [it["id"] for it in self.items]) if qv is not None else {}
-        near = []  # harvested cards close in meaning, worldwide and inside the study area
-        if qv is not None:
-            near = vec.nearest(qv, k=150) + vec.nearest(qv, k=80, bbox=(scope or {}).get("bbox"))
+        idx = Index()
+        # Harvested cards close in meaning: worldwide, and inside the study area when there is one. Each is a scan of
+        # every vector, so neither runs when the filters rule out every harvested card (a method search, say).
+        near = []
+        if qv is not None and idx.may_hold(kind, access, source):
+            near = vec.nearest(qv, k=150)
+            if (scope or {}).get("bbox"):
+                near += vec.nearest(qv, k=80, bbox=scope["bbox"])
             sem.update({cid: c for cid, c in near if c > sem.get(cid, -1)})
         scored = []
         for i, d in enumerate(self.docs):
@@ -243,7 +248,6 @@ class Catalog:
         # catalog IDF keeps scores comparable and preserves established curated ranking.
         unseen_idf = math.log(1 + (self.N + 0.5) / 0.5)
         past = about_the_past(phrase, scope)
-        idx = Index()
         cands = idx.search(q, kind=kind, access=access, source=source, limit=max(limit * 8, 100), bbox=(scope or {}).get("bbox"))
         if qv is not None:
             have = {it["id"] for it in cands}

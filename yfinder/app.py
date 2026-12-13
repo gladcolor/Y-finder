@@ -362,17 +362,22 @@ def create_app() -> Flask:
             return jsonify(error="Still working on your previous message."), 409
 
         def gen():
+            hint = body.get('refine')
+            kwargs = {'refine': hint} if hint is not None else {}
+            if body.get('mode') == 'paid':
+                kwargs['mode'] = 'paid'
+            turn = agent.run_turn(s, text, model=model, web=bool(body.get("web", True)), **kwargs)
             try:
                 yield f"data: {json.dumps({'type': 'session', 'sid': s.sid})}\n\n"
-                hint = body.get('refine')
-                kwargs = {'refine': hint} if hint is not None else {}
-                if body.get('mode') == 'paid':
-                    kwargs['mode'] = 'paid'
-                for ev in agent.run_turn(s, text, model=model, web=bool(body.get("web", True)), **kwargs):
+                for ev in turn:
                     if ev.get("type") == "done":
                         usage.add("paid" if kwargs.get("mode") == "paid" else "chat", ev.get("cost_usd"))
+                        next(turn, None)  # let the turn end here, so a browser leaving now is not tallied again
                     yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
             finally:
+                # A browser that leaves mid-turn stops the stream before "done": closing the turn now lets it tally
+                # the model calls already made (agent.run_turn, "chat_stopped").
+                turn.close()
                 s.lock.release()
 
         return Response(stream_with_context(gen()), mimetype="text/event-stream",

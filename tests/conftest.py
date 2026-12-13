@@ -236,8 +236,50 @@ if MUTANT:
         from yfinder import health
         original_outcome = health.harvest_outcome
         def outcome(incomplete, errors, cards, previous):
-            return original_outcome([], list(errors) + list(incomplete), cards, previous)
+            names = [r if isinstance(r, str) else r.get('source') for r in incomplete
+                     if isinstance(r, str) or r.get('status') not in ('done', 'limit')]
+            return original_outcome([], list(errors) + names, cards, previous)
         health.harvest_outcome = outcome
+    elif MUTANT == 'refresh_restarts_from_scratch':  # a stopped refresh starts again at the beginning every run
+        from yfinder import harvest_sources
+        harvest_sources.unfinished = lambda source, state: False
+    elif MUTANT == 'sweep_drops_recent_updates':  # a finished refresh drops cards an update since a date added
+        from yfinder import harvest_sources
+        harvest_sources.Harvester._kept_ids = lambda self: set(self.seen)
+    elif MUTANT == 'sweep_drops_failed_parts':  # a finished refresh drops the cards of a repository it could not read
+        from yfinder import harvest_sources
+        harvest_sources.Harvester.protect = lambda self, prefix: None
+    elif MUTANT == 'adopted_refresh_drops_cards':  # a refresh taken over from the older state drops its earlier cards
+        from yfinder import harvest_sources
+        harvest_sources.Harvester._may_drop = lambda self: True
+    elif MUTANT == 'stop_reasons_merged':  # a metadata cap and failed portals are reported as the time limit
+        from yfinder import harvest_sources
+        harvest_sources.stop_status = lambda e: ('time', '')
+    elif MUTANT == 'stall_never_warns':  # a refresh that never moves stays OK on the health line
+        from yfinder import health
+        health.stalled = lambda run: []
+    elif MUTANT == 'failed_embeddings_ok':  # batches the embedding service refused go unreported
+        from yfinder import vectors
+        _update_vectors = vectors.update
+
+        def update_vectors(*a, **k):
+            r = _update_vectors(*a, **k)
+            r.update(failed_batches=0, failed_cards=0, without_vectors=0)
+            return r
+        vectors.update = update_vectors
+    elif MUTANT == 'vectors_mixed_sets_served':  # a reader takes a matrix and ids that do not belong together
+        from yfinder import vectors
+        vectors.whole_set = lambda M, ids, boxes: True
+    elif MUTANT == 'spend_skips_background':  # only answered questions reach the daily spending
+        from yfinder import usage
+        _add_usage = usage.add
+        usage.add = lambda kind, cost_usd=0.0, n=1: _add_usage(kind, cost_usd, n) if kind in ('chat', 'paid', 'refine', 'studies') else None
+    elif MUTANT == 'method_search_scans_vectors':  # every search scans the harvested vectors, twice
+        from yfinder import catalog_index
+        catalog_index.Index.may_hold = lambda self, *a, **k: True
+    elif MUTANT == 'dates_cut_to_years':  # harvested cards keep only years
+        from yfinder import harvest
+        harvest.put_dates = lambda c, first, last: None
     elif MUTANT == 'health_always_ok':  # the health check never reports a problem
         from yfinder import health
         original_summary = health.summary

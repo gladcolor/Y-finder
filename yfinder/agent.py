@@ -1402,6 +1402,10 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
         # response_id lets the browser restore this conversation after the server session expires
         yield {"type": "done", "usage": usage, "cost_usd": turn_cost(usage, model), "elapsed": round(time.time() - t_start, 1),
                "model": model, "response_id": prev}
+    except GeneratorExit:  # the browser left before "done": the model calls already made still cost money
+        from .usage import add as tally
+        tally("chat_stopped", turn_cost(usage, model))
+        raise
     except Exception as e:
         # The last response may be waiting for tool outputs we never sent; continuing from it would fail,
         # so drop the chain. The next turn starts fresh with the state note (scope, graph, picks).

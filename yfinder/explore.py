@@ -1328,6 +1328,8 @@ def _model_json(s, prompt: str, schema: dict, name: str, max_tokens: int = 1500)
     model = models.current()
     r = client().responses.create(model=model, input=prompt, reasoning={"effort": "low"}, max_output_tokens=max_tokens,
                                   text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}})
+    from .usage import add_response
+    add_response("explore", r, model)  # background calls count in the daily spending too
     return json.loads(r.output_text or "{}")
 
 

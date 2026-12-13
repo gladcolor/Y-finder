@@ -24,6 +24,9 @@ MUTANTS = ["studies_model_links_trusted", "studies_run_without_click", "paid_mod
 
 
 MUTANTS += ['share_ignores_delete_token', 'import_trusts_layer_urls', 'time_limit_fails_nightly', 'health_always_ok']
+MUTANTS += ['refresh_restarts_from_scratch', 'sweep_drops_recent_updates', 'sweep_drops_failed_parts',
+            'adopted_refresh_drops_cards', 'stop_reasons_merged', 'stall_never_warns', 'failed_embeddings_ok',
+            'vectors_mixed_sets_served', 'spend_skips_background', 'method_search_scans_vectors', 'dates_cut_to_years']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -56,6 +59,11 @@ for names, files in [
     ('share_ignores_delete_token', 'test_projects'),
     ('import_trusts_layer_urls', 'test_project_browser'),
     ('time_limit_fails_nightly health_always_ok', 'test_health'),
+    ('refresh_restarts_from_scratch sweep_drops_recent_updates sweep_drops_failed_parts adopted_refresh_drops_cards '
+     'stop_reasons_merged stall_never_warns', 'test_harvest_sweeps'),
+    ('failed_embeddings_ok vectors_mixed_sets_served method_search_scans_vectors', 'test_vectors'),
+    ('spend_skips_background', 'test_health test_vectors'),
+    ('dates_cut_to_years', 'test_harvest'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]

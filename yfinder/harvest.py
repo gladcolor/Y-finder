@@ -152,6 +152,36 @@ def years(value):
     return (min(ys), max(ys)) if ys else (None, None)
 
 
+def iso_date(value):
+    """The calendar date a full ISO date or date-time starts with ('2016-06-29T10:47:04Z' -> '2016-06-29');
+    None for a bare year, an open end ('..', '*', 'present') or anything that is not a real date."""
+    m = re.match(r'\s*(\d{4})-(\d{2})-(\d{2})(?!\d)', str(value or ''))
+    if not m or not 1000 <= int(m[1]) <= 3000:
+        return None
+    try:
+        return __import__('datetime').date(int(m[1]), int(m[2]), int(m[3])).isoformat()
+    except ValueError:
+        return None
+
+
+def date_span(starts, ends):
+    """(date_start, date_end): the earliest start and the latest end, each kept only when every value on that side
+    is a full date, so an open or year-only side stays empty instead of pretending to be exact."""
+    s, e = [iso_date(v) for v in starts], [iso_date(v) for v in ends]
+    first = min(s) if s and all(s) else None
+    last = max(e) if e and all(e) else None
+    return (None, None) if first and last and last < first else (first, last)
+
+
+def put_dates(c, first, last):
+    """Optional exact dates next to t0/t1: set only when the source gives them, so older cards keep their shape."""
+    for key, value in (('date_start', first), ('date_end', last)):
+        if value:
+            c[key] = value
+        else:
+            c.pop(key, None)
+
+
 def envelope(value):
     m = re.search(r'ENVELOPE\s*\(([^)]+)\)', str(value), re.I)
     if m:
@@ -255,6 +285,7 @@ def normalize(source, r, **ctx):
         ends = [years(i[1])[1] for i in intervals]
         c['t0'] = min(starts) if starts and all(y is not None for y in starts) else None
         c['t1'] = max(ends) if ends and all(y is not None for y in ends) else None
+        put_dates(c, *date_span([i[0] for i in intervals], [i[1] for i in intervals]))
         summaries = r.get('summaries', {})
         bands = r.get('eo:bands') or summaries.get('eo:bands', [])
         c['res_m'] = resolution(r.get('gsd') or summaries.get('gsd') or [b.get('gsd') for b in bands if isinstance(b, dict)])
@@ -311,6 +342,7 @@ def normalize(source, r, **ctx):
                  type='Imagery', services=[service], time_start=service.get('time_start'), time_end=service.get('time_end'))
         c['t0'] = years(service.get('time_start'))[0]
         c['t1'] = years(service.get('time_end'))[1]
+        put_dates(c, *date_span([service.get('time_start')], [service.get('time_end')]))
     elif source == 'cmr':
         u = r.get('umm', r)
         meta = r.get('meta', {})
@@ -339,8 +371,18 @@ def normalize(source, r, **ctx):
         c['bbox'] = union_boxes([[b.get('WestBoundingCoordinate'), b.get('SouthBoundingCoordinate'), b.get('EastBoundingCoordinate'), b.get('NorthBoundingCoordinate')] for b in rects])
         temporals = u.get('TemporalExtents', [])
         c['t0'], c['t1'] = years(temporals)
-        if any(t.get('EndsAtPresentFlag') or any(not rr.get('EndingDateTime') for rr in t.get('RangeDateTimes', [])) for t in temporals):
+        present = any(t.get('EndsAtPresentFlag') or any(not rr.get('EndingDateTime') for rr in t.get('RangeDateTimes', [])) for t in temporals)
+        if present:
             c['t1'] = None
+        starts, ends = [], []
+        for t in (t for t in temporals if isinstance(t, dict)):
+            ranges = [rr for rr in t.get('RangeDateTimes', []) if isinstance(rr, dict)]
+            periods = [p for p in t.get('PeriodicDateTimes', []) if isinstance(p, dict)]
+            singles = list(t.get('SingleDateTimes', []))
+            starts += [rr.get('BeginningDateTime') for rr in ranges] + [p.get('StartDate') for p in periods] + singles
+            ends += [rr.get('EndingDateTime') for rr in ranges] + [p.get('EndDate') for p in periods] + singles
+        first, last = date_span(starts, ends)
+        put_dates(c, first, None if present else last)
         c['res_m'] = resolution(u.get('SpatialExtent', {}).get('HorizontalSpatialDomain', {}).get('ResolutionAndCoordinateSystem', {}).get('HorizontalDataResolution', {}))
         c['res_source'] = 'CMR HorizontalDataResolution' if c['res_m'] else ''
         c['download_url'] = next((x['URL'] for x in links if x.get('Type') == 'GET DATA'), None)
@@ -353,6 +395,9 @@ def normalize(source, r, **ctx):
                  url='https://data.humdata.org/dataset/' + str(r.get('name')), region=', '.join(g.get('title') or g.get('name', '') for g in r.get('groups', [])),
                  access='Public; ' + str(r.get('license_title') or 'check license'), access_class='open')
         c['t0'], c['t1'] = years(r.get('dataset_date'))
+        span = re.fullmatch(r'\s*\[?\s*(\S+)\s+TO\s+(\S+?)\s*\]?\s*', str(r.get('dataset_date') or ''))  # "[2017-05-23T00:00:00 TO *]"
+        if span:
+            put_dates(c, *date_span([span[1]], [span[2]]))
         for resource in r.get('resources', []):
             if not isinstance(resource, dict) or resource.get('has_coordinates') is False:
                 continue
