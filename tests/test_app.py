@@ -26,6 +26,27 @@ def test_index_and_static(client):
     assert client.get("/static/app.js").status_code == 200
 
 
+def test_index_stamps_every_page_script(client, monkeypatch):
+    """Cloudflare caches .js for hours: every static/*.js and static/js/*.js the page loads carries the same ?v=<hash>,
+    and the hash changes when any of them changes."""
+    import re
+    from pathlib import Path
+    from yfinder.config import STATIC_DIR
+    html = client.get("/").data.decode("utf-8")
+    local = re.findall(r'<script src="(static/[^"]+)"', html)
+    pages = [s for s in local if not s.startswith("static/vendor/")]
+    on_disk = {f"static/{p.relative_to(STATIC_DIR).as_posix()}" for p in [*STATIC_DIR.glob("*.js"), *(STATIC_DIR / "js").glob("*.js")]}
+    stamps = {s.split("?v=")[1] for s in pages if "?v=" in s}
+    assert {s.split("?")[0] for s in pages} == on_disk and len(on_disk) >= 9   # every script file is loaded
+    assert all(re.fullmatch(r"static/[\w/.-]+\.js\?v=[0-9a-f]{10}", s) for s in pages) and len(stamps) == 1
+    assert f'href="static/app.css?v={stamps.pop()}"' in html
+    original = Path.read_bytes
+    target = STATIC_DIR / "js" / "share.js"
+    monkeypatch.setattr(Path, "read_bytes", lambda p: original(p) + (b"//" if p == target else b""))
+    again = client.get("/").data.decode("utf-8")
+    assert re.search(r'static/js/share\.js\?v=([0-9a-f]+)', again)[1] != re.search(r'static/js/share\.js\?v=([0-9a-f]+)', html)[1]
+
+
 def test_chat_validation(client):
     assert client.post("/api/chat", json={"message": ""}).status_code == 400
     assert client.post("/api/chat", json={"message": "x" * 7000}).status_code == 400
@@ -166,9 +187,9 @@ def test_layer_files_also_load_under_a_readable_name(tmp_path):
 
 def test_dead_web_links_are_marked_unverified(monkeypatch):
     """A link found by web search that does not open never counts as data; the agent is told to replace it."""
-    from yfinder import agent, session
+    from yfinder import agent, session, verify
     monkeypatch.setenv("YFINDER_LINKCHECK", "1")
-    monkeypatch.setattr(agent, "_link_dead", lambda url: "broken" in url)
+    monkeypatch.setattr(verify, "_link_dead", lambda url: "broken" in url)
     s = session.get(None)
     try:
         s.scope = {"bbox": [-94, 41, -93, 42]}

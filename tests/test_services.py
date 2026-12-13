@@ -184,7 +184,7 @@ def test_feature_query_replaces_stale_parameters_and_survives_redirect(monkeypat
 
 @pytest.mark.parametrize('kind', ['arcgis_feature', 'oapif', 'wfs', 'file', 'wms', 'wmts', 'xyz', 'arcgis_image'])
 def test_agent_dispatch_and_preview(monkeypatch, kind):
-    from yfinder import agent, downloads, previews, services
+    from yfinder import agent, agent_tools, downloads, previews, services
     from yfinder.session import Session
     s = Session('test-services')
     s.scope = {'bbox': [0, 0, 3, 3], 'time_end': '2030-01-01'}
@@ -202,7 +202,7 @@ def test_agent_dispatch_and_preview(monkeypatch, kind):
     monkeypatch.setattr(sources, 'arcgis_query', lambda *a, **kw: calls.append('arcgis_feature') or fc)
     monkeypatch.setattr(services, 'fetch_features', lambda sv, *a, **kw: calls.append(sv['kind']) or fc)
     layer = dict(id='mock', kind='geojson', title='test', n=1)
-    monkeypatch.setattr(agent, 'save_layer', lambda *a, **kw: dict(layer))
+    monkeypatch.setattr(agent_tools, 'save_layer', lambda *a, **kw: dict(layer))
     monkeypatch.setattr(downloads, 'track', lambda *a: None)
     def add(*a, **kw):
         calls.append('file')
@@ -222,13 +222,13 @@ def test_agent_dispatch_and_preview(monkeypatch, kind):
 
 
 def test_agent_prefers_features(monkeypatch):
-    from yfinder import agent
+    from yfinder import agent, agent_tools
     from yfinder.session import Session
     entry = svc('arcgis_feature', url='https://example.org/arcgis/rest/services/Roads/FeatureServer/0')
     card = dict(id='test:choose', title='Roads', services=[svc('file'), entry, svc('wms', layer='roads')])
     monkeypatch.setattr(agent.catalog_mod, 'load', lambda: {'test:choose': card})
     calls = []
-    monkeypatch.setattr(agent, 'h_map_feature_service', lambda s, a: calls.append(a['url']) or ({}, [], ''))
+    monkeypatch.setattr(agent_tools, 'h_map_feature_service', lambda s, a: calls.append(a['url']) or ({}, [], ''))
     agent.h_map_catalog_layer(Session('choice'), {'ref': card['id']})
     assert calls == [entry['url']]
 

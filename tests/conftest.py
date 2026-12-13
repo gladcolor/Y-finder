@@ -29,6 +29,14 @@ if MUTANT:
     def _good(*_a, **_k):
         return {"label": "good", "reason": "mutant"}
 
+    def _patch_moved(name, value):
+        """A name that moved out of agent.py: patch it in the module whose code reads it (agent_tools.py or
+        verify.py) and in the old agent.<name> alias that tests and scripts still use."""
+        from yfinder import agent_tools, verify
+        for module in (agent, agent_tools, verify):
+            if hasattr(module, name):
+                setattr(module, name, value)
+
     if MUTANT == 'agol_public_means_open':
         from yfinder import harvest
         _normalize_arcgis = harvest.normalize
@@ -177,7 +185,7 @@ if MUTANT:
             return f
         fit.assess = assess
     elif MUTANT == "everything_verified":
-        agent._resolve = lambda s, ref, title: ({"title": title}, "catalog")
+        _patch_moved("_resolve", lambda s, ref, title: ({"title": title}, "catalog"))
     elif MUTANT == "no_url_safety":
         sources.safe_url = lambda url: True
         sources._public_host = lambda host: True
@@ -195,7 +203,8 @@ if MUTANT:
             s.graph["edges"] += [{"source": "ghost", "target": s.graph["outcome"], "note": ""}]
             res["edges"] = len(s.graph["edges"])
             return res, ev, label
-        agent.h_update_influence_graph = graph
+        _patch_moved("h_update_influence_graph", graph)
+        agent.HANDLERS["update_influence_graph"] = graph   # the loop dispatches through this table
     elif MUTANT == "downloads_kept_after_session":
         from yfinder import downloads, session
         session.END_HOOKS.clear()
@@ -215,7 +224,7 @@ if MUTANT:
         from yfinder import browser, previews
         previews._browser_ok = lambda s, pick: browser.available() and s.browser_tries < previews.MAX_BROWSER
     elif MUTANT == "dead_links_trusted":
-        agent._check_web_links = lambda picks: []
+        _patch_moved("_check_web_links", lambda picks: [])
     elif MUTANT == "explore_ignores_pause":
         from yfinder import explore
         _orig_control = explore.control
@@ -408,13 +417,13 @@ if MUTANT:
         from yfinder import studies
         studies.cool_down = lambda seconds: None
     elif MUTANT in ('share_updates_without_asking', 'typing_runs_vector_search', 'delete_keeps_shares'):
-        # Front-end mutants: the tests read static/app.js and static/projects.js through Path.read_text.
+        # Front-end mutants: the tests read static/app.js, static/js/*.js and static/projects.js through Path.read_text.
         import pytest
         from pathlib import Path
         from yfinder.config import STATIC_DIR
         edits = {
             # Copy link updates a changed shared copy without asking (review bug 7).
-            'share_updates_without_asking': ('app.js', "const choice = await shareAsk();", "const choice = 'update';"),
+            'share_updates_without_asking': ('js/share.js', "const choice = await shareAsk();", "const choice = 'update';"),
             # Typing runs the search by meaning (paid query embeddings) on every pause of 250 ms.
             'typing_runs_vector_search': ('app.js', "quick = setTimeout(() => search(false), ms[0]);", "quick = setTimeout(() => search(true), ms[0]);"),
             # Deleting a conversation leaves its shared copies on the server (review bug 8).

@@ -3,8 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Y-finder</title>
-<meta name="description" content="Y-finder: a conversational geospatial data guide that frames a research question, sets its scope and finds data that fits.">
+<title>Y-finder: find geospatial data that fits your research question</title>
+<meta name="description" content="Y-finder is a conversational geospatial data guide: describe a research question, and it sets the scope, maps the factors and finds datasets, with how well each fits your area, years and detail.">
+<link rel="canonical" href="https://app.researcharchitect.ai/y-finder/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Y-finder">
+<meta property="og:title" content="Y-finder: find geospatial data that fits your research question">
+<meta property="og:description" content="Describe a research question; Y-finder sets the scope, maps the factors and finds datasets, with how well each fits your area, years and detail.">
+<meta property="og:url" content="https://app.researcharchitect.ai/y-finder/">
+<meta property="og:image" content="https://app.researcharchitect.ai/y-finder/examples/ky_landslides.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-finder: a map beside the conversation and the datasets found">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Y-finder: find geospatial data that fits your research question">
+<meta name="twitter:description" content="Describe a research question; Y-finder sets the scope, maps the factors and finds datasets, with how well each fits your area, years and detail.">
+<meta name="twitter:image" content="https://app.researcharchitect.ai/y-finder/examples/ky_landslides.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <link rel="stylesheet" href="static/app.css">
@@ -93,7 +107,7 @@
         <h3 class="sec-h">Start rough, then refine</h3>
         <div id="roughExamples" class="examples rough-examples"></div>
         <button type="button" class="linkbtn welcome-tour" id="takeTour">Take the tour</button>
-        <p class="small muted welcome-foot">Built by <a href="https://www.huanning.me/" target="_blank" rel="noopener">Huan Ning</a>. <a href="design" target="_blank" rel="noopener">How it was built, tested and what it costs</a></p>
+        <p class="small muted welcome-foot">Built by <a href="https://www.huanning.me/" target="_blank" rel="noopener">Huan Ning</a>. <a href="design" target="_blank" rel="noopener">How it was built, tested and what it costs</a> · <a href="examples/" target="_blank" rel="noopener">Example answers</a></p>
       </div>
       <div id="msgs" class="msgs" aria-live="polite"></div>
     </div>
@@ -287,6 +301,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="static/vendor/pmtiles.js"></script>
 <script src="static/projects.js"></script>
+<!-- the page script, in parts that share names through window.YFApp (see static/js/core.js); app.js starts the page -->
+<script src="static/js/core.js"></script>
+<script src="static/js/map.js"></script>
+<script src="static/js/graph.js"></script>
+<script src="static/js/insights.js"></script>
+<script src="static/js/history.js"></script>
+<script src="static/js/share.js"></script>
+<script src="static/js/welcome.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>

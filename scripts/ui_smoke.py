@@ -455,7 +455,7 @@ def graph_reading_checks(browser, base, errors):
     found = scan(page, 'fixture', 'Chat')
     check(len(found) == 7, 'text sweep detects visible broken values and targets, ignoring hidden text and null hypothesis')
     page.locator('#text-check-fixture').evaluate('e=>e.remove()')
-    thumb_source = (ROOT / 'static/app.js').read_text(encoding='utf-8').split('  function thumbSVG(',1)[1].split('\n  //',1)[0].strip()
+    thumb_source = (ROOT / 'static/js/map.js').read_text(encoding='utf-8').split('  function thumbSVG(',1)[1].split('\n  //',1)[0].strip()
     thumb_result = page.evaluate("""source => {
         try {
           const thumb=new Function('return (function thumbSVG('+source+')')();
@@ -774,6 +774,38 @@ def welcome_checks(browser, base, errors, local):
         quiet.close()
 
 
+def example_page_checks(browser, base, errors):
+    """An example page reads without JavaScript and on a phone, and its button opens the same demo in the app."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, java_script_enabled=False)
+    page = ctx.new_page()
+    page.goto(base + "examples/")
+    check(page.locator("ul.list > li").count() == 6, "the examples index lists six example pages")
+    page.click("ul.list > li a.t >> nth=0")
+    page.wait_for_load_state()
+    n_cards = page.locator("article.ds").count()
+    check(page.locator("h1").count() == 1 and n_cards > 0 and page.locator(".answer").count() > 0
+          and page.get_by_role("link", name="Open this example in Y-finder").count() == 2,
+          f"an example page reads without JavaScript: question, answers and {n_cards} datasets")
+    demo = page.url.rstrip("/").rsplit("/", 1)[1]
+    ctx.close()
+    phone = browser.new_context(viewport={"width": 375, "height": 740}, is_mobile=True, has_touch=True)
+    pp = phone.new_page()
+    pp.goto(base + "examples/" + demo)
+    check(pp.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "an example page fits a phone screen")
+    phone.close()
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("window.YF_TEST = true; try { sessionStorage.setItem('yf_demo_speed', '100'); } catch (e) {}")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(f"example page: {e}"))
+    page.goto(base + "examples/" + demo)
+    page.get_by_role("link", name="Open this example in Y-finder").first.click()
+    page.wait_for_selector(".demo-end", timeout=180_000)
+    page.wait_for_function("!YF.state.busy")
+    check(page.url.endswith("?demo=" + demo) and page.evaluate("YF.state.picks.length") == n_cards,
+          f"the example page's button opens the {demo} demo with the same {n_cards} datasets")
+    ctx.close()
+
+
 def studies_checks(browser, base, errors):
     """No billable request until a click; separate results and catalog shortcuts survive reload."""
     ctx = browser.new_context(viewport={'width': 1440, 'height': 950})
@@ -918,6 +950,7 @@ def main():
         if not a.url:  # Never create shares, or count visits, on a deployed site as part of a smoke check.
             project_checks(b, base, errors, check, a.shots or ROOT / 'runtime' / 'save_share')
             welcome_checks(b, base, errors, True)
+        example_page_checks(b, base, errors)
         studies_checks(b, base, errors)
         paid_checks(b, base, errors)
         graph_reading_checks(b, base, errors)

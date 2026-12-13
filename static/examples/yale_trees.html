@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should New Haven plant street trees next? | Y-finder example</title>
+<meta name="description" content="Where should New Haven plant street trees next? URI plants street trees with the City of New Haven; YSE work maps heat and canopy to guide planting">
+<link rel="canonical" href="https://app.researcharchitect.ai/y-finder/examples/yale_trees">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Y-finder">
+<meta property="og:title" content="Where should New Haven plant street trees next? | Y-finder example">
+<meta property="og:description" content="Where should New Haven plant street trees next? URI plants street trees with the City of New Haven; YSE work maps heat and canopy to guide planting">
+<meta property="og:url" content="https://app.researcharchitect.ai/y-finder/examples/yale_trees">
+<meta property="og:image" content="https://app.researcharchitect.ai/y-finder/examples/yale_trees.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-finder at the end of this example: the map and the datasets found">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://app.researcharchitect.ai/y-finder/examples/yale_trees.jpg">
+<meta name="twitter:title" content="Where should New Haven plant street trees next? | Y-finder example">
+<meta name="twitter:description" content="Where should New Haven plant street trees next? URI plants street trees with the City of New Haven; YSE work maps heat and canopy to guide planting">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Where should New Haven plant street trees next?", "description": "Where should New Haven plant street trees next? URI plants street trees with the City of New Haven; YSE work maps heat and canopy to guide planting", "url": "https://app.researcharchitect.ai/y-finder/examples/yale_trees", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Y-finder", "url": "https://app.researcharchitect.ai/y-finder/"}}</script>
+<style>
+:root {
+  --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486;
+  --line: #e3e7ee; --bg: #ffffff; --soft: #f4f6fa; --soft-2: #eef2f8;
+  --good: #1a7f37; --good-bg: #e8f5ec; --partial: #a15c00; --partial-bg: #fff4e0;
+  --likely: #3d7a4f; --likely-bg: #f1f7f2;
+  --poor: #b42318; --poor-bg: #fdecea; --unknown: #6b7486; --unknown-bg: #f1f3f6;
+  --yale: #1f3a68; --yale-bg: #e7eef9;
+  --shadow: 0 2px 6px rgba(20, 30, 50, .12), 0 8px 24px rgba(20, 30, 50, .10);
+  --canvas: #edf1f6; --card-line: #d9e0ea; --card-line-2: #c3cfdf; --well: #f3f6fa;
+  --lift-1: 0 1px 2px rgba(0, 38, 84, .07), 0 2px 8px rgba(0, 38, 84, .05);
+  --lift-2: 0 2px 4px rgba(0, 38, 84, .07), 0 10px 28px rgba(0, 38, 84, .14);
+  --r: 12px; --panel-w: clamp(440px, 34vw, 560px); --hist-w: 244px; --col: 780px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge.good { color: var(--good); background: var(--good-bg); }
+.badge.likely { color: var(--likely); background: var(--likely-bg); box-shadow: inset 0 0 0 1px #b9d6c1; }
+.badge.partial { color: var(--partial); background: var(--partial-bg); }
+.badge.poor { color: var(--poor); background: var(--poor-bg); }
+.badge.unknown { color: var(--unknown); background: var(--unknown-bg); }
+.badge.open { color: var(--good); background: var(--good-bg); }
+.badge.yale { color: var(--yale); background: var(--yale-bg); }
+.badge.request, .badge.paid { color: var(--partial); background: var(--partial-bg); }
+.fitdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.fitdot.good { background: var(--good); } .fitdot.likely { background: #fff; box-shadow: inset 0 0 0 2px var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--soft); font-size: 16px; line-height: 1.55; }
+a { color: var(--navy-2); }
+.top { background: var(--navy); color: #fff; padding: 10px 16px; font-size: 15px; }
+.top a { color: #fff; text-decoration: none; font-weight: 600; }
+.top a + a { font-weight: 400; margin-left: 14px; opacity: .9; }
+main { max-width: 780px; margin: 0 auto; padding: 18px 16px 40px; background: var(--bg); }
+h1 { font-size: 27px; line-height: 1.25; margin: 6px 0 8px; color: var(--navy); }
+h2 { font-size: 20px; margin: 30px 0 10px; color: var(--navy); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 8px; color: var(--ink-2); }
+h4 { font-size: 16px; margin: 0 0 4px; }
+.kicker, .who, .based, .muted { color: var(--muted); }
+.kicker { font-size: 13px; margin: 0; }
+.who { margin: 0 0 6px; }
+.based { font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.btn { display: inline-block; border: 1px solid var(--card-line); background: #fff; border-radius: 18px; padding: 7px 14px;
+  color: var(--navy); text-decoration: none; font-size: 14px; }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+figure { margin: 10px 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--card-line); border-radius: 8px; display: block; }
+.turn { border-left: 3px solid var(--card-line); padding: 2px 0 2px 14px; margin: 16px 0; }
+.tag { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.q { font-weight: 600; margin: 2px 0 8px; }
+.answer p, .answer li { margin: 6px 0; }
+.cites { font-size: 14px; color: var(--ink-2); }
+.cites ul { margin: 4px 0; padding-left: 20px; }
+dl.scope { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+dl.scope dt { color: var(--muted); }
+dl.scope dd { margin: 0; }
+.assumed { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
+.ds { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ds .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 4px; }
+.ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.ds .one { margin: 4px 0; font-size: 15px; }
+.ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds p { margin: 4px 0; font-size: 15px; }
+.ds .link { font-size: 14px; overflow-wrap: anywhere; }
+.list { list-style: none; padding: 0; }
+.list li { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.list .t { font-weight: 600; font-size: 17px; }
+footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 520px) { body { font-size: 15px; } h1 { font-size: 23px; } dl.scope { grid-template-columns: 1fr; } dl.scope dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<header class="top"><a href="../">Y-finder</a><a href="./">Examples</a></header>
+<main>
+<p class="kicker">Example · <span>Urban ecology</span></p>
+<h1>Where should New Haven plant street trees next?</h1>
+<p class="who">Priya (fictional), YSE master&#x27;s student working with URI.</p>
+<p class="based">URI plants street trees with the City of New Haven; YSE work maps heat and canopy to guide planting</p>
+<p class="actions"><a class="btn primary" href="../?demo=yale_trees">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<figure><img src="yale_trees.jpg" width="1200" height="630" alt="Y-finder at the end of this example: the map and the datasets found" loading="lazy"></figure>
+<h2>The conversation</h2>
+<section class="turn"><p class="tag">Question</p>
+<p class="q">I work with Yale&#x27;s Urban Resources Initiative. Which block groups in Fair Haven, the Hill, Dixwell and Dwight should get street trees first in 2027, based on summer surface heat from 2015 to 2025 and gaps in tree canopy?</p>
+<div class="answer">
+<p>Rank block groups by combining Landsat summer surface heat with CT ECO street-side canopy gaps; see Data for the full workflow.</p>
+<ul><li>No block-group ranking has been calculated yet. Check planting sites and utilities before finalizing priorities.</li><li>Landsat and CT ECO have good scope fits, though their resolution fit is unassessed; confirm canopy imagery dates. The map preview is natural color, not temperature.</li><li>The study box defaults to all New Haven; summer results would be summarized seasonally.</li></ul>
+<p>How should heat and canopy gaps be weighted?</p>
+</div></section>
+<section class="turn"><p class="tag">Follow-up</p>
+<p class="q">Map the census block groups for these neighborhoods.</p>
+<div class="answer">
+<p>The map now shows census block groups and New Haven neighborhood boundaries. It also includes block groups outside the four neighborhoods; those haven’t been filtered yet.</p>
+</div></section>
+<h2>Scope after the last answer</h2>
+<dl class="scope"><dt>Area<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>New Haven, Connecticut; focus on Fair Haven, the Hill, Dixwell and Dwight</span></dd><dt>Years</dt><dd><span>2015-01-01</span> to <span>2025-12-31</span></dd><dt>Detail</dt><dd>reporting units</dd><dt>Unit</dt><dd><span>census block group</span></dd><dt>Frequency<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>seasonal</span></dd></dl>
+<p class="muted">A citywide bounding box contains the four neighborhoods; summarize summer observations by block group for the 2027 decision.</p>
+<h2>Datasets found</h2>
+<p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
+<h3>Core data</h3>
+<article class="ds"><h4>USGS Landsat 8 Level 2, Collection 2, Tier 1</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>Earth Engine</span> · <span>30 m</span> · <span>2013 to present</span></p>
+<p class="one likely">Likely fit: detail not comparable with your unit of analysis</p>
+<p>Compute summer daytime surface temperature for each year and block group.</p>
+<p><b>Limits:</b> <span>Thermal measurements are coarser than their 30 m output grid; clouds and observation dates limit comparisons.</span></p>
+<p class="link">Source: <a href="https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC08_C02_T1_L2" rel="noopener">developers.google.com</a></p>
+</article>
+<article class="ds"><h4>CT ECO (UConn): orthophotos, lidar, land cover</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>Curated</span> · <span>50 cm</span> · <span>1934 to present</span></p>
+<p class="one likely">Likely fit: detail not comparable with your unit of analysis</p>
+<p>Use suitable dated canopy or high-resolution imagery to estimate gaps along streets.</p>
+<p><b>Limits:</b> <span>Check acquisition dates and canopy product availability; individual images are snapshots rather than annual data.</span></p>
+<p class="link">Source: <a href="https://cteco.uconn.edu" rel="noopener">cteco.uconn.edu</a></p>
+</article>
+<h3>Supporting data</h3>
+<article class="ds"><h4>New Haven street tree inventory (Yale Urban Resources Initiative)</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge request">Registration</span></div>
+<p class="src"><span>Curated</span> · <span>Ongoing inventory</span></p>
+<p class="one likely">Likely fit: time period not stated in the metadata</p>
+<p>Validate street tree locations and potential planting gaps with URI.</p>
+<p><b>Limits:</b> <span>Inventory dates and completeness are unknown; tree points alone do not measure canopy area or plantable sites.</span></p>
+<p class="link">Source: <a href="https://uri.yale.edu/maps/street-tree-inventory-map" rel="noopener">uri.yale.edu</a></p>
+</article>
+<article class="ds"><h4>TIGER/Line and cartographic boundary files</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>Curated</span> · <span>Annual</span></p>
+<p class="one likely">Likely fit: detail not comparable with your unit of analysis</p>
+<p>Use consistent 2020 block groups and street geography for aggregation.</p>
+<p><b>Limits:</b> <span>Neighborhood and block group boundaries do not necessarily coincide.</span></p>
+<p class="link">Source: <a href="https://www.census.gov/geographies/mapping-files.html" rel="noopener">www.census.gov</a></p>
+</article>
+<article class="ds"><h4>Population Change by Neighborhood</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Online</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Identify the four neighborhood boundaries for selecting block groups.</p>
+<p><b>Limits:</b> <span>Check neighborhood names, boundary vintage, and polygon overlap before selection.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=54b42253ab7f45bda61446bc022b8dc0" rel="noopener">www.arcgis.com</a></p>
+</article>
+<article class="ds"><h4>American Community Survey 5-year estimates</h4>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Curated</span> · <span>2005 to present</span></p>
+<p class="one good">Fits your area, time and detail</p>
+<p>Add block-group population and vulnerability as optional equity context.</p>
+<p><b>Limits:</b> <span>Estimates have sampling uncertainty and are not direct measures of heat exposure.</span></p>
+<p class="link">Source: <a href="https://www.census.gov/programs-surveys/acs" rel="noopener">www.census.gov</a></p>
+</article>
+<h2>Methods</h2>
+<ul><li><b>Summer heat composite and zonal statistics</b> <span class="muted">Google Earth Engine or QGIS</span><br><span>Mask clouds, calculate annual summer temperatures then aggregate consistently to block groups.</span></li><li><b>Canopy-gap and ranking analysis</b> <span class="muted">QGIS or Python</span><br><span>Calculate street-adjacent canopy gap and combine standardized heat and gaps with transparent weights; handle neighborhood boundary overlaps consistently.</span></li><li><b>Site verification</b> <span class="muted">URI field inventory and YCGS</span><br><span>Check planting opportunities, utilities, permissions and community priorities before finalizing 2027 sites.</span></li></ul>
+<h2>Next steps</h2>
+<ol><li>Confirm neighborhood boundaries, canopy imagery dates and available street rights-of-way.</li><li>Calculate and validate rankings; no block-group results have been computed yet.</li></ol>
+<p class="actions"><a class="btn primary" href="../?demo=yale_trees">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<footer>Recorded on <span>2026-11-09</span>. <a href="./">All examples</a> · <a href="../design">How Y-finder was built and tested</a></footer>
+</main>
+</body>
+</html>

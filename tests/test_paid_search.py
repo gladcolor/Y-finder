@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace as Obj
 
 import pytest
-from yfinder import agent, websearch, sources
+from yfinder import agent, agent_tools, websearch, sources
 from yfinder.session import Session
 from yfinder.app import create_app
 from yfinder.personas import check
@@ -70,7 +70,7 @@ def test_pick_access_check():
 
 
 def test_web_pick_keeps_access_route_without_overwriting_catalog(monkeypatch):
-    monkeypatch.setattr(agent, '_start_link_checks', lambda *a: None)
+    monkeypatch.setattr(agent_tools, '_start_link_checks', lambda *a: None)
     s = Session('paid-access')
     s.citations = {'https://data.example/product'}
     s.web_titles = {'https://data.example/product': 'Product'}
@@ -113,7 +113,7 @@ def test_recorder_passes_paid_mode(monkeypatch, tmp_path):
 
 
 def test_paid_addition_retains_open_picks_at_capacity(monkeypatch):
-    monkeypatch.setattr(agent, '_start_link_checks', lambda *a: None)
+    monkeypatch.setattr(agent_tools, '_start_link_checks', lambda *a: None)
     s = Session('paid-cap')
     agent.h_recommend_data(s, {'picks': [dict(ref='cur:acs', title='ACS')]})
     seed = s.picks[0]

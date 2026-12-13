@@ -19,7 +19,7 @@ Y-finder follows Huan Ning's tri-projection approach from Research Architect:
 ## Architecture
 
 ```
-Browser (static/index.html, app.js)          Flask app (yfinder/app.py), one process, gunicorn threads
+Browser (static/index.html, js/*.js, app.js) Flask app (yfinder/app.py), one process, gunicorn threads
   MapLibre map + Esri imagery toggle   <-->  /api/chat (server-sent events) -> agent.run_turn()
   Chat with tool chips + inline cards          OpenAI Responses API (GPT-6.1 Terra by default), strict function tools
   Frame (Cytoscape graph, scope editor)        tool handlers -> catalog.py (BM25 over 3,126 cards)
@@ -30,6 +30,21 @@ Browser (static/index.html, app.js)          Flask app (yfinder/app.py), one pro
                                                               -> session.py (state + GeoJSON layer store, served with CORS)
                                                handbooks.py (Agent-Skill style access handbooks), watch.py (opt-in follow-ups)
 ```
+
+### Code layout
+
+- Front end: classic scripts without a build step, loaded in order by `static/index.html`: `projects.js` (portable
+  project format), then `static/js/core.js` (helpers and state), `map.js` (map, layers, styles, GeoLibre),
+  `graph.js` (Frame tab and scope card), `insights.js` (previews and the Insights tab), `history.js` (conversations
+  kept in the browser), `share.js` (project files and share links), `welcome.js` (tour and demos), and `app.js` last
+  (chat, refine, Data tab, guide, studies, catalog, panel layout, start-up). They share names through
+  `window.YFApp`; `index()` stamps every one with the same `?v=<hash>` of the front-end files.
+- Agent: `yfinder/agent.py` holds the prompt, conversation restore and the streaming loop; `agent_tools.py` the tool
+  schemas and handlers; `verify.py` whether a recommended dataset is something a tool returned and whether its link
+  opens. The old names stay importable from `agent.py`.
+- Example pages: `scripts/build_examples.py` writes `static/examples/` (six plain HTML pages from recorded demos, their
+  1200x630 pictures, an index and the sitemap), served at `/y-finder/examples/` and `/y-finder/sitemap.xml`. Shared
+  links (`?p=`, `?watch=`) and `/api/` answers carry `X-Robots-Tag: noindex`.
 
 ### Agent tools
 

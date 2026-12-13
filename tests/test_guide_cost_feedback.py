@@ -6,6 +6,7 @@ import pytest
 from yfinder import config, downloads, previews, session, sources, watch
 from yfinder.app import create_app
 from yfinder import app as app_module
+from tests.frontend_js import front_end_js
 
 
 @pytest.fixture()
@@ -76,7 +77,7 @@ def test_design_notes_page_is_served_and_states_the_evidence(client):
 
 
 def test_about_and_welcome_link_to_the_design_notes():
-    js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    js = front_end_js()
     html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "[design notes](design)" in js and 'href="design"' in html
 
@@ -197,7 +198,7 @@ def test_acs_measure_ignores_words_that_say_nothing_about_the_measure():
 
 
 def test_failed_turns_get_no_feedback_row_and_votes_carry_an_id():
-    js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    js = front_end_js()
     assert "!m.failed) feedbackRow(m)" in js and "case 'error': m.failed = true;" in js
     assert "m.fbInfo = { id: " in js
 

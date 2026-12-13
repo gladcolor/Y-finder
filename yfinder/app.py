@@ -17,7 +17,7 @@ import time
 from collections import defaultdict, deque
 from xml.sax.saxutils import escape
 
-from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory, stream_with_context
+from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory, stream_with_context
 
 from . import agent, catalog, downloads, explore, fit, gl_style, handbooks, janitor, models, previews, refine, session, watch, websearch
 from .config import (ACCESS_CODE, DAILY_CAP, PRICES, RATE_PER_HOUR, RUNTIME_DIR, price_for,
@@ -304,28 +304,32 @@ def create_app() -> Flask:
     def headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith("/api/"):
+            resp.headers["X-Robots-Tag"] = "noindex"   # JSON answers are not pages
         return resp
 
     def _asset_version() -> str:
         """Content hash of the front-end files. Cloudflare caches .js and .css for hours regardless of our
         headers, so asset URLs carry ?v=<hash> and change whenever the files change."""
         h = hashlib.sha1()
-        for name in ("app.js", "projects.js", "app.css", "demos/index.json"):
-            p = STATIC_DIR / name
+        files = sorted(STATIC_DIR.glob("*.js")) + sorted((STATIC_DIR / "js").glob("*.js"))
+        for p in files + [STATIC_DIR / "app.css", STATIC_DIR / "demos" / "index.json"]:
             if p.exists():
-                h.update(p.read_bytes())
+                h.update(p.name.encode() + b"\0" + p.read_bytes())
         return h.hexdigest()[:10]
 
     @app.get("/")
     def index():
         v = _asset_version()
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-        html = html.replace('src="static/app.js"', f'src="static/app.js?v={v}"')
-        html = html.replace('src="static/projects.js"', f'src="static/projects.js?v={v}"')
+        # every page script (static/*.js and static/js/*.js) and the stylesheet
+        html = re.sub(r'src="(static/(?:js/)?[\w.-]+\.js)"', rf'src="\1?v={v}"', html)
         html = html.replace('href="static/app.css"', f'href="static/app.css?v={v}"')
         html = html.replace("</head>", f'<script>window.YF_VERSION="{v}";window.YF_PRICES={json.dumps(PRICES)};</script>\n</head>', 1)
         resp = Response(html, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
+        if any(k in request.args for k in ("p", "watch", "session")):
+            resp.headers["X-Robots-Tag"] = "noindex"   # private links: a shared project, a watch, an old session link
         return resp
 
     @app.get("/static/<path:name>")
@@ -384,6 +388,37 @@ def create_app() -> Flask:
     def design():
         """Design notes: how Y-finder was built and tested, and what it costs."""
         resp = send_from_directory(STATIC_DIR, "design.html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    # Example pages: plain HTML built ahead of time from recorded demos (scripts/build_examples.py), for search
+    # engines and link previews. Relative redirect: the app sits under /y-finder/ behind nginx.
+    examples_dir = STATIC_DIR / "examples"
+
+    def _example_file(name, cache="no-cache"):
+        resp = send_from_directory(examples_dir, name)
+        resp.headers["Cache-Control"] = cache
+        return resp
+
+    @app.get("/examples")
+    def examples_redirect():
+        return redirect("examples/", 301)
+
+    @app.get("/examples/")
+    def examples_index():
+        return _example_file("index.html")
+
+    @app.get("/examples/<name>")
+    def example_page(name):
+        if re.fullmatch(r"[a-z0-9_]{1,40}\.jpg", name):
+            return _example_file(name, "public, max-age=86400")
+        if re.fullmatch(r"[a-z0-9_]{1,40}", name) and name != "index":
+            return _example_file(name + ".html")
+        abort(404)
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        resp = send_from_directory(examples_dir, "sitemap.xml", mimetype="application/xml")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
 

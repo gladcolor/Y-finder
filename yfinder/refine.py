@@ -441,7 +441,7 @@ def web_prompt(versions):
 
 def validate_web(leads, versions):
     from urllib.parse import urlsplit
-    from .agent import _check_web_links
+    from .verify import _check_web_links
     if not isinstance(leads, list):
         return []
     kept, seen, counts = [], set(), {}

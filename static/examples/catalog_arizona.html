@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does extreme heat affect Arizona? | Y-finder example</title>
+<meta name="description" content="How does extreme heat affect Arizona? Arizona&#x27;s extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by…">
+<link rel="canonical" href="https://app.researcharchitect.ai/y-finder/examples/catalog_arizona">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Y-finder">
+<meta property="og:title" content="How does extreme heat affect Arizona? | Y-finder example">
+<meta property="og:description" content="How does extreme heat affect Arizona? Arizona&#x27;s extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by…">
+<meta property="og:url" content="https://app.researcharchitect.ai/y-finder/examples/catalog_arizona">
+<meta property="og:image" content="https://app.researcharchitect.ai/y-finder/examples/catalog_arizona.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-finder at the end of this example: the map and the datasets found">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://app.researcharchitect.ai/y-finder/examples/catalog_arizona.jpg">
+<meta name="twitter:title" content="How does extreme heat affect Arizona? | Y-finder example">
+<meta name="twitter:description" content="How does extreme heat affect Arizona? Arizona&#x27;s extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by…">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a68'/%3E%3Cpath d='M9 8l7 9 7-9M16 17v8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "How does extreme heat affect Arizona?", "description": "How does extreme heat affect Arizona? Arizona's extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by…", "url": "https://app.researcharchitect.ai/y-finder/examples/catalog_arizona", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Y-finder", "url": "https://app.researcharchitect.ai/y-finder/"}}</script>
+<style>
+:root {
+  --navy: #00356b; --navy-2: #286dc0; --ink: #1d2433; --ink-2: #4a5468; --muted: #6b7486;
+  --line: #e3e7ee; --bg: #ffffff; --soft: #f4f6fa; --soft-2: #eef2f8;
+  --good: #1a7f37; --good-bg: #e8f5ec; --partial: #a15c00; --partial-bg: #fff4e0;
+  --likely: #3d7a4f; --likely-bg: #f1f7f2;
+  --poor: #b42318; --poor-bg: #fdecea; --unknown: #6b7486; --unknown-bg: #f1f3f6;
+  --yale: #1f3a68; --yale-bg: #e7eef9;
+  --shadow: 0 2px 6px rgba(20, 30, 50, .12), 0 8px 24px rgba(20, 30, 50, .10);
+  --canvas: #edf1f6; --card-line: #d9e0ea; --card-line-2: #c3cfdf; --well: #f3f6fa;
+  --lift-1: 0 1px 2px rgba(0, 38, 84, .07), 0 2px 8px rgba(0, 38, 84, .05);
+  --lift-2: 0 2px 4px rgba(0, 38, 84, .07), 0 10px 28px rgba(0, 38, 84, .14);
+  --r: 12px; --panel-w: clamp(440px, 34vw, 560px); --hist-w: 244px; --col: 780px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge.good { color: var(--good); background: var(--good-bg); }
+.badge.likely { color: var(--likely); background: var(--likely-bg); box-shadow: inset 0 0 0 1px #b9d6c1; }
+.badge.partial { color: var(--partial); background: var(--partial-bg); }
+.badge.poor { color: var(--poor); background: var(--poor-bg); }
+.badge.unknown { color: var(--unknown); background: var(--unknown-bg); }
+.badge.open { color: var(--good); background: var(--good-bg); }
+.badge.yale { color: var(--yale); background: var(--yale-bg); }
+.badge.request, .badge.paid { color: var(--partial); background: var(--partial-bg); }
+.fitdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.fitdot.good { background: var(--good); } .fitdot.likely { background: #fff; box-shadow: inset 0 0 0 2px var(--good); } .fitdot.partial { background: #d48a12; } .fitdot.poor { background: var(--poor); } .fitdot.unknown { background: #aab2c0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--soft); font-size: 16px; line-height: 1.55; }
+a { color: var(--navy-2); }
+.top { background: var(--navy); color: #fff; padding: 10px 16px; font-size: 15px; }
+.top a { color: #fff; text-decoration: none; font-weight: 600; }
+.top a + a { font-weight: 400; margin-left: 14px; opacity: .9; }
+main { max-width: 780px; margin: 0 auto; padding: 18px 16px 40px; background: var(--bg); }
+h1 { font-size: 27px; line-height: 1.25; margin: 6px 0 8px; color: var(--navy); }
+h2 { font-size: 20px; margin: 30px 0 10px; color: var(--navy); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 8px; color: var(--ink-2); }
+h4 { font-size: 16px; margin: 0 0 4px; }
+.kicker, .who, .based, .muted { color: var(--muted); }
+.kicker { font-size: 13px; margin: 0; }
+.who { margin: 0 0 6px; }
+.based { font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.btn { display: inline-block; border: 1px solid var(--card-line); background: #fff; border-radius: 18px; padding: 7px 14px;
+  color: var(--navy); text-decoration: none; font-size: 14px; }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+figure { margin: 10px 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--card-line); border-radius: 8px; display: block; }
+.turn { border-left: 3px solid var(--card-line); padding: 2px 0 2px 14px; margin: 16px 0; }
+.tag { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.q { font-weight: 600; margin: 2px 0 8px; }
+.answer p, .answer li { margin: 6px 0; }
+.cites { font-size: 14px; color: var(--ink-2); }
+.cites ul { margin: 4px 0; padding-left: 20px; }
+dl.scope { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+dl.scope dt { color: var(--muted); }
+dl.scope dd { margin: 0; }
+.assumed { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
+.ds { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ds .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 4px; }
+.ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.ds .one { margin: 4px 0; font-size: 15px; }
+.ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds p { margin: 4px 0; font-size: 15px; }
+.ds .link { font-size: 14px; overflow-wrap: anywhere; }
+.list { list-style: none; padding: 0; }
+.list li { border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.list .t { font-weight: 600; font-size: 17px; }
+footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 520px) { body { font-size: 15px; } h1 { font-size: 23px; } dl.scope { grid-template-columns: 1fr; } dl.scope dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<header class="top"><a href="../">Y-finder</a><a href="./">Examples</a></header>
+<main>
+<p class="kicker">Example · <span>Climate and health</span></p>
+<h1>How does extreme heat affect Arizona?</h1>
+<p class="who">Rosa (fictional), public health master&#x27;s student in Phoenix.</p>
+<p class="based">Arizona&#x27;s extreme heat: the CDC Heat and Health Tracker, Maricopa County surface temperature and heat vulnerability layers on ArcGIS Hub, heat-related deaths by census tract from Mesa&#x27;s open data, and Census demographics.</p>
+<p class="actions"><a class="btn primary" href="../?demo=catalog_arizona">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<figure><img src="catalog_arizona.jpg" width="1200" height="630" alt="Y-finder at the end of this example: the map and the datasets found" loading="lazy"></figure>
+<h2>The conversation</h2>
+<section class="turn"><p class="tag">Question</p>
+<p class="q">How does extreme heat affect Arizona?</p>
+<div class="answer">
+<p>Extreme heat can cause illness and death; compare CDC health data with NOAA temperatures to examine how impacts vary across Arizona (see Data).</p>
+<ul><li>I assumed a county-level health study for 2015–2023.</li><li>Health data dates need verification; vulnerability data only partially cover that period.</li></ul>
+<p>Which impact interests you most?</p>
+</div></section>
+<section class="turn"><p class="tag">Follow-up</p>
+<p class="q">Focus on heat-related illness and deaths in Maricopa County. Which neighborhoods are hottest, and who lives there?</p>
+<div class="answer">
+<p>Combine Maricopa’s surface-temperature layer with Census demographics and Arizona health reports to identify hot neighborhoods and their residents; see Data.</p>
+<ul><li>I assumed census tracts and 2020–2023. The mapped layer shows <strong>vulnerability</strong>, not temperature.</li><li>Temperature-layer dates need checking. Mesa has tract death data; countywide tract health data need verification. CDC’s county data are too coarse for neighborhoods.</li><li>Surface temperature is not air temperature; the hottest neighborhoods have not yet been ranked.</li></ul>
+<p>Would you prefer daytime or nighttime heat?</p>
+</div></section>
+<h2>Scope after the last answer</h2>
+<dl class="scope"><dt>Area</dt><dd><span>Maricopa County, Arizona</span></dd><dt>Years<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>2020</span> to <span>2023</span></dd><dt>Detail<span class="assumed" title="Y-finder chose this default">default</span></dt><dd>reporting units</dd><dt>Unit<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>census tract</span></dd><dt>Frequency<span class="assumed" title="Y-finder chose this default">default</span></dt><dd><span>annual</span></dd></dl>
+<p class="muted">Tracts approximate neighborhoods and support demographic comparisons; annual 2020–2023 is a practical starting window.</p>
+<h2>Datasets found</h2>
+<p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
+<h3>Core data</h3>
+<article class="ds"><h4>NOAA nClimGrid-Daily temperature and precipitation</h4>
+<div class="badges"><span class="badge poor"><span class="fitdot poor"></span>Poor fit</span></div>
+<p class="src"><span>Curated</span> · <span>5 km</span> · <span>1951 to present</span></p>
+<p class="one poor">Only by county; too coarse for tract analysis</p>
+<p>Daily temperatures can be summarized into county-year heat metrics.</p>
+<p><b>Limits:</b> <span>County averages obscure neighborhood and individual exposure.</span></p>
+<p class="link">Source: <a href="https://www.ncei.noaa.gov/products/land-based-station/nclimgrid-daily" rel="noopener">www.ncei.noaa.gov</a></p>
+</article>
+<article class="ds"><h4>Maricopa County Surface Temperature_ Qualified Census Tracts_ AZ Cities_ Justice40__WFL1</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Hub</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Local tract surface-temperature layer could help identify hot areas.</p>
+<p><b>Limits:</b> <span>Dates, full-tract coverage and methodology need verification; surface temperature is not air temperature.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=82b10ecd214d482d9cf593504af06492" rel="noopener">www.arcgis.com</a></p>
+</article>
+<article class="ds"><h4>American Community Survey 5-year estimates</h4>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Curated</span> · <span>2005 to present</span></p>
+<p class="one good">Fits your area, time and detail</p>
+<p>Tract-level demographics, income and housing describe residents.</p>
+<p><b>Limits:</b> <span>Five-year estimates are pooled and exclude direct individual heat exposure.</span></p>
+<p class="link">Source: <a href="https://www.census.gov/programs-surveys/acs" rel="noopener">www.census.gov</a></p>
+</article>
+<article class="ds"><h4>Arizona Environmental Public Health Tracking Quick Reports</h4>
+<div class="badges"><span class="badge unknown"><span class="fitdot unknown"></span>Not checked</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Web</span></p>
+<p class="one unknown">Details not listed; check the source</p>
+<p>Arizona health reports include heat-related emergency department rates.</p>
+<p><b>Limits:</b> <span>Confirm heat indicator geography, dates and suppression; not all indicators are available at tract scale.</span></p>
+<p class="link">Source: <a href="https://gis.azdhs.gov/ephtreports/" rel="noopener">gis.azdhs.gov</a></p>
+</article>
+<h3>Supporting data</h3>
+<article class="ds"><h4>CDC/ATSDR Social Vulnerability Index</h4>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span></div>
+<p class="src"><span>Curated</span> · <span>2000 to 2022</span></p>
+<p class="one partial">Covers 2020 to 2022 of your 2020 to 2023 window</p>
+<p>Provides comparative social vulnerability context.</p>
+<p><b>Limits:</b> <span>Not annual and does not cover 2023; tract indicators need careful aggregation.</span></p>
+<p class="link">Source: <a href="https://www.atsdr.cdc.gov/place-health/php/svi/index.html" rel="noopener">www.atsdr.cdc.gov</a></p>
+</article>
+<article class="ds"><h4>Heat Related Deaths by Census Tract 2020-2023</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Open data portal (citydata.mesaaz.gov)</span> · <span>Updated 2024-04-24</span></p>
+<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p>Mesa reports tract-level heat deaths for the study period.</p>
+<p><b>Limits:</b> <span>Mesa only; not representative of all Maricopa County; check disclosure rules.</span></p>
+<p class="link">Source: <a href="https://citydata.mesaaz.gov/d/xfen-ktqy" rel="noopener">citydata.mesaaz.gov</a></p>
+</article>
+<article class="ds"><h4>Heat Vulnerability in Maricopa County_WFL1</h4>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<p class="src"><span>ArcGIS Hub</span></p>
+<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p>Mapped local index gives context on neighborhood heat vulnerability.</p>
+<p><b>Limits:</b> <span>Index is not a direct temperature or health outcome measure; dates and missing data need verification.</span></p>
+<p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=c5eecc9916f6419696784f027dc66111" rel="noopener">www.arcgis.com</a></p>
+</article>
+<article class="ds"><h4>CDC Heat and Health Tracker</h4>
+<div class="badges"><span class="badge poor"><span class="fitdot poor"></span>Poor fit</span><span class="badge unknown">Table</span></div>
+<p class="src"><span>Curated</span> · <span>Recent years, updated in summer</span></p>
+<p class="one poor">Only by county; too coarse for tract analysis</p>
+<p>Offers county-level context for heat illness.</p>
+<p><b>Limits:</b> <span>County or regional data cannot resolve tract health differences and dates are unspecified.</span></p>
+<p class="link">Source: <a href="https://ephtracking.cdc.gov/Applications/heatTracker/" rel="noopener">ephtracking.cdc.gov</a></p>
+</article>
+<h2>Methods</h2>
+<ul><li><b>Tract heat ranking and demographic join</b> <span class="muted">QGIS or Python</span><br><span>Rank comparable surface temperatures and summarize tract resident characteristics.</span></li><li><b>Heat health rate comparison</b> <span class="muted">R or Python</span><br><span>Compare age-adjusted rates where available, with suppression and uncertainty checks.</span></li></ul>
+<h2>Next steps</h2>
+<ol><li>Verify surface-temperature dates and coverage before ranking neighborhoods.</li><li>Ask county public health for countywide tract-level deaths and emergency visits, subject to privacy.</li></ol>
+<p class="actions"><a class="btn primary" href="../?demo=catalog_arizona">Open this example in Y-finder</a><a class="btn" href="../">Ask your own question</a></p>
+<footer>Recorded on <span>2026-12-04</span>. <a href="./">All examples</a> · <a href="../design">How Y-finder was built and tested</a></footer>
+</main>
+</body>
+</html>
