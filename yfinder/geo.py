@@ -7,6 +7,24 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
+
+# Accents on Latin, Greek and Cyrillic letters (the combining marks left after NFKD): dropped when words are compared.
+# Marks of other scripts (Hindi vowel signs, Arabic vowels) carry meaning and stay.
+_ACCENTS = re.compile(r"(?<=[\x00-ԯ])[̀-ͯ᪰-᫿᷀-᷿⃐-⃿︠-︯]+")
+# Letters that do not decompose into a base letter and an accent.
+_LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "æ": "ae", "œ": "oe", "ı": "i", "ħ": "h"})
+
+
+def fold(text) -> str:
+    """Text as words are compared everywhere (search tokens, titles, series keys, place names): lower case, accents
+    dropped and compatibility forms unified, so "Indígenas", "INDIGENAS" and "indigenas" are one word. Chinese and
+    other scripts without such accents are unchanged."""
+    s = str(text or "")
+    if s.isascii():
+        return s.lower()
+    s = unicodedata.normalize("NFKD", s.casefold())
+    return unicodedata.normalize("NFC", _ACCENTS.sub("", s)).translate(_LETTERS)
 
 # Named regions used by curated cards. Boxes are generous on purpose: they decide
 # whether a dataset can cover a study area, so a tight box would cause false "no".
@@ -26,7 +44,7 @@ REGION_BBOX = {
 def region_bbox(region: str | None) -> list[float] | None:
     if not region:
         return None
-    return REGION_BBOX.get(region.strip().lower())
+    return REGION_BBOX.get(fold(region).strip())
 
 
 def valid_bbox(b) -> bool:

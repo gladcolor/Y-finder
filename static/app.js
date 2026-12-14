@@ -4,14 +4,14 @@
 (() => {
   'use strict';
   const ns = window.YFApp;
-  const { $, $$, EXAMPLES, NO_COUNT, accessLabel, addLayer, badge, bindPreviewButtons, convRecord, convSave,
-    convStart, convTurn, copyProjectLink, countStep, destroyGraph, earthNote, esc, fit, fitBadges, fitLabel, fmtCost,
+  const { $, $$, EXAMPLES, FIT_MEANS, NO_COUNT, accessLabel, addLayer, badge, bindPreviewButtons, convRecord, convSave,
+    convStart, convTurn, copyProjectLink, countStep, destroyGraph, dimText, earthNote, esc, fit, fitBadges, fitLabel, fitShort, fmtCost,
     getJSON, graphLib, headers, histLoad, importProject, layoutLib, loadDemos, loadProjectLink, local, map, md, msgs,
     openConv, openTour, playDemo, projectNotices, projectSnapshot, pvLine, removeLayer, renderGraph, renderHist,
     renderInsights, renderScope, safeUrl, setHist, setMode, showLayers, srcName, state, store, thumbSVG, toast,
     toggleLayer, turnCost, watchPreviews, xMarkers, xStale } = ns;
   // what the other scripts call; function declarations are hoisted, so these are ready before the start-up runs
-  Object.assign(ns, { autosize, botMsg, clearView, directionChips, fitTopBar, handle, handleRefine, handleStudies,
+  Object.assign(ns, { autosize, botMsg, clearView, directionChips, fitTopBar, guideMarkdown, guideShort, handle, handleRefine, handleStudies,
     isWide: (...args) => isWide(...args), mapResized, newConversation, openHandbook, refineCard, refineControls,
     refineStatus, renderData, renderStudies, renderStudiesEntry, scrollChat, send, setRefine, step, switchTab,
     userMsg, watchDialog });
@@ -199,7 +199,7 @@
       $('.refine-data div', n).innerHTML = ev.needs.map((x, j) => {
         const leads = x.web || (card.web?.leads || []).filter((l) => l.version === ev.i && l.need === j);
         const source = x.via === 'web' ? 'Found on the web' : x.best ? `${safeUrl(x.best.url) ? `<a href="${esc(safeUrl(x.best.url))}" target="_blank" rel="noopener noreferrer">${esc(x.best.title)}</a>` : esc(x.best.title)} &middot; ${esc(x.best.source || '')} ${fitBadges(x.best.fit)}` : esc(x.note || 'No relevant source found');
-        const unsure = x.best && x.uncertain ? `<p class="muted small">Not yet certain: ${esc(x.uncertain)}</p>` : '';
+        const unsure = x.best && x.uncertain ? `<p class="muted small">${/^Check the /.test(x.uncertain) ? '' : 'Not yet certain: '}${esc(x.uncertain)}</p>` : '';
         return `<div class="refine-need"><p><b>${esc(x.measure)}</b>: ${source}</p>${unsure}${leads.map((l) => safeUrl(l.url) ? `<p class="refine-web-lead">${badge('unknown', 'Web')} <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.title)}</a> <span class="muted">${esc(l.publisher)}</span></p>` : '').join('')}</div>`;
       }).join('');
       // Keep versions in their original positions while checks and web leads arrive.
@@ -326,7 +326,7 @@
         if (state.graph) renderGraph(); // coverage shows once datasets are known (a replay may bring the graph first)
         if (m.pill) {
         const good = state.picks.filter((p) => p.fit.overall === 'good').length, likely = state.picks.filter((p) => p.fit.overall === 'likely').length;
-        m.pill('data', `<b>Data</b> ${good} of ${state.picks.length} fit${likely ? `, ${likely} likely` : ''}`, () => switchTab('data'));
+        m.pill('data', `<b>Data</b> ${good + likely} of ${state.picks.length} fit${likely ? ` (${likely} need${likely === 1 ? 's' : ''} a check)` : ''}`, () => switchTab('data'));
       } break;
       case 'handbook': if (m.pill) m.pill('hb', '<b>Handbook</b> open', () => openHandbook(ev.ref, ev.title)); break;
       case 'citations': {
@@ -417,9 +417,9 @@
   }
   function renderMatrix(ps) {
     if (!ps.length) { $('#matrix').innerHTML = ''; return; }
-    const cell = (x) => `<td title="${esc(x?.reason || '')}"><span class="fitdot ${esc(x?.label || 'unknown')}"></span></td>`;
-    $('#matrix').innerHTML = `<table class="matrix"><thead><tr><th>Dataset</th><th>Area</th><th>Time</th><th>Detail</th><th title="Overall fit: the weakest of area, time and detail. Likely: fits on what the metadata say, but something your study asks for is not stated">Fit</th><th>Access</th></tr></thead><tbody>${
-      ps.map((p) => `<tr><td data-ref="${esc(p.ref)}" title="${esc(p.title)}">${esc(p.title)}</td>${cell(p.fit.extent)}${cell(p.fit.time)}${cell(p.fit.resolution)}${cell({ label: p.fit.overall, reason: p.fit.overall_reason || fitLabel[p.fit.overall] })}<td>${badge(p.fit.access?.label || 'unknown', { open: 'Open', yale: 'Yale', request: 'Reg.', paid: 'Paid' }[p.fit.access?.label] || '?', p.fit.access?.reason)}</td></tr>`).join('')}</tbody></table>`;
+    const cell = (x) => `<td title="${esc(dimText(x))}"><span class="fitdot ${esc(x?.label || 'unknown')}"></span></td>`;
+    $('#matrix').innerHTML = `<table class="matrix"><thead><tr><th>Dataset</th><th>Area</th><th>Time</th><th>Detail</th><th title="Overall fit: the weakest of area, time and detail. A hollow dot: fits, needs a check (the metadata leave out something your study asks for)">Fit</th><th>Access</th></tr></thead><tbody>${
+      ps.map((p) => `<tr><td data-ref="${esc(p.ref)}" title="${esc(p.title)}">${esc(p.title)}</td>${cell(p.fit.extent)}${cell(p.fit.time)}${cell(p.fit.resolution)}${cell({ label: p.fit.overall, reason: p.fit.overall === 'likely' ? `${fitLabel.likely}. ${p.fit.overall_reason || ''}` : fitLabel[p.fit.overall] })}<td>${badge(p.fit.access?.label || 'unknown', { open: 'Open', yale: 'Yale', request: 'Reg.', paid: 'Paid' }[p.fit.access?.label] || '?', p.fit.access?.reason)}</td></tr>`).join('')}</tbody></table>`;
     $$('#matrix td[data-ref]').forEach((td) => { td.onclick = () => {
       const c = $$('.dcard').find((x) => x.dataset.ref === td.dataset.ref);
       if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.animate([{ boxShadow: '0 0 0 3px #286dc0' }, { boxShadow: 'none' }], { duration: 1400 }); }
@@ -446,15 +446,16 @@
         const tableNoDetail = p.data_type === 'table' && p.fit.resolution?.label === 'unknown'; // a table has no cell size to check
         const unknown = Object.keys(dimName).filter((k) => p.fit[k]?.label === 'unknown' && !(k === 'resolution' && tableNoDetail)).map((k) => dimName[k]);
         const list = (xs) => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
-        const likely = !worst && p.fit.overall === 'likely' && p.fit.overall_reason; // what the metadata leave out
+        const likely = !worst && p.fit.overall === 'likely' && `${fitLabel.likely}. ${p.fit.overall_reason || ''}`.trim(); // what to check, and how
         const one = (worst ? worst.reason : likely ? likely : !unknown.length ? (tableNoDetail ? `Fits your ${list(goods) || 'question'} (a table)` : 'Fits your area, time and detail')
           : goods.length ? `Fits your ${list(goods)}; ${list(unknown)} not listed` : 'Details not listed; check the source');
         const reasons = ['extent', 'time', 'resolution'].map((k) => p.fit[k]).filter((x) => x && x.label !== 'unknown').map((x) => `<li>${esc(x.reason)}</li>`).join('');
         const url = safeUrl(p.url); const acc = p.fit.access?.label || 'unknown';
         html += `<div class="dcard ${p.fit.overall === 'poor' ? 'poorfit' : ''}" data-ref="${esc(p.ref)}">
-          <div class="t"><span class="fitdot ${esc(p.fit.overall)}"></span><span class="tt" title="${esc(p.title)}">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
+          <div class="t"><span class="fitdot ${esc(p.fit.overall)}" title="${esc(fitLabel[p.fit.overall] || '')}"></span><span class="tt" title="${esc(p.title)}">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
           <div class="src">${esc([srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · '))}</div>
           <div class="one ${esc(worst ? worst.label : likely ? 'likely' : unknown.length ? 'unknown' : p.fit.overall)}">${esc(one)}</div>
+          ${p.fit.time?.hint ? `<div class="fhint" title="How often the data have a value, against your study window">${esc(p.fit.time.hint)}</div>` : ''}
           <div class="pv" data-pv="${esc(p.ref)}">${pvLine(p.ref)}</div>
           <div class="more" hidden><div class="well">
             ${timeBar(p)}
@@ -658,7 +659,7 @@
     const rank = { good: 0, likely: 1, partial: 2 };
     const best = (state.picks || []).filter((p) => (p.fit || {}).overall in rank && p.verified !== 'unverified')
       .sort((a, b) => rank[a.fit.overall] - rank[b.fit.overall] || (a.role === 'core' ? 0 : 1) - (b.role === 'core' ? 0 : 1)).slice(0, 5);
-    const fitWord = { good: 'fits your scope', likely: 'likely fits your scope', partial: 'partly fits your scope' };
+    const fitWord = { good: 'fits your scope', likely: 'fits your scope, needs a check', partial: 'partly fits your scope' };
     const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
     const L = [`# Research guide, short version: ${g.question || (state.conv || {}).title || 'your question'}`, '',
       `Prepared with Y-finder on ${today}. Y-finder is a research prototype: confirm access routes with each data provider before relying on them.`, '',
@@ -666,10 +667,11 @@
       '## Best sources', ''];
     if (!best.length) L.push('No source fits the scope yet.');
     best.forEach((p) => {
-      const note = p.fit.overall === 'likely' && p.fit.overall_reason ? ` (${lc(p.fit.overall_reason.replace(/^Likely fit:\s*/, ''))})`
-        : p.fit.overall === 'partial' ? ` (${lc((['extent', 'time', 'resolution'].map((k) => p.fit[k]).find((x) => x && x.label === 'partial') || {}).reason || 'check the details')})` : '';
+      const note = p.fit.overall === 'partial' ? ` (${lc((['extent', 'time', 'resolution'].map((k) => p.fit[k]).find((x) => x && x.label === 'partial') || {}).reason || 'check the details')})` : '';
+      const check = p.fit.overall === 'likely' && p.fit.overall_reason ? ` ${p.fit.overall_reason}` : '';
+      const hint = p.fit.time?.hint ? ` ${p.fit.time.hint}` : '';
       const url = safeUrl(p.url);
-      L.push(`- **${p.title}** (${srcName(p.source) || 'source not named'}): ${fitWord[p.fit.overall]}${note}.${p.fit.access?.reason ? ` Access: ${p.fit.access.reason}.` : ''}${url ? ` <${url}>` : ''}`);
+      L.push(`- **${p.title}** (${srcName(p.source) || 'source not named'}): ${fitWord[p.fit.overall]}${note}.${check}${hint}${p.fit.access?.reason ? ` Access: ${p.fit.access.reason}.` : ''}${url ? ` <${url}>` : ''}`);
     });
     const gaps = (g.nodes || []).filter((n) => n.core && n.data_coverage !== 'covered')
       .map((n) => `- ${n.label}: ${n.data_coverage === 'partial' ? 'partly covered' : 'no data yet'}${n.observable ? ` (measured by ${n.observable})` : ''}`);
@@ -704,16 +706,17 @@
     if (core.length) { L.push('## Factors behind the question', ''); core.forEach((n) => L.push(`- ${n.label}${n.observable ? ` (measured by ${n.observable})` : ''}: ${cov[n.data_coverage] || 'no data yet'}`)); L.push(''); }
     if (ps.length) {
       L.push('## Data', '');
-      if (ps.some((p) => (p.fit || {}).overall === 'likely')) L.push('"Fits" means the metadata confirm the area, years and detail your study asks for. "Likely fits" means what they state fits, but something your study asks for is not stated; confirm it with the provider.', '');
+      if (ps.some((p) => (p.fit || {}).overall === 'likely')) L.push(`"Fits" means the metadata confirm the area, years and detail your study asks for. ${FIT_MEANS}`, '');
       ps.forEach((p) => {
         const reasons = ['extent', 'time', 'resolution'].map((k) => dim(p, k)).filter(Boolean);
         const url = safeUrl(p.url);
         L.push(`### ${p.title}${p.data_type === 'table' ? ' (table)' : ''}`);
         L.push(`${[srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · ')}${url ? `  \n<${url}>` : ''}`);
-        const fitWord = { good: 'fits your scope', likely: 'likely fits your scope', partial: 'partly fits your scope', poor: 'a poor fit for your scope' }[(p.fit || {}).overall] || 'not checked';
+        const fitWord = { good: 'fits your scope', likely: 'fits your scope, needs a check', partial: 'partly fits your scope', poor: 'a poor fit for your scope' }[(p.fit || {}).overall] || 'not checked';
         const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-        const unstated = (p.fit || {}).overall === 'likely' && p.fit.overall_reason ? `; ${lc(p.fit.overall_reason.replace(/^Likely fit:\s*/, ''))}` : '';
-        L.push(`- Fit: ${fitWord}${unstated}${p.verified === 'unverified' ? '; not verified (no search returned this source)' : ''}${reasons.length ? ' (' + reasons.map(lc).join('; ') + ')' : ''}`);
+        L.push(`- Fit: ${fitWord}${p.verified === 'unverified' ? '; not verified (no search returned this source)' : ''}${reasons.length ? ' (' + reasons.map(lc).join('; ') + ')' : ''}`);
+        if ((p.fit || {}).overall === 'likely' && p.fit.overall_reason) L.push(`- ${p.fit.overall_reason}`);
+        if (p.fit?.time?.hint) L.push(`- Time: ${p.fit.time.hint}`);
         if (p.fit && p.fit.access && p.fit.access.reason) L.push(`- Access: ${p.fit.access.reason}`);
         if (p.why) L.push(`- Why: ${p.why}`);
         if (p.limitations) L.push(`- Limits: ${p.limitations}`);
@@ -822,7 +825,7 @@
       $('#dlgBody').innerHTML = `<p><b>${esc(w.question)}</b></p>
         <p class="small muted">Status: ${esc(w.status)} · ${esc(w.rounds_left)} round(s) left · next run ${esc((w.next_run || '').slice(0, 10))} · consent given ${esc((w.consent_at || '').slice(0, 10))}</p>
         <div class="row" style="display:flex;gap:6px;margin-bottom:10px">${w.status === 'active' ? '<button class="btn primary" id="wv_run">Run a round now</button><button class="btn" id="wv_stop">Stop</button>' : ''}<button class="btn" id="wv_del">Delete my data</button></div>
-        ${ups.length ? ups.map((u) => `<div class="mcard"><b>${esc(u.at.slice(0, 10))}</b>${md(u.summary)}${u.new.length ? '<div class="small"><b>New sources:</b><ul>' + u.new.map((n) => `<li>${safeUrl(n.url) ? `<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)} <span class="badge ${esc(n.fit?.overall || 'unknown')}">${esc(fitLabel[n.fit?.overall] || '')}</span></li>`).join('') + '</ul></div>' : ''}</div>`).join('') : '<p class="muted">No rounds have run yet.</p>'}`;
+        ${ups.length ? ups.map((u) => `<div class="mcard"><b>${esc(u.at.slice(0, 10))}</b>${md(u.summary)}${u.new.length ? '<div class="small"><b>New sources:</b><ul>' + u.new.map((n) => `<li>${safeUrl(n.url) ? `<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)} <span class="badge ${esc(n.fit?.overall || 'unknown')}" title="${esc(n.fit?.overall_reason || '')}">${esc(fitShort[n.fit?.overall] || '')}</span></li>`).join('') + '</ul></div>' : ''}</div>`).join('') : '<p class="muted">No rounds have run yet.</p>'}`;
       const run = $('#wv_run'); if (run) run.onclick = async () => { run.disabled = true; run.textContent = 'Searching (about a minute)...'; try { const r = await fetch(`api/watch/${token}/run`, { method: 'POST', headers: headers() }); const j = await r.json(); if (!r.ok) throw new Error(j.error); render(j.watch); } catch (e) { toast(e.message); run.disabled = false; run.textContent = 'Run a round now'; } };
       const stop = $('#wv_stop'); if (stop) stop.onclick = async () => { const r = await fetch(`api/watch/${token}/stop`, { method: 'POST', headers: headers() }); render((await r.json()).watch); };
       $('#wv_del').onclick = async () => { if (!confirm('Delete this watch and all its updates? This cannot be undone.')) return; await fetch(`api/watch/${token}/delete`, { method: 'POST', headers: headers() }); $('#dlgBody').innerHTML = '<p>Deleted.</p>'; };
@@ -1163,7 +1166,7 @@
     $('#dlgTitle').textContent = 'About Y-finder';
     $('#dlgBody').innerHTML = md(`**Y-finder** is a geospatial data guide built by [Huan Ning](https://www.huanning.me/). It is a research prototype, not an official service of any institution. The [design notes](design) say how it was built and tested and what it costs.
 
-**How it works (tri-projection).** Y-finder turns a research question into an *influence graph* of factors, agrees a *scope* with you (area, time window, resolution, unit of analysis), then searches for *data* and labels how each source fits that scope. The fit labels come from catalog metadata and simple rules, not from the language model.
+**How it works (tri-projection).** Y-finder turns a research question into an *influence graph* of factors, agrees a *scope* with you (area, time window, resolution, unit of analysis), then searches for *data* and labels how each source fits that scope. The fit labels come from catalog metadata and simple rules, not from the language model. ${FIT_MEANS}
 
 **Where the data comes from.** ${state.config ? Number(state.config.catalog.counts?.total || 0).toLocaleString() : '3,000+'} catalog cards: hand-curated cards (some with Yale access routes), Microsoft Planetary Computer, Google Earth Engine and its community catalog, the layers collected in [GeoLibre](https://geolibre.app/), World Bank indicators, and public catalogs collected ahead of time (STAC catalogs, ArcGIS Online and Hub, NASA Earthdata, HDX, university map libraries and AWS Open Data). Live searches cover Yale Dataverse, Harvard Dataverse, Yale Library GeoBlacklight, ArcGIS Online, Data.gov, US open data portals (including Connecticut Open Data), Planetary Computer imagery and the web.
 

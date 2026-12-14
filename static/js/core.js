@@ -70,20 +70,25 @@
     if (state.projectOpen) $$('img,video,audio,iframe', d).forEach(e => e.remove());
     return d.innerHTML;
   }
-  // "Likely fits": everything that could be checked fits, but the metadata leave out something the study asks for.
-  const fitLabel = { good: 'Fits', likely: 'Likely fits', partial: 'Partly fits', poor: 'Poor fit', unknown: 'Not checked' };
-  const FIT_TIP = { good: 'Fits your scope on everything the study asks for', likely: 'Fits on what the metadata say; confirm what they leave out' };
+  // "Fits, needs a check" (overall "likely"): everything that could be checked fits, but the metadata leave out
+  // something the study asks for; overall_reason says what to check and how. Badges use the short form.
+  const fitLabel = { good: 'Fits', likely: 'Fits, needs a check', partial: 'Partly fits', poor: 'Poor fit', unknown: 'Not checked' };
+  const fitShort = { ...fitLabel, likely: 'Needs a check' };
+  const FIT_TIP = { good: 'Fits your scope on everything the study asks for', likely: 'Fits on what the metadata state, but they leave out something your study asks for: check it' };
+  const FIT_MEANS = '"Fits, needs a check" means what the metadata state fits, but they leave out something your study asks for (dates, area or detail); the note under the dataset says what to check and how.';
+  // the reason behind a dimension's label, and the frequency hint the time check may add
+  const dimText = (x) => [x?.reason, x?.hint].filter(Boolean).join(' ');
   const srcName = (s) => (s === 'YCGS curated' ? 'Curated' : s); // the old name, still in recorded demos
   const accessLabel = { open: 'Open', yale: 'Yale access', request: 'Registration', paid: 'Paid', unknown: 'Check access' };
   function badge(kind, label, title) { return `<span class="badge ${esc(kind)}" title="${esc(title || '')}">${esc(label)}</span>`; }
   function fitBadges(f) {
     if (!f) return '';
-    const part = (k, name) => f[k] ? badge(f[k].label, `${name}: ${f[k].label === 'good' ? 'yes' : f[k].label}`, f[k].reason) : '';
-    return badge(f.overall, fitLabel[f.overall] || f.overall, f.overall_reason || FIT_TIP[f.overall] || 'Overall fit to your scope') + part('extent', 'Area') + part('time', 'Time') +
+    const part = (k, name) => f[k] ? badge(f[k].label, `${name}: ${f[k].label === 'good' ? 'yes' : f[k].label}`, dimText(f[k])) : '';
+    return badge(f.overall, fitShort[f.overall] || f.overall, f.overall_reason || FIT_TIP[f.overall] || 'Overall fit to your scope') + part('extent', 'Area') + part('time', 'Time') +
       part('resolution', 'Detail') + (f.access ? badge(f.access.label, accessLabel[f.access.label] || f.access.label, f.access.reason) : '');
   }
 
   const msgs = $('#msgs');
-  Object.assign(ns, { $, $$, EXAMPLES, NO_COUNT, PALETTE, accessLabel, badge, countStep, esc, fitBadges, fitLabel,
-    fmtCost, getJSON, headers, local, md, msgs, safeUrl, srcName, state, store, toast, turnCost });
+  Object.assign(ns, { $, $$, EXAMPLES, FIT_MEANS, NO_COUNT, PALETTE, accessLabel, badge, countStep, dimText, esc, fitBadges,
+    fitLabel, fitShort, fmtCost, getJSON, headers, local, md, msgs, safeUrl, srcName, state, store, toast, turnCost });
 })();

@@ -79,8 +79,10 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    (usually 4 to 8 datasets, plus 2 to 4 methods and tools). The server checks every pick against the scope and
    returns fit labels for extent, time and resolution. Those labels are authoritative: report them, and explain
    poor fits plainly (for example, 10 m Sentinel-2 cannot resolve individual larval habitats; suggest sub-meter
-   imagery, drone surveys, or field data). An overall "likely" means what could be checked fits but the metadata
-   leave out something the study needs (the fit says what): name what to confirm, never call it a confirmed fit.
+   imagery, drone surveys, or field data). An overall "likely" (shown to users as "Fits, needs a check") means what
+   could be checked fits but the metadata leave out something the study needs: say what to check, in the fit's own
+   words, never call it a confirmed fit. A "time hint" flags data whose stated frequency does not suit the study
+   (monthly values for a six-day window); mention it when it matters.
 Put useful data on the map: the study area appears after geocode; add one or two previews when they help
 (map_stac_preview for an imagery item, map_census_boundaries for reporting units, map_osm_features for
 local features such as water or parks, map_feature_service for an ArcGIS layer you found, map_catalog_layer for
@@ -207,7 +209,7 @@ def restore(s: Session, b: dict) -> None:
             meta["from_model"] = {k: "web" if p.get("verified") == "web" else "model"
                                   for k in ("t0", "t1", "res_m", "bbox") if meta.get(k)}
         # fit labels are recomputed by the rules, never taken from the browser
-        p.update(fit=fit.assess(meta, s.scope), meta=meta, map=mappable(meta) if it else False,
+        p.update(fit=fit.assess(meta, s.scope, (s.graph or {}).get("question")), meta=meta, map=mappable(meta) if it else False,
                  verified=p.get("verified") if p.get("verified") in _VERIFIED else "unverified",
                  factors=[x for x in p.get("factors") or [] if isinstance(x, str)], role=p.get("role") or "supporting")
         picks.append(p)

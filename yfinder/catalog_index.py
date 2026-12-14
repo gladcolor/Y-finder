@@ -6,7 +6,6 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 import re
-import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 try:
     import sqlite3
@@ -22,6 +21,7 @@ except ImportError:
     import sqlite3
 
 from .config import RUNTIME_DIR
+from .geo import fold
 
 
 def index_path():
@@ -29,7 +29,7 @@ def index_path():
 
 
 def dedup_keys(c):
-    norm = lambda s: ''.join(ch for ch in unicodedata.normalize('NFKC', str(s or '')).casefold() if ch.isalnum())
+    norm = lambda s: ''.join(ch for ch in fold(s) if ch.isalnum())
     link = urlsplit(str(c.get('url') or ''))
     normalized_url = urlunsplit((link.scheme.lower(), link.netloc.lower(), link.path.rstrip('/'), link.query, ''))
     return normalized_url, norm(c.get('title')) + '|' + norm(c.get('provider'))

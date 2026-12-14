@@ -226,6 +226,8 @@ body.wide .demo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* mi
 .matrix th:first-child, .matrix td:first-child { width: 44%; }
 .dcard .one.unknown { color: var(--ink-2); }
 .dcard .one.likely { color: var(--likely); }
+/* a frequency hint under the fit line: how often the data have a value, against the study window */
+.dcard .fhint { font-size: 12px; color: var(--partial); margin-top: 2px; }
 .data-foot { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; }
 /* the Yes or No under an answer */
 .fb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }

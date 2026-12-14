@@ -15,6 +15,7 @@ import threading
 from collections import Counter
 
 from .config import DATA_DIR
+from .geo import fold
 
 PATH = DATA_DIR / "countries_110m.json"
 NEAR_KM = 20.0   # closer than this to an allowed country counts as on the border (110m shapes are off by up to ~10 km)
@@ -54,7 +55,7 @@ ALIASES = {  # common names that Natural Earth's short names do not match
 
 
 def _norm(text: str) -> str:
-    t = re.sub(r"[^a-z0-9]+", " ", str(text or "").lower().replace("u.s.a.", "usa").replace("u.s.", "us"))
+    t = re.sub(r"[^a-z0-9]+", " ", fold(text).replace("u.s.a.", "usa").replace("u.s.", "us"))
     return " ".join(t.split())
 
 

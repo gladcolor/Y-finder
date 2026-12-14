@@ -416,6 +416,13 @@ if MUTANT:
     elif MUTANT == 'openalex_no_cooldown':  # every search goes out again right after a 429
         from yfinder import studies
         studies.cool_down = lambda seconds: None
+    # ---- what to check, the frequency hint, and accent folding
+    elif MUTANT == 'frequency_hint_ignored':  # monthly values for a six-day window pass without a word
+        fit.frequency_hint = lambda meta, scope, question=None: ""
+    elif MUTANT == 'vector_check_text_missing':  # mapped features get the generic "how detailed" text
+        fit.geometry = lambda meta: ""
+    elif MUTANT == 'accents_not_folded':  # "Indígenas" and "Indigenas" are different words again
+        catalog.fold = lambda text: str(text or "").lower()
     elif MUTANT in ('share_updates_without_asking', 'typing_runs_vector_search', 'delete_keeps_shares'):
         # Front-end mutants: the tests read static/app.js, static/js/*.js and static/projects.js through Path.read_text.
         import pytest

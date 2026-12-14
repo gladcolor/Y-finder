@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yfinder import refine
+from yfinder import fit, refine
 from yfinder.session import Session
 from tests.frontend_js import front_end_js
 
@@ -518,12 +518,12 @@ def test_named_reporting_unit_must_be_confirmed():
 
 def test_each_uncertain_need_keeps_its_reason():
     scope = {'bbox': CT, 'time_start': '2020', 'time_end': '2020', 'unit_of_analysis': 'tract'}
-    likely = {'overall': 'likely', 'overall_reason': 'Likely fit: time period not stated in the metadata',
+    likely = {'overall': 'likely', 'overall_reason': fit.CHECK_DATES,
               'extent': {'label': 'good'}, 'time': {'label': 'unknown', 'reason': 'Dates not listed'}, 'resolution': {'label': 'good'}}
     partial = {'overall': 'partial', 'extent': {'label': 'good'}, 'time': {'label': 'partial', 'reason': 'Covers 2020 to 2020'},
                'resolution': {'label': 'good'}}
     solid = {'overall': 'good', **{k: {'label': 'good'} for k in ('extent', 'time', 'resolution')}}
-    assert refine.uncertain({'best': {'fit': likely}}, scope) == 'Likely fit: time period not stated in the metadata'
+    assert refine.uncertain({'best': {'fit': likely}}, scope) == fit.CHECK_DATES
     assert refine.uncertain({'best': {'fit': partial}}, scope) == 'Time: Covers 2020 to 2020'
     assert refine.uncertain({'best': {'fit': solid}}, scope) == ''
     assert refine.uncertain({'best': None, 'via': 'web'}).startswith('Found only on the web')
@@ -538,4 +538,4 @@ def test_check_reports_why_a_measure_is_uncertain(monkeypatch):
     c = refine.check_version(s, version(), refine.time.monotonic() + 12)
     assert c['readiness'] == 'partial'
     assert all(n['found'] and n['best']['fit']['overall'] == 'likely' for n in c['needs'])
-    assert all('time period not stated' in n['uncertain'] for n in c['needs'])
+    assert all(n['uncertain'].startswith('Check the dates:') for n in c['needs'])

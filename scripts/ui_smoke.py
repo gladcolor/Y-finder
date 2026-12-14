@@ -469,8 +469,22 @@ def graph_reading_checks(browser, base, errors):
     page.wait_for_selector('.demo-end', state='attached', timeout=180_000)
     page.click('.tabs button[data-tab="data"]')
     likely = page.locator('#picks .one.likely')
-    check(page.locator('#picks .fitdot.likely').count() > 0 and likely.count() > 0 and likely.first.inner_text().startswith('Likely fit:'),
-          'a likely fit shows its own dot and says what the metadata leave out')
+    check(page.locator('#picks .fitdot.likely').count() > 0 and likely.count() > 0
+          and likely.first.inner_text().startswith('Fits, needs a check. Check the'),
+          'a fit that needs a check shows its own dot and says what to check')
+    pill = page.locator('.rpill', has_text='Data').last.inner_text()
+    check(re.search(r'Data \d+ of \d+ fit \(\d+ needs? a check\)', pill) is not None, f'the Data pill counts the fits that need a check: {pill!r}')
+    hint = 'Monthly values: one value spans your 6-day window.'
+    shown = page.evaluate("""hint => {
+        const p = YF.state.picks.find(x => x.fit && x.fit.time); p.fit.time.hint = hint; YFApp.renderData();
+        const card = [...document.querySelectorAll('#picks .dcard')].find(c => c.dataset.ref === p.ref);
+        return {card: card.querySelector('.fhint')?.textContent || '', guide: YFApp.guideMarkdown(), short: YFApp.guideShort(),
+                csv: YFProject.csv([p])};
+    }""", hint)
+    check(shown['card'] == hint, 'a frequency hint shows on the dataset card')
+    check(f'- Time: {hint}' in shown['guide'] and shown['csv'].count(hint) == 1, 'the research guide and the CSV carry the frequency hint')
+    check('"Fits, needs a check" means' in shown['guide'] and 'Likely fit' not in shown['guide'] + shown['short'],
+          'the research guide says what "Fits, needs a check" means')
     page.click('.tabs button[data-tab="frame"]')
     check(page.locator('#graphReading').is_visible(), 'demo renders graph explanation')
     if not page.locator('#graphReading').count():

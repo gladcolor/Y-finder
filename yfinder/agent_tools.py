@@ -153,10 +153,15 @@ def _versions_note(versions) -> str:
     return f"{len(versions)}" + (f" ({', '.join(years)})" if years else "")
 
 
-def _compact_results(results: list[dict], scope: dict) -> list[dict]:
+def _question(s: Session) -> str:
+    """The research question, for the frequency hint of the fit check."""
+    return str((s.graph or {}).get("question") or "")
+
+
+def _compact_results(results: list[dict], scope: dict, question: str | None = None) -> list[dict]:
     out = []
     for r in results:
-        f = fit.assess(r, scope)
+        f = fit.assess(r, scope, question)
         out.append({k: v for k, v in {
             "ref": r.get("ref"), "title": r.get("title"), "provider": r.get("provider"), "time": r.get("time"),
             "access": r.get("access"), "type": r.get("type"), "service_url": r.get("service_url"),
@@ -251,7 +256,7 @@ def h_set_scope(s: Session, a: dict):
         scope["spatial_resolution_m"] = None
     s.scope = scope
     for p in s.picks:  # re-check earlier picks against the new scope
-        p["fit"] = fit.assess(p["meta"], s.scope)
+        p["fit"] = fit.assess(p["meta"], s.scope, _question(s))
     _coverage(s)
     layer = save_layer({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Study area"},
                         "geometry": {"type": "Polygon", "coordinates": [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]]}}]},
@@ -360,7 +365,7 @@ def h_search_stac_items(s: Session, a: dict):
 def _live(s: Session, results: list[dict], label: str):
     s.remember(results)
     ui = [{"title": r["title"], "url": r.get("url"), "meta": r.get("provider") or r.get("source")} for r in results]
-    return {"results": _compact_results(results, s.scope)}, [{"type": "results", "items": ui}], f"{len(results)} results for '{label}'"
+    return {"results": _compact_results(results, s.scope, _question(s))}, [{"type": "results", "items": ui}], f"{len(results)} results for '{label}'"
 
 
 def h_search_yale_dataverse(s, a):
@@ -410,7 +415,7 @@ def h_search_tables(s, a):
                     results.append(r)
     results = results[:12]
     s.remember(results)
-    out = _compact_results(results, s.scope)
+    out = _compact_results(results, s.scope, _question(s))
     for c, r in zip(out, results):  # columns tell the model whether a table can be mapped
         c["data_type"] = "table"
         if r.get("columns"):
@@ -788,7 +793,7 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
             span = sources.socrata_span(meta["soda"], meta["date_field"])  # the years the table's own dates cover
             if span:
                 meta.update(t0=span[0], t1=span[1], time=f"{span[0]} to {span[1]} (dates in the table)")
-        f = fit.assess(meta, s.scope)
+        f = fit.assess(meta, s.scope, _question(s))
         new.append({
             "ref": p.get("ref"), "title": meta.get("title") or p.get("title"), "url": meta.get("url") or "",
             "source": meta.get("source") or ("Web" if how == "web" else ""), "provider": meta.get("provider") or "",
@@ -835,7 +840,7 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
     likely = sum(p["fit"]["overall"] == "likely" for p in new)
     from . import previews  # map previews of the picks are built in the background (previews.py)
     previews.start(s, [p["ref"] for p in new])
-    return res, ev, f"{len(new)} datasets checked, {good} fit well" + (f", {likely} likely" if likely else "")
+    return res, ev, f"{len(new)} datasets checked, {good} fit well" + (f", {likely} fit but need a check" if likely else "")
 
 
 def h_offer_choices(s: Session, a: dict):

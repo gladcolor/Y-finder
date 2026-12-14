@@ -7,10 +7,10 @@ import math
 import os
 import re
 import threading
-import unicodedata
 from collections import Counter
 
 from . import fit
+from .geo import fold
 from .config import DATA_DIR
 from .catalog_index import LOCAL_MAX_DEG, Index, dedup_keys
 from . import vectors
@@ -99,7 +99,7 @@ NEWER_NEAR = 0.9  # the newest version stands for its product when it scores at 
 
 def product_words(title: str) -> list[str]:
     """The words of a title that name the product, without its version marks."""
-    raw = unicodedata.normalize("NFKC", title or "").casefold().strip()
+    raw = fold(title).strip()
     t = (COPY_SUFFIX.sub("", raw) or raw).replace("_", " ")
     words = re.findall(r"[^\W_]+|%", VERSION_MARKS.sub(" ", t))  # "%" keeps "teachers (% female)" apart from a count
     return words or re.findall(r"[^\W_]+|%", t)
@@ -114,7 +114,7 @@ def recency(it: dict) -> tuple:
     end = num(it.get("t1"))
     if end is None:
         end = 9999.0 if re.search(r"present|ongoing", str(it.get("time") or ""), re.I) else (start or -1.0)
-    title = unicodedata.normalize("NFKC", it.get("title") or "").casefold().replace("_", " ")
+    title = fold(it.get("title")).replace("_", " ")
     marks = " ".join(m.group(0) for m in VERSION_MARKS.finditer(title) if not m.group(0).startswith("tier"))
     return "deprecated" not in title, end, tuple(int(x) for x in re.findall(r"\d+", marks)), start or -1.0
 
@@ -142,7 +142,7 @@ def same_place(a: dict, b: dict) -> bool:
         area = lambda x: max(1e-12, (x[2] - x[0]) * (x[3] - x[1]))
         inter = (e - w) * (n - s)
         return inter / (area(ba) + area(bb) - inter) > 0.8
-    ra, rb = ((it.get("region") or "").lower().strip() for it in (a, b))
+    ra, rb = (fold(it.get("region")).strip() for it in (a, b))
     return not ba and not bb and ra == rb and ra not in NOWHERE
 
 
@@ -168,10 +168,10 @@ def place_weight(it: dict, scope: dict | None) -> float:
     another place, and weight down the rest a little (the fit check cannot see where they are)."""
     if not scope or not scope.get("bbox") or it.get("bbox"):
         return 1.0
-    region = (it.get("region") or "").lower().strip()
+    region = fold(it.get("region")).strip()
     if region in NOWHERE:
         return 0.75
-    place = (scope.get("extent_name") or "").lower()
+    place = fold(scope.get("extent_name"))
     names = [w for w in re.split(r"[,;/]+", region) if w.strip()]
     return 1.0 if any(n.strip() in place for n in names) else 0.35
 
@@ -196,9 +196,9 @@ def of_the_place(it: dict, scope: dict | None) -> bool:
         return False
     b = _box(it) or region_box(it.get("region"))
     if not b:
-        region = (it.get("region") or "").lower().strip()
+        region = fold(it.get("region")).strip()
         names = [x.strip() for x in re.split(r"[,;/]+", region) if x.strip()]
-        return region not in NOWHERE and any(x in (scope.get("extent_name") or "").lower() for x in names)
+        return region not in NOWHERE and any(x in fold(scope.get("extent_name")) for x in names)
     w, s, e, n = max(b[0], box[0]), max(b[1], box[1]), min(b[2], box[2]), min(b[3], box[3])
     if w > e or s > n or b[2] - b[0] > max(LOCAL_MAX_DEG, 4 * (box[2] - box[0])):
         return False
@@ -260,7 +260,7 @@ OES_PLURALS = {"mosquitoes", "potatoes", "tomatoes", "volcanoes", "tornadoes", "
 
 
 def tokens(text: str) -> list[str]:
-    t = (text or "").lower().replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
+    t = fold(text).replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
     # Keep sensor and product names whole ("Sentinel-2" -> sentinel2) so they do not match Sentinel-3.
     t = _SENSOR.sub(lambda m: f" {m.group(1)}{m.group(2)} ", t)
     t = _COMPOUND.sub(lambda m: f" {m.group(1)}{m.group(2)} {m.group(1)} ", t)
@@ -281,7 +281,7 @@ def tokens(text: str) -> list[str]:
 def meaning_only(query: str) -> bool:
     """A question with letters but no keyword in Latin letters (written in Chinese, Arabic or Russian, say): searched
     by meaning alone rather than not at all. A question of stop words ("the data") is not."""
-    return bool(re.search(r"[^\W\d_a-z]", (query or "").lower()))
+    return bool(re.search(r"[^\W\d_a-z]", fold(query)))
 
 
 class Catalog:
@@ -303,7 +303,7 @@ class Catalog:
         self.idf = {t: math.log(1 + (self.N - n + 0.5) / (n + 0.5)) for t, n in df.items()}
 
     def _expand(self, query: str) -> dict[str, float]:
-        q = query.lower()
+        q = fold(query)
         weights: dict[str, float] = {}
         for t in tokens(q):
             weights[t] = max(weights.get(t, 0), 1.0)
@@ -318,7 +318,7 @@ class Catalog:
         q = self._expand(query)
         if not q and not (SEMANTIC and semantic and meaning_only(query)):
             return []
-        phrase = re.sub(r"\s+", " ", query.lower()).strip()
+        phrase = re.sub(r"\s+", " ", fold(query)).strip()
         k1, b = 1.2, 0.75
         vec = vectors.shared() if SEMANTIC and semantic else None
         qv = vectors.query_vector(query) if vec is not None and len(vec) else None
@@ -350,7 +350,7 @@ class Catalog:
             s = hybrid(s, sem.get(it["id"]))
             if s <= 0:
                 continue
-            title = (it.get("title") or "").lower()
+            title = fold(it.get("title"))
             if len(phrase) > 4 and phrase in title:  # the query as a phrase in the title: "GDP per capita (current US$)"
                 s *= 1.5 if title.startswith(phrase) else 1.2
             if it.get("source") == "Curated":
@@ -393,7 +393,7 @@ class Catalog:
             score *= place_weight(it, scope)
             if not past and old_map(it):
                 score *= 0.5
-            title = (it.get("title") or "").lower()
+            title = fold(it.get("title"))
             if len(phrase) > 4 and phrase in title:
                 score *= 1.5 if title.startswith(phrase) else 1.2
             f = fit.assess(it, scope) if scope else None

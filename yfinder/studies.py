@@ -8,7 +8,6 @@ import re
 import secrets
 import threading
 import time
-import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
@@ -18,6 +17,7 @@ import requests
 
 from . import models, websearch
 from .config import USER_AGENT, openalex_key, token_cost
+from .geo import fold
 
 MAX_CANDIDATES = 50
 EVIDENCE_CHARS = 1500
@@ -44,7 +44,7 @@ def abstract(index):
 
 
 def normalized(value):
-    return ' '.join(re.findall(r'\w+', unicodedata.normalize('NFKC', str(value or '')).casefold()))
+    return ' '.join(re.findall(r'\w+', fold(value)))
 
 
 def doi(value):

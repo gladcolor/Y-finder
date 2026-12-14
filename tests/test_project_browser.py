@@ -49,6 +49,19 @@ def test_csv_and_ris_exports(browser):
     page.close()
 
 
+def test_csv_words_the_fit_as_the_page_does(browser):
+    page = browser.new_page()
+    page.add_script_tag(content=(ROOT / 'static/projects.js').read_text(encoding='utf-8'))
+    fit = {'overall': 'likely', 'overall_reason': 'Check the dates: the metadata do not say which years it covers.',
+           'time': {'label': 'unknown', 'reason': 'Dates not listed', 'hint': 'Monthly values: one value spans your 6-day window.'}}
+    text = page.evaluate('fit => YFProject.csv([{title: "Rain", fit}, {title: "Roads", fit: {overall: "good"}}])', fit)
+    rows = list(csv.reader(io.StringIO(text[1:])))
+    assert rows[1][5] == 'fits, needs a check' and rows[2][5] == 'fits'
+    assert rows[1][6] == fit['overall_reason']
+    assert rows[0][8] == 'time_reason' and rows[1][8] == 'Dates not listed Monthly values: one value spans your 6-day window.'
+    page.close()
+
+
 def test_menu_controls_exist():
     html = (ROOT / 'static/index.html').read_text(encoding='utf-8')
     assert 'aria-label="Save or share"' in html

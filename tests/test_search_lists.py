@@ -278,3 +278,29 @@ def test_versions_reach_the_assistant_and_the_page():
     assert 'other_versions' not in agent_tools._compact_results([{'ref': 'a', 'title': 'A'}], {})[0]
     js = front_end_js()
     assert 'function catVersions(c)' in js and '${catVersions(c)}' in js
+
+
+def test_accents_are_folded_wherever_words_are_compared(tmp_path, monkeypatch):
+    """"Indígenas" and "Indigenas" are one word in the question, in curated and harvested card text, in series keys,
+    duplicate checks and place names; scripts without such accents (Chinese, Hindi) are left as they are."""
+    from yfinder import countries
+    from yfinder.catalog import place_weight, tokens
+    from yfinder.catalog_index import dedup_keys
+    from yfinder.geo import fold
+    assert tokens('Terras Indígenas') == tokens('TERRAS INDIGENAS') == ['terra', 'indigena']
+    assert fold('Ñandú, Łódź, Straße, Ελλάδα') == 'nandu, lodz, strasse, ελλαδα'
+    assert fold('北京人口分布') == '北京人口分布' and fold('हिन्दी') == 'हिन्दी'
+    assert series_key({'provider': 'IBGE', 'title': 'Terras Indígenas 2020'}) == \
+        series_key({'provider': 'IBGE', 'title': 'Terras Indigenas 2022'})
+    assert dedup_keys({'title': 'Población', 'provider': 'INE'})[1] == dedup_keys({'title': 'Poblacion', 'provider': 'INE'})[1]
+    assert countries.region_countries("Côte d'Ivoire")[1] == countries.region_countries("Cote d'Ivoire")[1] == ('CIV',)
+    bogota = {'bbox': [-74.3, 4.4, -73.9, 4.85], 'extent_name': 'Bogota, Colombia'}
+    assert place_weight({'region': 'Bogotá'}, bogota) == 1.0
+    core = [dict(id='cur:ti', kind='dataset', source='Curated', title='Terras Indígenas do Brasil', provider='FUNAI',
+                 description='Limites das terras indígenas', url='https://example.com/ti', access_class='open')]
+    cards = [harvested(1, 'Territórios indígenas e quilombolas', 'IBGE', [-60.0, -15.0, -45.0, -5.0]),
+             harvested(2, 'Zoneamento urbano', 'IBGE', [-60.0, -15.0, -45.0, -5.0])]
+    index(tmp_path, monkeypatch, cards)
+    for q in ('terras indigenas', 'Terras Indígenas', 'TERRITÓRIOS INDÍGENAS', 'territorios indigenas'):
+        ids = [r['id'] for r in Catalog(core).search(q, limit=5)]
+        assert {'cur:ti', 'hub:1'} <= set(ids) and 'hub:2' not in ids, (q, ids)

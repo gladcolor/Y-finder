@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
 from . import catalog, explore, fit, models, sources, vectors, websearch
 from .config import LOG_TURNS, RUNTIME_DIR
+from .geo import fold
 
 DIRECTIONS = {
     'fit': ('Match the data', 'Rewrite it so the available data can answer it.'),
@@ -242,7 +243,7 @@ CONCEPTS = [
 
 def _words(text):
     """Lower-case words, with two-word terms the catalogs write in different ways joined into one."""
-    t = re.sub(r'\b(green|open)[ -]spaces?\b', lambda m: m.group(1) + 'space', str(text).lower())
+    t = re.sub(r'\b(green|open)[ -]spaces?\b', lambda m: m.group(1) + 'space', fold(text))
     return set(re.findall(r'[a-z0-9]+', t))
 STOP = {'adult', 'rate', 'rates', 'mean', 'average', 'annual', 'daily', 'summer', 'winter', 'share', 'percent',
         'percentage', 'cover', 'coverage', 'level', 'levels', 'total', 'area', 'by', 'of', 'and', 'the', 'in',

@@ -250,25 +250,90 @@ def asked(scope: dict | None) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- "Fits, needs a check": what to check, and how
+# What a card is made of, from its type or format ("Feature Service", "GeoTIFF", "Polygon data", "Table (...)").
+_VECTOR = re.compile(r"vector|feature|shapefile|\bshp\b|geojson|geopackage|\bgpkg\b|\bkm[lz]\b|\bwfs\b|\bpoints?\b|polygons?|"
+                     r"polylines?|\blines?\b|parcels?|stations?|inventor(?:y|ies)|footprints?|specimens?|occurrences?|gazetteer")
+_RASTER = re.compile(r"raster|imagery|\bimages?\b|geotiff|\btiff?\b|\bjpe?g\b|scanned|aerial|photograph|orthophoto|netcdf|"
+                     r"\bhdf\d?\b|zarr|\bcog\b|\bgrid(?:ded)?\b|pixels?|remote-sensing")
+_TABLE = re.compile(r"\btables?\b|statistics|time series|spreadsheet|\bcsv\b")
+# A title decides only when it is plain about it.
+_VECTOR_TITLE = re.compile(r"\b(?:shapefile|geojson|parcels?|stations?|inventory|footprints?|polygons?|point locations|boundar(?:y|ies)|"
+                           r"feature (?:service|layer)s?)\b")
+_RASTER_TITLE = re.compile(r"\b(?:raster|imagery|geotiff|gridded|\d+\s?m (?:resolution|grid|pixels?|cells?))\b")
+
+
+def geometry(meta: dict) -> str:
+    """'vector' (points, lines or polygons), 'raster' or 'table' when the card's type or format says so (the title
+    only when it is plain about it), else '' (not clear, or both)."""
+    kind = " ".join(str(meta.get(k) or "") for k in ("type", "format")).lower()
+    v, r = bool(_VECTOR.search(kind)), bool(_RASTER.search(kind))
+    if v != r:
+        return "vector" if v else "raster"
+    if v:
+        return ""
+    unit = str(meta.get("unit") or "").lower()  # "Polygon, line", "Monitor point", "Plot", "30 m pixels"
+    v, r = bool(_VECTOR.search(unit)) or unit_rank(unit) == 0, bool(_RASTER.search(unit))
+    if v != r:
+        return "vector" if v else "raster"
+    if _TABLE.search(kind) or meta.get("data_type") == "table":
+        return "table"
+    title = str(meta.get("title") or "").lower()
+    v, r = bool(_VECTOR_TITLE.search(title)), bool(_RASTER_TITLE.search(title))
+    return ("vector" if v else "raster") if v != r else ""
+
+
+def _by_unit(scope: dict) -> str:
+    """'by census tract' (the study's unit of analysis), 'to 30 m cells' (its needed resolution), or 'to your units
+    of analysis' when the unit is long."""
+    u = re.sub(r"\s+", " ", str(scope.get("unit_of_analysis") or "")).strip().rstrip(".")
+    if u and len(u.split()) <= 6 and not re.search(r"[;()]", u):
+        return f"by {u}"
+    if scope.get("spatial_resolution_m") and not u:
+        return f"to {_fmt_res(float(scope['spatial_resolution_m']))} cells"
+    return "to your units of analysis"
+
+
+CHECK_DATES = "Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does."
+CHECK_AREA = "Check the area: the metadata give no extent; confirm it covers your study area."
+
+
+def check_detail(meta: dict, scope: dict) -> str:
+    """What to check about the detail when the metadata do not settle it, and how."""
+    need = scope.get("spatial_resolution_m")
+    have, unit = meta.get("res_m"), str(meta.get("unit") or "").strip()
+    by = _by_unit(scope)
+    if have and not need:  # a cell size, but the study gives a unit of analysis
+        return f"Check the detail: the data come in {_fmt_res(float(have))} cells; confirm they are fine enough to sum {by}."
+    shape = geometry(meta)
+    if shape == "vector":
+        return (f"Check the detail: these are mapped features with no stated precision; they can be summed {by}, "
+                "but confirm how precisely they are placed.")
+    if unit:  # a reporting unit the rules cannot rank ("Map sheet", "4 km", "Stream reach")
+        want = (f"your {_fmt_res(float(need))} need" if need else f"analysis {by}" if by.startswith("by ")
+                else "your units of analysis")
+        unit = unit[:60]
+        if unit[:1].isupper() and unit[1:2].islower():
+            unit = unit[0].lower() + unit[1:]
+        return f"Check the detail: the metadata give its detail as {unit}; confirm that suits {want}."
+    if shape == "raster":
+        return "Check the detail: the metadata do not give a cell size."
+    if shape == "table":
+        return f"Check the detail: the metadata do not say which places this table reports by; confirm it can be joined {by}."
+    return "Check the detail: the metadata do not say how detailed it is; the source page or a sample file usually does."
+
+
 def likely_reason(open_dims: list[str], meta: dict | None = None, scope: dict | None = None) -> str:
-    """'Likely fit: time period not stated in the metadata' for the asked-for dimensions left unknown."""
+    """What to check, one short sentence per dimension the study asks for that the metadata leave out:
+    'Check the dates: the metadata do not say which years it covers; ...'."""
     meta, scope = meta or {}, scope or {}
-    stated, compare = [], []
-    for k in open_dims:
-        if k == "resolution" and (meta.get("res_m") or meta.get("unit")):
-            compare.append("detail not comparable with your " + ("needed resolution" if scope.get("spatial_resolution_m") else "unit of analysis"))
-        else:
-            stated.append({"extent": "area covered", "time": "time period", "resolution": "spatial detail"}[k])
-    bits = []
-    if stated:
-        bits.append((" and ".join(stated) if len(stated) <= 2 else ", ".join(stated[:-1]) + " and " + stated[-1])
-                    + " not stated in the metadata")
-    return "Likely fit: " + "; ".join(bits + compare)
+    text = {"extent": lambda: CHECK_AREA, "time": lambda: CHECK_DATES, "resolution": lambda: check_detail(meta, scope)}
+    return " ".join(text[k]() for k in DIMS if k in open_dims)
 
 
 def overall(parts: dict, scope: dict | None, meta: dict | None = None) -> tuple[str, str]:
-    """The overall label and, for 'likely', its reason. The worst known dimension decides; a dimension the study
-    asks for that the metadata leave unknown keeps a fit from being called confirmed."""
+    """The overall label and, for 'likely' (shown as "Fits, needs a check"), what to check. The worst known dimension
+    decides; a dimension the study asks for that the metadata leave unknown keeps a fit from being called confirmed."""
     known = [parts[k]["label"] for k in DIMS if parts.get(k, {}).get("label") in ORDER]
     label = min(known, key=ORDER.get) if known else "unknown"
     if label != "good":
@@ -277,7 +342,137 @@ def overall(parts: dict, scope: dict | None, meta: dict | None = None) -> tuple[
     return ("likely", likely_reason(open_dims, meta, scope)) if open_dims else ("good", "")
 
 
-def assess(meta: dict, scope: dict | None) -> dict:
+# ---------------------------------------------------------------- observation frequency: a hint, never a label
+# How often a dataset has a value, when its title, time note or type says so plainly (descriptions count only in an
+# explicit phrase such as "monthly composites" or "temporal resolution: daily"). "Updated daily" is about the
+# publisher, not the data, and is ignored.
+_EVERY = (r"hourly|daily|weekly|bi-?weekly|fortnightly|monthly|quarterly|annual(?:ly)?|yearly|decadal|decennial|"
+          r"pentad(?:al)?|dekad(?:al)?|\d{1,2}[- ]?day|\d{1,2}[- ]?hour(?:ly)?|half[- ]hourly|sub[- ]hourly|"
+          r"\d{1,2}[- ]?min(?:ute)?s?|per (?:hour|day|week|month|year)|country-year")
+_UPDATES = re.compile(r"\b(?:updated?|updates|updating|refreshed|refreshes|revised|released|published|maintained)"
+                      r"(?:\s+\w+){0,2}?\s+(?:hourly|daily|weekly|monthly|quarterly|annually|yearly|every \w+ \w+)\b"
+                      r"|\b(?:hourly|daily|weekly|monthly|quarterly|annual|yearly)\s+(?:updates?|refresh(?:es)?|releases?|extracts?|"
+                      r"builds?|versions?|vintages?)\b")
+_PLAIN = re.compile(rf"\b(?:{_EVERY})\b")
+_LIST = rf"(?:{_EVERY}|seasonal)(?:(?:,\s*|,?\s+(?:and|or|to)\s+)(?:{_EVERY}|seasonal))*"  # "daily and monthly"
+_SAID = re.compile(rf"\b(?:temporal (?:resolution|frequency|interval|step)|time ?step|cadence|revisit(?: time| interval)?)"
+                   rf"\s*(?:[:=]|of|is)?\s*(?:about |approximately |every )?{_LIST}\b"
+                   rf"|\b{_LIST} (?:data|values|observations|measurements|records|composites?|means?|"
+                   rf"averages?|totals?|sums?|time[- ]series|mosaics?|maps|images|imagery|estimates|counts|"
+                   rf"precipitation|rainfall|temperatures?|products?)\b")
+_AVERAGED = re.compile(r"\b\d{1,2}[- ]?hours? (?:averages?|means?)\b")  # "24-hour average population": a span, not a step
+_SPAN = re.compile(r"\b\d{1,2}[- ]?(?:day|hour|min(?:ute)?)s?\b")
+_SEASONAL = re.compile(r"\bseasonal (?:composites?|means?|averages?|totals?|mosaics?)\b")
+_ONCE = re.compile(r"\b(?:one-time|single date|snapshot|as of)\b")
+ONCE = float("inf")
+
+
+def _cadence_word(w: str) -> tuple[str, float] | None:
+    w = w.lower().replace(" ", "-")
+    if m := re.fullmatch(r"(\d{1,2})-?min(?:ute)?s?|half-hourly|sub-hourly", w):
+        return "sub-hourly", 1 / 48
+    if m := re.fullmatch(r"(\d{1,2})-?hour(?:ly)?", w):
+        n = int(m.group(1))
+        return ("hourly", 1 / 24) if n <= 1 else ("daily", 1.0) if n >= 24 else (f"{n}-hourly", n / 24)
+    if m := re.fullmatch(r"(\d{1,2})-?day", w):
+        n = int(m.group(1))
+        return ("daily", 1.0) if n <= 1 else (f"{n}-day", float(n))
+    words = {"hourly": ("hourly", 1 / 24), "per-hour": ("hourly", 1 / 24), "daily": ("daily", 1.0),
+             "per-day": ("daily", 1.0), "weekly": ("weekly", 7.0), "per-week": ("weekly", 7.0),
+             "biweekly": ("14-day", 14.0), "bi-weekly": ("14-day", 14.0), "fortnightly": ("14-day", 14.0),
+             "pentad": ("5-day", 5.0), "pentadal": ("5-day", 5.0), "dekad": ("10-day", 10.0), "dekadal": ("10-day", 10.0),
+             "monthly": ("monthly", 30.4), "per-month": ("monthly", 30.4), "quarterly": ("quarterly", 91.0),
+             "seasonal": ("seasonal", 91.0), "annual": ("annual", 365.0), "annually": ("annual", 365.0),
+             "yearly": ("annual", 365.0), "per-year": ("annual", 365.0), "country-year": ("annual", 365.0),
+             "decadal": ("decadal", 3652.0), "decennial": ("decadal", 3652.0)}
+    return words.get(w)
+
+
+def cadence(meta: dict) -> tuple[str, float] | None:
+    """('monthly', 30.4): how often the dataset has a value, in days ('one-time', inf for a single snapshot), when its
+    metadata say so plainly; the finest one when they name several; None when they do not say."""
+    # A map layer of features whose time note is only a word ("Daily" for OpenStreetMap extracts, "Annual" for TIGER
+    # boundaries) names how often it is released, not how often it observes; a number of days, hours or minutes in
+    # its title is a span ("Houston 30-Day Crime", "10 min walk"), not a step.
+    vector = geometry(meta) == "vector"
+    time = str(meta.get("time") or "")
+    if not re.search(r"\d{4}", time) and vector:
+        time = ""
+    plain = _UPDATES.sub(" ", " | ".join((str(meta.get("title") or ""), time, str(meta.get("type") or ""))).lower())
+    if vector:
+        plain = _SPAN.sub(" ", plain)
+    desc = _AVERAGED.sub(" ", _UPDATES.sub(" ", str(meta.get("description") or "")[:600].lower()))
+    found = [_cadence_word(m.group(0)) for m in _PLAIN.finditer(plain)]
+    for m in _SAID.finditer(desc):  # every frequency a phrase names: "daily and monthly temperature" has both
+        found += [_cadence_word(w.group(0)) for w in _PLAIN.finditer(m.group(0))]
+        if re.search(r"\bseasonal\b", m.group(0)):
+            found.append(("seasonal", 91.0))
+    if _SEASONAL.search(plain):
+        found.append(("seasonal", 91.0))
+    found = [f for f in found if f]
+    if found:
+        return min(found, key=lambda f: f[1])
+    one_day = _period(meta.get("date_start")), _period(meta.get("date_end"))
+    if _ONCE.search(_UPDATES.sub(" ", " | ".join(str(meta.get(k) or "") for k in ("title", "time")).lower())) or (
+            one_day[0] and one_day[0][2] == "day" and one_day[0][:2] == (one_day[1] or one_day[0])[:2]):
+        return "one-time", ONCE
+    return None
+
+
+_ASKS = re.compile(r"\b(hourly|daily|weekly|monthly)\b(?! li(?:fe|ves)\b)|\b(hour|day|week|month)[- ]by[- ]\2\b|"
+                   r"\b(hour|day|week|month)[- ]to[- ]\3\b")
+_FREQ_DAYS = {"hourly": 1 / 24, "daily": 1.0, "weekly": 7.0, "monthly": 30.4, "seasonal": 91.0, "annual": 365.0}
+_CHANGE = re.compile(r"\bchang|\btrends?\b|\bsince\b|\bover time\b|\bbefore and after\b|\bgr[eo]w|\bdeclin|\bincreas|"
+                     r"\bdecreas|\bloss|\blost\b|\bshift|\bexpan|\bspread|\brecover|\bregr[eo]w|"
+                     r"\bfrom (?:1[6-9]|20)\d\d (?:to|through|until) |\bbetween (?:1[6-9]|20)\d\d and ")
+
+
+def asked_cadence(scope: dict, question: str | None = None) -> tuple[str, float] | None:
+    """The finest frequency the question names ("daily smoke", "month by month") or the scope sets on purpose (a
+    frequency Y-finder only assumed does not count)."""
+    found = []
+    for m in _ASKS.finditer((question or "").lower()):
+        w = m.group(1) or {"hour": "hourly", "day": "daily", "week": "weekly", "month": "monthly"}[m.group(2) or m.group(3)]
+        found.append((w, _FREQ_DAYS[w]))
+    f = str(scope.get("temporal_frequency") or "").lower()
+    if f in _FREQ_DAYS and "frequency" not in (scope.get("assumed") or []):
+        found.append((f, _FREQ_DAYS[f]))
+    return min(found, key=lambda x: x[1]) if found else None
+
+
+def frequency_hint(meta: dict, scope: dict | None, question: str | None = None) -> str:
+    """A short hint when the dataset's stated frequency clearly does not suit the study: one value spans the whole
+    window, the study asks for finer values, or a one-time snapshot meets a study of change over years. '' when the
+    metadata do not say how often it has a value, or when it suits."""
+    scope = scope or {}
+    a, b = _period(scope.get("time_start")), _period(scope.get("time_end"))
+    c = cadence(meta) if (a or b) else None
+    if not c:
+        return ""
+    s0, s1 = (a or b)[0], (b or a)[1]
+    if s1 < s0:
+        s0, s1 = min((a or b)[0], (b or a)[0]), max((a or b)[1], (b or a)[1])
+    days = s1 - s0 + 1
+    win = "one-day" if days == 1 else f"{days}-day" if days <= 31 else _fmt_period(s0, s1)
+    name, every = c
+    want = asked_cadence(scope, question)
+    if every == ONCE:
+        if want:
+            return f"One-time snapshot: your study asks for {want[0]} values."
+        about_change = _CHANGE.search((question or "").lower()) if question else (
+            str(scope.get("temporal_frequency") or "") not in ("", "once") and "frequency" not in (scope.get("assumed") or []))
+        if days >= 730 and about_change:
+            return f"One-time snapshot: it shows one moment, not change over your {win} window."
+        return ""
+    if every >= 2 * days:
+        return f"{name[0].upper() + name[1:]} values: one value spans your {win} window."
+    if want and every >= 2 * want[1]:
+        return f"{name[0].upper() + name[1:]} values: your study asks for {want[0]} values."
+    return ""
+
+
+def assess(meta: dict, scope: dict | None, question: str | None = None) -> dict:
+    """Fit labels for one dataset; question (the research question, when known) only feeds the frequency hint."""
     scope = scope or {}
     parts = {
         "extent": check_extent(meta, scope),
@@ -285,6 +480,8 @@ def assess(meta: dict, scope: dict | None) -> dict:
         "resolution": check_resolution(meta, scope),
     }
     label, reason = overall(parts, scope, meta)
+    if parts["time"]["label"] != "poor" and (hint := frequency_hint(meta, scope, question)):
+        parts["time"] = dict(parts["time"], hint=hint)
     parts["access"] = check_access(meta)
     parts["overall"] = label
     if reason:
@@ -293,10 +490,15 @@ def assess(meta: dict, scope: dict | None) -> dict:
 
 
 def short(fit: dict) -> str:
-    """One-line summary for model context, e.g. 'partial (extent good; time partial: ...)'."""
+    """One-line summary for model context, e.g. 'partial (extent good; time partial: ...)'; a fit that needs a check
+    carries what to check, and a time hint is passed on."""
     bits = []
+    if fit.get("overall") == "likely" and fit.get("overall_reason"):
+        bits.append("fits, needs a check: " + fit["overall_reason"])
     for k in ("extent", "time", "resolution"):
         p = fit[k]
         if p["label"] != "good":
             bits.append(f"{k} {p['label']}: {p['reason']}")
+    if (fit.get("time") or {}).get("hint"):
+        bits.append("time hint: " + fit["time"]["hint"])
     return fit["overall"] + (" (" + "; ".join(bits) + ")" if bits else "")

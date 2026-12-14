@@ -777,7 +777,7 @@ def create_app() -> Flask:
                                       "unit": {"unit_of_analysis"}}.get(a, set()) & body.keys())]
         s.scope = merged
         for p in s.picks:
-            p["fit"] = fit.assess(p["meta"], s.scope)
+            p["fit"] = fit.assess(p["meta"], s.scope, (s.graph or {}).get("question"))
         agent._coverage(s)
         previews.start(s)  # the study area or window changed: previews follow
         return jsonify(scope=s.scope, picks=agent._ui_picks(s), graph=s.graph)

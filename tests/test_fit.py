@@ -107,7 +107,8 @@ def test_unknown_asked_dimension_makes_likely_not_good():
     f = fit.assess({"region": "Connecticut", "res_m": 0.5}, SCOPE)  # the study asks for summer 2025; no dates listed
     assert f["time"]["label"] == "unknown"
     assert f["overall"] == "likely"
-    assert f["overall_reason"] == "Likely fit: time period not stated in the metadata"
+    assert f["overall_reason"] == fit.CHECK_DATES == ("Check the dates: the metadata do not say which years it covers; "
+                                                      "the source page or a sample file usually does.")
     assert fit.ORDER["partial"] < fit.ORDER["likely"] < fit.ORDER["good"]
 
 
@@ -123,10 +124,11 @@ def test_likely_names_every_open_dimension_and_unit_comparison():
     tracts = {"bbox": NEW_HAVEN, "time_start": "2020", "time_end": "2020", "unit_of_analysis": "census tract"}
     f = fit.assess({"region": "Connecticut", "res_m": 30}, tracts)
     assert f["overall"] == "likely"
-    assert "time period not stated" in f["overall_reason"]
-    assert "detail not comparable with your unit of analysis" in f["overall_reason"]
+    assert f["overall_reason"] == (fit.CHECK_DATES + " Check the detail: the data come in 30 m cells; confirm they are "
+                                   "fine enough to sum by census tract.")
     f = fit.assess({"region": "Connecticut"}, tracts)
-    assert f["overall_reason"] == "Likely fit: time period and spatial detail not stated in the metadata"
+    assert f["overall_reason"] == (fit.CHECK_DATES + " Check the detail: the metadata do not say how detailed it is; "
+                                   "the source page or a sample file usually does.")
 
 
 def test_partial_and_poor_stay_as_they_are():
@@ -145,7 +147,7 @@ def test_values_from_the_model_or_a_web_page_say_so():
 
 def test_short_summary_shows_likely_and_the_open_dimension():
     s = fit.short(fit.assess({"region": "Connecticut", "res_m": 0.5}, SCOPE))
-    assert s.startswith("likely (") and "time unknown" in s
+    assert s.startswith("likely (fits, needs a check: Check the dates:") and "time unknown" in s
 
 
 # ---------------------------------------------------------------- the study area's country
@@ -207,3 +209,114 @@ def test_exact_card_dates_beat_years():
     assert fit.check_time(card, {"time_start": "2022-07-01", "time_end": "2022-07-15"})["label"] == "poor"
     assert fit.check_time(card, {"time_start": "2022-07-26", "time_end": "2022-07-31"})["label"] == "good"
     assert fit.check_time({"t0": 2010, "date_start": "2010-03-01"}, {"time_start": "2024", "time_end": "2024"})["label"] == "good"
+
+
+# ---------------------------------------------------------------- "Fits, needs a check": what to check, and how
+TRACTS = {"bbox": NEW_HAVEN, "time_start": "2020", "time_end": "2020", "unit_of_analysis": "census tract"}
+
+
+def test_each_unstated_dimension_gets_its_own_check():
+    f = fit.assess({"res_m": 30, "t0": 2020, "t1": 2020}, TRACTS)  # no area listed
+    assert f["overall"] == "likely" and f["overall_reason"] == (
+        "Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the data come "
+        "in 30 m cells; confirm they are fine enough to sum by census tract.")
+    f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, "type": "Raster / imagery"}, TRACTS)
+    assert f["overall_reason"] == "Check the detail: the metadata do not give a cell size."
+    f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, "type": "Table"}, TRACTS)
+    assert f["overall_reason"] == ("Check the detail: the metadata do not say which places this table reports by; "
+                                   "confirm it can be joined by census tract.")
+    f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, "unit": "Map sheet"}, TRACTS)
+    assert f["overall_reason"] == "Check the detail: the metadata give its detail as map sheet; confirm that suits analysis by census tract."
+
+
+def test_mapped_features_get_the_vector_check():
+    for meta in ({"type": "Feature Service"}, {"type": "Shapefile"}, {"type": "Polygon data"}, {"type": "KML"},
+                 {"unit": "Polygon, line"}, {"title": "Hartford parcels"}, {"title": "Weather stations"}):
+        f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, **meta}, TRACTS)
+        assert f["overall_reason"] == ("Check the detail: these are mapped features with no stated precision; they can be "
+                                       "summed by census tract, but confirm how precisely they are placed."), meta
+    grid = {"bbox": NEW_HAVEN, "time_start": "2020", "time_end": "2020", "spatial_resolution_m": 30}
+    assert "summed to 30 m cells" in fit.assess({"region": "Connecticut", "t0": 2020, "type": "Vector"}, grid)["overall_reason"]
+    assert "summed to 30 m cells" in fit.assess({"region": "Connecticut", "t0": 2020, "unit": "Parcel"}, grid)["overall_reason"]
+
+
+def test_what_a_card_is_made_of():
+    assert fit.geometry({"type": "Image Service"}) == fit.geometry({"type": "GeoTIFF"}) == "raster"
+    assert fit.geometry({"type": "Scanned maps"}) == fit.geometry({"type": "Raster / imagery"}) == "raster"
+    assert fit.geometry({"type": "Feature Service"}) == fit.geometry({"type": "Vector table"}) == "vector"
+    assert fit.geometry({"type": "Table (country-year statistics)"}) == fit.geometry({"data_type": "table"}) == "table"
+    assert fit.geometry({"type": "Vector and raster"}) == ""     # both: not clear
+    assert fit.geometry({"type": "Dataset", "title": "Land cover of Kenya"}) == ""
+    assert fit.geometry({"type": "Dataset", "title": "Kenya health facilities shapefile"}) == "vector"
+    assert fit.geometry({"title": "Pakistan - Subnational Administrative Boundaries"}) == "vector"
+    assert fit.geometry({"type": "Table", "unit": "Point"}) == "vector"  # occurrence records with coordinates
+
+
+# ---------------------------------------------------------------- observation frequency: a hint, never a label
+WEEK = {"bbox": NEW_HAVEN, "time_start": "2023-08-01", "time_end": "2023-08-06"}
+
+
+def test_cadence_is_read_only_where_it_is_plain():
+    assert fit.cadence({"title": "ERA5-Land Monthly Aggregated"}) == ("monthly", 30.4)
+    assert fit.cadence({"title": "MOD13Q1.061 Terra Vegetation Indices 16-Day Global 250m"}) == ("16-day", 16.0)
+    assert fit.cadence({"title": "SMAP L4 Global 3-hourly 9-km Surface and Root Zone Soil Moisture"})[0] == "3-hourly"
+    assert fit.cadence({"title": "WAPOR Dekadal Interception"})[0] == "10-day"
+    assert fit.cadence({"title": "Building permits", "time": "Monthly and annual files"})[0] == "monthly"  # the finest
+    assert fit.cadence({"type": "Table (country-year statistics)"})[0] == "annual"
+    assert fit.cadence({"description": "NDVI as monthly composites from Landsat."})[0] == "monthly"
+    # a list names every frequency, and the finest counts: PRISM has daily grids as well as monthly ones
+    assert fit.cadence({"description": "Daily and monthly temperature and precipitation at 4 km."})[0] == "daily"
+    assert fit.cadence({"description": "Temporal resolution: seasonal or annual."})[0] == "seasonal"
+    assert fit.cadence({"description": "Ambient (24-hour average) population at about 1 km."}) is None  # a span
+    assert fit.cadence({"title": "Houston 30-Day Crime", "type": "Feature Service"}) is None  # a span of points
+    assert fit.cadence({"description": "Temporal resolution: daily. Spatial resolution 4 km."})[0] == "daily"
+    assert fit.cadence({"title": "Parcels as of 31 August 2022"}) == ("one-time", fit.ONCE)
+    assert fit.cadence({"date_start": "2023-08-02", "date_end": "2023-08-02"}) == ("one-time", fit.ONCE)
+    # not stated plainly: no cadence
+    assert fit.cadence({"title": "City parcels", "description": "Parcels, updated daily from the assessor."}) is None
+    assert fit.cadence({"title": "Land cover", "description": "Daily life in the city depends on land use."}) is None
+    assert fit.cadence({"title": "OpenStreetMap extracts", "time": "Daily", "type": "Vector"}) is None  # released daily
+    assert fit.cadence({"title": "Overture Maps", "description": "Places and buildings, released monthly."}) is None
+    assert fit.cadence({"title": "Hansen Global Forest Change", "time": "2000 to 2023"}) is None
+
+
+def test_hint_when_one_value_spans_the_window():
+    f = fit.assess({"title": "Monthly precipitation", "region": "Connecticut", "t0": 2000, "t1": 2024}, WEEK)
+    assert f["time"]["hint"] == "Monthly values: one value spans your 6-day window."
+    assert f["time"]["label"] == "good" and f["overall"] == "good"   # a hint, never a label
+    summer = dict(WEEK, time_start="2023-06-01", time_end="2023-08-31")
+    f = fit.assess({"title": "Annual land cover", "region": "Connecticut", "t0": 2000, "t1": 2024}, summer)
+    assert f["time"]["hint"] == "Annual values: one value spans your June to August 2023 window."
+    # finer data, or data that suit the window: no hint
+    assert "hint" not in fit.assess({"title": "Daily precipitation", "t0": 2000}, WEEK)["time"]
+    assert "hint" not in fit.assess({"title": "Monthly precipitation", "t0": 2000}, summer)["time"]
+    assert "hint" not in fit.assess({"title": "Precipitation", "t0": 2000}, WEEK)["time"]       # not stated
+    assert "hint" not in fit.assess({"title": "Monthly precipitation", "t0": 2000}, {"bbox": NEW_HAVEN})["time"]
+
+
+def test_hint_when_the_study_asks_for_finer_values():
+    year = {"bbox": NEW_HAVEN, "time_start": "2023", "time_end": "2023", "temporal_frequency": "daily", "assumed": []}
+    monthly = {"title": "Monthly mean PM2.5", "region": "Connecticut", "t0": 2000}
+    assert fit.assess(monthly, year)["time"]["hint"] == "Monthly values: your study asks for daily values."
+    assert "hint" not in fit.assess(monthly, dict(year, assumed=["frequency"]))["time"]   # only assumed: no hint
+    q = "How did daily wildfire smoke affect PM2.5 by tract in 2023?"
+    assert fit.assess(monthly, dict(year, assumed=["frequency"]), q)["time"]["hint"].endswith("asks for daily values.")
+    hourly = "Does hourly NO2 follow weekday rush hours?"
+    assert fit.frequency_hint({"title": "ERA5-Land Daily Aggregated"}, year, hourly) == "Daily values: your study asks for hourly values."
+    assert fit.frequency_hint({"title": "ERA5-Land Hourly"}, year, hourly) == ""
+
+
+def test_one_time_snapshot_for_a_study_of_change():
+    years = {"bbox": NEW_HAVEN, "time_start": "2012", "time_end": "2022"}
+    snap = {"title": "Tree canopy as of 2016", "region": "Connecticut"}
+    assert fit.frequency_hint(snap, years, "How has tree canopy changed since 2012?") == \
+        "One-time snapshot: it shows one moment, not change over your 2012 to 2022 window."
+    assert fit.frequency_hint(snap, years, "Where is tree canopy lowest?") == ""
+    assert fit.frequency_hint(snap, dict(years, time_start="2016", time_end="2016"), "How has canopy changed?") == ""
+
+
+def test_hint_reaches_the_model_and_skips_poor_time():
+    f = fit.assess({"title": "Monthly precipitation", "region": "Connecticut", "t0": 2000}, WEEK)
+    assert "; time hint: Monthly values: one value spans your 6-day window.)" in fit.short(f)
+    old = fit.assess({"title": "Monthly precipitation", "t0": 1990, "t1": 1995}, WEEK)
+    assert old["time"]["label"] == "poor" and "hint" not in old["time"]

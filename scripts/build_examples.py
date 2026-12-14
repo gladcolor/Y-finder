@@ -27,7 +27,7 @@ SHOT_MAX = 150 * 1024
 SHOT_ALT = "Y-finder at the end of this example: the map and the datasets found"
 
 # The interface wording a page may add around the recording (the test checks every other text node against it).
-FIT_LABEL = {"good": "Fits", "likely": "Likely fits", "partial": "Partly fits", "poor": "Poor fit", "unknown": "Not checked"}
+FIT_LABEL = {"good": "Fits", "likely": "Fits, needs a check", "partial": "Partly fits", "poor": "Poor fit", "unknown": "Not checked"}
 ACCESS_LABEL = {"open": "Open", "yale": "Yale access", "request": "Registration", "paid": "Paid", "unknown": "Check access"}
 GROUPS = [("core", "Core data"), ("supporting", "Supporting data"), ("alternative", "Alternatives")]
 DIM = {"extent": "area", "time": "time", "resolution": "detail"}
@@ -165,7 +165,7 @@ def turns(d):
 
 def one_line(p):
     """The line the Data tab shows under a dataset (app.js renderData): the first dimension that does not fit, else
-    what the metadata leave out, else what fits."""
+    what to check (the badge above says "Fits, needs a check"), else what fits."""
     f = p.get("fit") or {}
     dim = lambda k: f.get(k) or {}
     worst = next((dim(k) for k in ("resolution", "extent", "time") if dim(k).get("label") in ("poor", "partial")), None)
@@ -235,6 +235,7 @@ dl.scope dd { margin: 0; }
 .ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
 .ds .one { margin: 4px 0; font-size: 15px; }
 .ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds .fhint { color: var(--partial); font-size: 14px; }
 .ds p { margin: 4px 0; font-size: 15px; }
 .ds .link { font-size: 14px; overflow-wrap: anywhere; }
 .list { list-style: none; padding: 0; }
@@ -318,6 +319,7 @@ def dataset_html(p):
         f'<div class="badges">{"".join(badges)}</div>',
         ('<p class="src">' + " · ".join(f"<span>{esc(x)}</span>" for x in src) + "</p>") if src else "",
         f'<p class="one {esc(cls)}">{esc(line)}</p>' if line else "",
+        f'<p class="fhint">{esc((f.get("time") or {})["hint"])}</p>' if (f.get("time") or {}).get("hint") else "",
         f"<p>{esc(p['why'])}</p>" if p.get("why") else "",
         f"<p><b>Limits:</b> <span>{esc(p['limitations'])}</span></p>" if p.get("limitations") else "",
         f'<p class="link">Source: <a href="{esc(url)}" rel="noopener">{esc(host(url))}</a></p>' if url else "",

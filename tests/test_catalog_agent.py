@@ -189,4 +189,4 @@ def test_values_the_model_supplied_are_named_in_the_fit(cat):
     f = s.picks[0]["fit"]
     assert s.picks[0]["meta"]["from_model"] == {"res_m": "model"}
     assert f["resolution"]["reason"].endswith("(detail from the AI model, not catalog metadata)")
-    assert f["overall"] == "likely" and "likely" in label  # no dates or area listed: not a confirmed fit
+    assert f["overall"] == "likely" and "1 fit but need a check" in label  # no dates or area listed: not a confirmed fit

@@ -17,6 +17,7 @@ import zipfile
 import requests
 
 from .config import RUNTIME_DIR
+from .geo import fold
 
 NE_COUNTRIES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson"
 BOUNDARY_DIR = RUNTIME_DIR / "boundaries"
@@ -259,7 +260,7 @@ def key_value(kind: str, v: str) -> str:
 
 def _tokens(text: str) -> set[str]:
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text or "")  # SaleAmount -> sale amount
-    return {t for t in re.findall(r"[a-z0-9.]+", text.lower().replace("₂", "2").replace(".", " ")) if t not in STOP and len(t) > 1}
+    return {t for t in re.findall(r"[a-z0-9.]+", fold(text).replace("₂", "2").replace(".", " ")) if t not in STOP and len(t) > 1}
 
 
 SENTINELS = {9.0, 99.0, 999.0, 9999.0, 99999.0, -9.0, -99.0, -999.0, -9999.0}

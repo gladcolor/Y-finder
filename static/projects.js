@@ -62,8 +62,11 @@
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"';
     };
+    // the fit as the page words it; fit_note says what to check, and a frequency hint follows the time reason
+    const fitWords = {good: 'fits', likely: 'fits, needs a check', partial: 'partly fits', poor: 'poor fit', unknown: 'not checked'};
     const rows = picks.map(p => [p.title, p.source, p.provider, url(p.url), p.access_class || p.fit?.access?.label,
-      p.fit?.overall, p.fit?.overall_reason, p.fit?.extent?.reason, p.fit?.time?.reason, p.fit?.resolution?.reason, p.fit?.access?.reason,
+      fitWords[p.fit?.overall] || p.fit?.overall, p.fit?.overall_reason, p.fit?.extent?.reason,
+      [p.fit?.time?.reason, p.fit?.time?.hint].filter(Boolean).join(' '), p.fit?.resolution?.reason, p.fit?.access?.reason,
       p.time || [p.t0, p.t1].filter(Boolean).join(' - '), p.resolution || p.res_m, (p.factors || []).join('; '), p.role,
       p.license || p.access || p.limitations]);
     return '\ufeff' + [columns, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';

@@ -83,6 +83,7 @@ dl.scope dd { margin: 0; }
 .ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
 .ds .one { margin: 4px 0; font-size: 15px; }
 .ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds .fhint { color: var(--partial); font-size: 14px; }
 .ds p { margin: 4px 0; font-size: 15px; }
 .ds .link { font-size: 14px; overflow-wrap: anywhere; }
 .list { list-style: none; padding: 0; }
@@ -131,17 +132,17 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
 <h3>Core data</h3>
 <article class="ds"><h4>Nutrition, Physical Activity, and Obesity - American Community Survey</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span></div>
 <p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>Updated 2025-11-21</span></p>
-<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>State commute mode percentages can be compared to state health indicators.</p>
 <p><b>Limits:</b> <span>Commuting is only one component of routine mobility; verify matching survey years.</span></p>
 <p class="link">Source: <a href="https://data.cdc.gov/d/8mrp-rmkw" rel="noopener">data.cdc.gov</a></p>
 </article>
 <article class="ds"><h4>Nutrition, Physical Activity, and Obesity - Behavioral Risk Factor Surveillance System</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span></div>
 <p class="src"><span>Open data portal (data.cdc.gov)</span> · <span>Updated 2026-09-24</span></p>
-<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>State health and activity indicators can be compared with commuting measures.</p>
 <p><b>Limits:</b> <span>Aggregated state estimates do not link an individual&#x27;s travel to their health.</span></p>
 <p class="link">Source: <a href="https://data.cdc.gov/d/hn4x-zwk7" rel="noopener">data.cdc.gov</a></p>
@@ -172,9 +173,9 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 </article>
 <h3>Supporting data</h3>
 <article class="ds"><h4>EPA Walkability Index</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
 <p class="src"><span>ArcGIS Online</span></p>
-<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: these are mapped features with no stated precision; they can be summed by county, but confirm how precisely they are placed.</p>
 <p>Block-group built-environment scores provide context for walking.</p>
 <p><b>Limits:</b> <span>Time coverage is unknown and geographic aggregation requires care.</span></p>
 <p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=e09a600e67654f5093f7ece6d8c3feab" rel="noopener">www.arcgis.com</a></p>
@@ -188,9 +189,9 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="link">Source: <a href="https://www.census.gov/programs-surveys/acs" rel="noopener">www.census.gov</a></p>
 </article>
 <article class="ds"><h4>Medicare MBSF Base A/B/C/D</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
 <p class="src"><span>Web</span></p>
-<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>Provides county FIPS and beneficiary enrollment needed to aggregate claims-based condition flags.</p>
 <p><b>Limits:</b> <span>Restricted to Medicare beneficiaries; no individual mobility linkage established.</span></p>
 <p class="link">Source: <a href="https://www.resdac.org/cms-data/files/mbsf-base" rel="noopener">www.resdac.org</a></p>
@@ -205,25 +206,25 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="link">Source: <a href="https://www.deweydata.io/data-partners/advan" rel="noopener">www.deweydata.io</a></p>
 </article>
 <article class="ds"><h4>Daily Mobility Statistics</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span></div>
 <p class="src"><span>Open data portal (data.bts.gov)</span> · <span>2019 to 2024 (dates in the table)</span></p>
-<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>Daily mobility and share not staying home offer an open alternative proxy.</p>
 <p><b>Limits:</b> <span>Not total time away; geographic and temporal metadata need verification.</span></p>
 <p class="link">Source: <a href="https://data.bts.gov/d/w96p-f2qv" rel="noopener">data.bts.gov</a></p>
 </article>
 <article class="ds"><h4>MBSF 30 CCW Chronic Conditions</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
 <p class="src"><span>Web</span></p>
-<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>Medicare fee-for-service claims identify diabetes and mood disorders, complementing modeled PLACES health estimates.</p>
 <p><b>Limits:</b> <span>Medicare fee-for-service only; depression category includes bipolar and other mood disorders.</span></p>
 <p class="link">Source: <a href="https://resdac.org/cms-data/files/mbsf-30-cc" rel="noopener">resdac.org</a></p>
 </article>
 <article class="ds"><h4>MBSF Other Chronic or Potentially Disabling Conditions</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span><span class="badge request">Registration</span></div>
 <p class="src"><span>Web</span></p>
-<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by county.</p>
 <p>Medicare claims flags include obesity and major depressive disorder, offering a claims-based alternative to modeled health estimates.</p>
 <p><b>Limits:</b> <span>Medicare fee-for-service only; diagnosed obesity is not BMI-derived population obesity.</span></p>
 <p class="link">Source: <a href="https://resdac.org/cms-data/files/mbsf-other-conditions" rel="noopener">resdac.org</a></p>

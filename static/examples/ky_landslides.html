@@ -83,6 +83,7 @@ dl.scope dd { margin: 0; }
 .ds .src { font-size: 13px; color: var(--muted); margin: 2px 0; }
 .ds .one { margin: 4px 0; font-size: 15px; }
 .ds .one.poor { color: var(--poor); } .ds .one.partial { color: var(--partial); } .ds .one.good, .ds .one.likely { color: var(--good); }
+.ds .fhint { color: var(--partial); font-size: 14px; }
 .ds p { margin: 4px 0; font-size: 15px; }
 .ds .link { font-size: 14px; overflow-wrap: anywhere; }
 .list { list-style: none; padding: 0; }
@@ -130,9 +131,9 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="link">Source: <a href="https://kgs.uky.edu/arcgis/rest/services/Hazards/KYLandslideStormInventory/MapServer/layers" rel="noopener">kgs.uky.edu</a></p>
 </article>
 <article class="ds"><h4>Rainfall accumulation for RIFT20220729_18z - Kentucky</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
 <p class="src"><span>ArcGIS Hub</span></p>
-<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: the metadata do not give a cell size.</p>
 <p>Shows event rainfall totals.</p>
 <p><b>Limits:</b> <span>Four-day total does not show hourly bursts.</span></p>
 <p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=bdba48942e9041f39cfcbf7d6b9b4785" rel="noopener">www.arcgis.com</a></p>
@@ -147,25 +148,25 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 </article>
 <h3>Supporting data</h3>
 <article class="ds"><h4>Eastern Kentucky soil moisture and geomorphologic data</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span><span class="badge unknown">Table</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge unknown">Table</span></div>
 <p class="src"><span>Web</span></p>
-<p class="one likely">Likely fit: area covered and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the metadata do not say which places this table reports by; confirm it can be joined by mapped landslide and surrounding terrain.</p>
 <p>Includes eastern Kentucky model estimates and in-situ data for 2017–2023.</p>
 <p><b>Limits:</b> <span>Check file-specific dates, station locations and spatial resolution before using for July 2022.</span></p>
 <p class="link">Source: <a href="https://uknowledge.uky.edu/ce_data/4/" rel="noopener">uknowledge.uky.edu</a></p>
 </article>
 <article class="ds"><h4>Root Zone Soil Moisture (L4, 12z Instantaneous, Model Value-Added, SMAP)</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
 <p class="src"><span>NASA GIBS</span> · <span>2015 to 2026</span></p>
-<p class="one likely">Likely fit: spatial detail not stated in the metadata</p>
+<p class="one likely">Check the detail: the metadata do not give a cell size.</p>
 <p>Visualizes root-zone soil moisture at 12 UTC on July 27 2022.</p>
 <p><b>Limits:</b> <span>Visualization only; use original L4 data for analysis; too coarse for individual slopes.</span></p>
 <p class="link">Source: <a href="https://worldview.earthdata.nasa.gov/?l=SMAP_L4_Analyzed_Root_Zone_Soil_Moisture" rel="noopener">worldview.earthdata.nasa.gov</a></p>
 </article>
 <article class="ds"><h4>Kentucky Phase1 Digital Elevation Model (Image Service)</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
 <p class="src"><span>ArcGIS Online</span></p>
-<p class="one likely">Likely fit: time period and spatial detail not stated in the metadata</p>
+<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: the metadata do not give a cell size.</p>
 <p>Provides pre-event elevation for terrain controls.</p>
 <p><b>Limits:</b> <span>Predates event and terrain may have changed.</span></p>
 <p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=20bb1a7a16744c139022495253c060d4" rel="noopener">www.arcgis.com</a></p>
@@ -180,9 +181,9 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="link">Source: <a href="https://nsidc.org/data/smap/data" rel="noopener">nsidc.org</a></p>
 </article>
 <article class="ds"><h4>NOAA MRMS QPE 24-Hour Pass 2</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Likely fits</span></div>
+<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
 <p class="src"><span>Planetary Computer</span> · <span>2022 to present</span></p>
-<p class="one likely">Likely fit: spatial detail not stated in the metadata</p>
+<p class="one likely">Check the detail: the metadata do not give a cell size.</p>
 <p>Daily rolling rainfall is a potential alternative.</p>
 <p><b>Limits:</b> <span>Verify July 2022 scenes and spatial resolution.</span></p>
 <p class="link">Source: <a href="https://planetarycomputer.microsoft.com/dataset/noaa-mrms-qpe-24h-pass2" rel="noopener">planetarycomputer.microsoft.com</a></p>
