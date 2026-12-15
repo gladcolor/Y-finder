@@ -124,7 +124,11 @@ def test_welcome_offers_one_finished_example_and_a_mixed_demo_grid():
     import json
     cases = {c["id"]: c for c in json.loads((ROOT / "static" / "demos" / "index.json").read_text(encoding="utf-8"))["cases"]}
     example = re.search(r"const EXAMPLE_DEMO = '([a-z_]+)'", JS)[1]
-    assert example in cases and cases[example].get("group") is None   # a plain question, not a Yale case
+    assert example in cases and cases[example].get("group") != "yale"   # anyone's question, not a Yale case
+    recs = [e for s in json.loads((ROOT / "static" / "demos" / f"{example}.json").read_text(encoding="utf-8"))["steps"]
+            for e in s.get("events") or [] if e["type"] == "recommendations"]
+    fits = [p["fit"]["overall"] for p in recs[-1]["picks"]]
+    assert fits.count("good") >= 2 and not {"poor", "partial"} & set(fits)   # it shows what a good answer looks like
     featured = re.findall(r"'([a-z_]+)'", re.search(r"const FEATURED = \[([^\]]+)\]", JS)[1])
     groups = [cases[i].get("group") for i in featured]
     assert len(featured) == 6 and all(i in cases for i in featured) and example not in featured

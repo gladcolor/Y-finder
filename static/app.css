@@ -64,7 +64,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   animation: spin .8s linear infinite; }
 .refined-tag { display: block; font-size: 10px; opacity: .75; margin-bottom: 4px; }
 .rough-examples .example { text-align: left; font-size: 12px; }
-.welcome-tour { margin-top: 12px; font-size: 12px; }
+.welcome-example.welcome-tour { margin: 2px 0 0; }
 .welcome-example { margin: 12px 0 2px; font-size: 13px; line-height: 1.5; }
 .welcome-example .linkbtn { font-weight: 600; margin-right: 6px; }
 .takeaway { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
@@ -153,6 +153,8 @@ body.collapsed .stepper { display: none; }
 .matrix tbody tr:hover td { background: #f7f9fc; }
 .matrix td:first-child { text-align: left; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; color: var(--navy-2); }
 .matrix .fitdot { display: inline-block; }
+.dot-key { display: flex; flex-wrap: wrap; gap: 3px 14px; padding: 7px 12px; border-top: 1px solid #edf0f5; font-size: 11.5px; color: var(--ink-2); }
+.dot-key span { display: inline-flex; align-items: center; gap: 5px; }
 .tb { margin: 4px 0 2px; position: relative; padding-top: 15px; }
 .timebar { display: block; width: 100%; height: 16px; }
 .tb-l { position: relative; height: 14px; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
@@ -712,6 +714,7 @@ body.wide.hist-open .hist { display: flex; }
   .seg.basemap-grid button { min-height: 34px; padding: 6px 4px; }
   .pill { padding: 8px 13px; }
   .chips button, .demo-chips button, .themes button { padding: 6px 12px; }
+  .demo-head.finished :is(.who, .based) { display: none; } /* the question and answer come first on a small screen */
   .demo-ctl select { font-size: 16px; }  /* under 16 px, iOS zooms the page on focus */
   .btn { padding-top: 6px; padding-bottom: 6px; }
 }

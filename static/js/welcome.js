@@ -38,8 +38,7 @@
     if (tourStep === 2) { const row = directionChips('', false); $$('button', row).forEach((b) => { b.disabled = true; b.tabIndex = -1; }); pic.appendChild(row); }
   }
   function openTour() { if (state.busy) return; $('#dlg').close(); tourStep = 0; showTourStep(); $('#tour').showModal(); }
-  function closeTour() { local.set('yf_tour_seen', '1'); $('#tour').close(); }
-  $('#tour').addEventListener('cancel', () => local.set('yf_tour_seen', '1'));
+  function closeTour() { $('#tour').close(); }
   $('#tourSkip').onclick = closeTour; $('#tourBack').onclick = () => { tourStep--; showTourStep(); };
   $('#tourNext').onclick = () => { if (tourStep === 3) closeTour(); else { tourStep++; showTourStep(); } };
   $('#tourDemo').onclick = () => { closeTour(); playDemo('refine_student'); };
@@ -49,7 +48,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const DEMO_THEMES = [['health', 'Health'], ['environment', 'Environment'], ['society', 'Cities and society'], ['history', 'History and culture']];
   // One finished answer a new visitor can open: a plain question with datasets, map layers and a stated limitation.
-  const EXAMPLE_DEMO = 'ky_landslides';
+  const EXAMPLE_DEMO = 'catalog_kenya';
   // Six demos up front, mixed: plain questions, public catalogs and two Yale research cases. Missing ids are skipped.
   const FEATURED = ['beijing_olympics', 'catalog_arizona', 'yale_trees', 'catalog_aletsch', 'mobility_health', 'yale_dura'];
   async function loadDemos() {
@@ -111,10 +110,11 @@
     let demo;
     try { demo = await getJSON(`static/demos/${encodeURIComponent(id)}.json?v=${window.YF_VERSION || ''}`); } catch { toast('Demo not found.'); return; }
     newConversation(); convStart(demo.title, { demo: id });
+    state.holdTop = !!opt.example; // an example stays at its question and main answer, also when map layers arrive later
     state.busy = true; $('#btnSend').disabled = true; $('#welcome').hidden = true; countStep('example_opened');
     // The finished example opens at once ("skip to the end"); the saved replay speed is left as it was.
     state.demo = { stop: false, speed: opt.example ? 100 : +(store.get('yf_demo_speed') || 2), example: !!opt.example };
-    const head = document.createElement('div'); head.className = 'demo-head';
+    const head = document.createElement('div'); head.className = opt.example ? 'demo-head finished' : 'demo-head';
     const based = demo.program && safeUrl(demo.program_url) ? `<div class="based">Based on <a href="${esc(safeUrl(demo.program_url))}" target="_blank" rel="noopener">${esc(demo.program)}</a>${demo.based_on ? ': ' + esc(demo.based_on) : ''}</div>` : '';
     head.innerHTML = `<div class="field">Demo · ${esc(demo.field)}</div><h3>${esc(demo.title)}</h3><div class="who">${esc(demo.who)}</div>${based}
       <div class="demo-ctl" title="Recorded ${esc(demo.recorded)}"><label>Replay <select id="demoSpeed" aria-label="Replay speed">${[1, 2, 4, 100].map((v) => `<option value="${v}"${v === state.demo.speed ? ' selected' : ''}>${v === 100 ? 'skip to the end' : v === 1 ? 'at 1x' : `at ${v}x`}</option>`).join('')}</select></label>
@@ -182,7 +182,8 @@
       const end = document.createElement('div'); end.className = 'demo-end';
       end.textContent = state.demo.stop ? 'Demo stopped. Keep asking from here.' : state.demo.example
         ? 'Finished example. See Data for each dataset\'s fit and limits, or ask your own question.' : 'Demo done. Ask a follow-up; it continues live.';
-      msgs.appendChild(end); scrollChat();
+      if (state.demo.example && !state.demo.stop) head.after(end); else msgs.appendChild(end); // the example is read from the top
+      scrollChat();
       const ctl = head.querySelector('.demo-ctl');  // the speed buttons only work while it plays
       if (ctl) {
         ctl.innerHTML = '<button type="button" class="linkbtn" title="Play the recording again from the start">Replay this demo</button>';

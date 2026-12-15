@@ -319,17 +319,19 @@ def style_checks(page):
 
 
 def refine_checks(browser, base, errors):
-    """Real UI actions against faked streams, plus a genuinely first-visit tour."""
+    """Real UI actions against faked streams, plus the tour on a genuine first visit."""
     from tests.test_refine import version
     shots = Path(os.environ.get('YFINDER_REFINE_SHOTS', ROOT / 'runtime' / 'refine_check'))
     shots.mkdir(parents=True, exist_ok=True)
     ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, reduced_motion='reduce')
     ctx.add_init_script("sessionStorage.setItem('yf_demo_speed', '100')")
     page = ctx.new_page(); page.on('pageerror', lambda e: errors.append('refine: ' + str(e)))
-    page.goto(base); page.wait_for_selector('#tour[open]')
-    check(page.locator('#tour').is_visible(), 'tour appears on a first visit')
-    page.click('#tourSkip'); page.reload(); page.wait_for_selector('#refineToggle')
-    check(not page.locator('#tour').is_visible(), 'Skip closes tour and reload keeps it closed')
+    page.goto(base); page.wait_for_selector('#refineToggle'); page.wait_for_timeout(1500)
+    check(not page.locator('#tour').is_visible(), 'the tour does not cover the page on a first visit')
+    page.click('#takeTour')
+    check(page.locator('#tour').is_visible(), 'Take the tour opens it')
+    page.click('#tourSkip')
+    check(not page.locator('#tour').is_visible(), 'Skip closes the tour')
     graph = dict(question='How does canopy relate to heat in Connecticut?', outcome='heat', edges=[{'source':'trees','target':'heat'}],
                  nodes=[dict(id='trees', label='Tree canopy', role='source', core=True), dict(id='heat', label='Heat', role='sink', core=True)])
     chat_requests = []; refine_requests = []
@@ -716,7 +718,7 @@ def welcome_checks(browser, base, errors, local):
     page.wait_for_timeout(1500)
     first = [u for u in scripts if LAZY.search(u)]
     check(not first and any("cytoscape" in u for u in scripts), f"the first load skips the graph layout scripts ({first})")
-    check(page.locator("#seeExample").inner_text() == "See a finished example" and "Kentucky" in page.locator("#exampleWhat").inner_text()
+    check(page.locator("#seeExample").inner_text() == "See a finished example" and "Kenya" in page.locator("#exampleWhat").inner_text()
           and page.locator("#welcome").is_visible() and page.locator(".msg.bot").count() == 0,
           "the welcome screen stays as it is and offers one finished example")
     page.wait_for_timeout(300)
@@ -725,10 +727,17 @@ def welcome_checks(browser, base, errors, local):
     page.wait_for_selector(".demo-end", timeout=180_000)
     page.wait_for_function("!YF.state.busy")
     check(page.locator(".demo-end").inner_text().startswith("Finished example") and page.locator(".takeaway").count() == 1
-          and page.evaluate("YF.state.picks.length > 0 && YF.state.picks.some(p => ['partial', 'poor'].includes(p.fit?.overall))")
+          and page.evaluate("YF.state.picks.filter(p => p.fit?.overall === 'good').length >= 2 && YF.state.picks.some(p => p.fit?.overall === 'likely')")
           and page.evaluate("sessionStorage.getItem('yf_demo_speed')") is None,
           "the example opens complete, with datasets and their limits, without changing the replay speed")
     page.wait_for_function("YF.state.layers.size > 0", timeout=60_000)
+    page.wait_for_timeout(1500)   # map layers arrive after the text and must not move the chat
+    check(page.evaluate("document.querySelector('#tab-chat').scrollTop") == 0 and page.locator(".msg.user").first.is_visible(),
+          "the example opens at its question, not at the end of the conversation")
+    check(not page.locator("#tour").is_visible(), "the tour does not open by itself")
+    page.click(".tabs button[data-tab=data]")
+    key = page.locator(".dot-key").inner_text()
+    check("Fits" in key and "needs a check" in key and "Does not fit" not in key, f"the table explains the dots it shows ({key!r})")
     page.wait_for_function("!!window.cytoscapeDagre", timeout=60_000)
     page.click(".tabs button[data-tab=frame]")
     page.select_option("#layoutSel", "cola")

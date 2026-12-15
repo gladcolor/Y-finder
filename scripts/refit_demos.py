@@ -4,12 +4,14 @@ Only "overall" and "overall_reason" change: the stored area, time and detail lab
 in yfinder/fit.py (overall()) decides the overall label from them and the demo's scope at that point of the
 recording; for "Fits, needs a check" (overall "likely") its reason says what to check, worded from the dataset's own
 metadata (the pick's; for a refinement check's best source, the same dataset's pick in the recording or its curated
-card). Every other byte of a recording stays the same (the files are one compact JSON line).
+card). One old time wording, "Covers 2022 of your 2022 window", is replaced with the dates behind it when the label
+stays the same. Every other byte of a recording stays the same (the files are one compact JSON line).
 
 Usage: python scripts/refit_demos.py [--check]
 --check only reports what would change and exits 1 if any recording is out of date.
 """
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -49,6 +51,12 @@ def _meta(owner: dict, known: dict | None = None) -> dict:
 def refit(f: dict, scope, owner: dict, changes: Counter, known: dict | None = None) -> None:
     if not isinstance(f, dict) or not all(isinstance(f.get(k), dict) for k in fit.DIMS):
         return
+    t = f["time"]
+    if re.fullmatch(r"Covers (.+) of your \1 window", t.get("reason") or "") and isinstance(scope, dict):
+        new = fit.check_time(owner, scope)
+        if new["label"] == t.get("label") and new["reason"] != t["reason"]:
+            t["reason"] = new["reason"]
+            changes["dates spelled out"] += 1
     before = f.get("overall")
     label, reason = fit.overall(f, scope if isinstance(scope, dict) else {}, _meta(owner, known))
     if label != before:

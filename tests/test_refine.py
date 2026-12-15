@@ -213,7 +213,7 @@ def test_static_toggle_tour_and_history():
     js = front_end_js()
     html = (root / 'static/index.html').read_text(encoding='utf-8')
     assert "local.get('yf_refine') !== '0'" in js
-    assert "local.get('yf_tour_seen')" in js and '!window.YF_TEST' in js and '!lastConv' in js and '!wtok' in js
+    assert 'yf_tour_seen' not in js and "$('#takeTour').onclick = openTour" in js  # the tour opens when asked for, never by itself
     assert "if (t.r)" in js and 'handleRefine(ev, card)' in js
     assert '<dialog id="tour"' in html and 'id="tourRefine" type="checkbox"' in html
 

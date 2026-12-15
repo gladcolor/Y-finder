@@ -84,3 +84,25 @@ def test_public_catalog_demo_has_harvested_data_on_the_map(path):
     for layer in d['final_state']['layers']:
         if layer['kind'] == 'geojson':
             assert layer['id'] in d['layers'], 'final vector layer missing from the replay'
+
+
+def test_old_time_wording_is_replaced_only_when_the_label_stays():
+    from collections import Counter
+    from scripts import refit_demos
+    def pick(t0, t1):
+        return {"t0": t0, "t1": t1, "fit": {"extent": {"label": "good", "reason": "Covers your study area"}, "overall": "partial",
+                "time": {"label": "partial", "reason": "Covers 2022 of your 2022 window"}, "resolution": {"label": "good", "reason": "ok"}}}
+    scope = {"time_start": "2022-06-01", "time_end": "2022-08-31"}
+    p, n = pick("2022-07-25", "2022-11-30"), Counter()
+    refit_demos.refit(p["fit"], scope, p, n)
+    assert p["fit"]["time"] == {"label": "partial", "reason": "Covers 25 July to 31 August 2022 of your June to August 2022 window"}
+    assert n["dates spelled out"] == 1
+    q = pick("2022-01-01", "2022-12-31")   # now a full fit: a recorded label is never changed here
+    refit_demos.refit(q["fit"], scope, q, Counter())
+    assert q["fit"]["time"] == {"label": "partial", "reason": "Covers 2022 of your 2022 window"}
+
+
+def test_no_recording_says_it_covers_its_own_window_in_part():
+    import re
+    for f in (Path(__file__).resolve().parent.parent / "static" / "demos").glob("*.json"):
+        assert not re.search(r'Covers ([^"]+?) of your \1 window', f.read_text(encoding="utf-8")), f.name

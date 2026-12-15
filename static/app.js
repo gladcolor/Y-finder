@@ -34,8 +34,10 @@
 
   // ------------------------------------------------------------------ chat
 
-  function scrollChat() { const t = $('#tab-chat'); t.scrollTop = t.scrollHeight; }
+  // state.holdTop: a finished example is read from its question down; the reader's next message follows the chat again
+  function scrollChat() { if (state.holdTop) return; const t = $('#tab-chat'); t.scrollTop = t.scrollHeight; }
   function userMsg(text, tag) {
+    if (!state.demo) state.holdTop = false;
     $('#welcome').hidden = true;
     const d = document.createElement('div'); d.className = 'msg user'; d.textContent = text; msgs.appendChild(d); scrollChat();
     state.lastUserText = text;
@@ -143,6 +145,7 @@
     return row;
   }
   function refineCard(request) {
+    if (!state.demo) state.holdTop = false;
     $('#welcome').hidden = true;
     const el = document.createElement('div'); el.className = 'msg bot refine-card';
     el.innerHTML = `<div class="refine-heading"><b>${esc(REFINE_HEADS[request.direction] || 'Refined versions of your question')}</b><span class="refine-cost small muted"></span></div>
@@ -415,11 +418,15 @@
     const sb = state.scope?.bbox; const b = sb ? [Math.min(w, sb[0]), Math.min(s, sb[1]), Math.max(e, sb[2]), Math.max(n, sb[3])] : p.bbox;
     fit(b); toast(`Pink box: area covered by ${p.title}`);
   }
+  const DOT_KEY = { good: 'Fits', likely: 'Fits, needs a check', partial: 'Partly fits', poor: 'Does not fit', unknown: 'Not listed' };
   function renderMatrix(ps) {
     if (!ps.length) { $('#matrix').innerHTML = ''; return; }
     const cell = (x) => `<td title="${esc(dimText(x))}"><span class="fitdot ${esc(x?.label || 'unknown')}"></span></td>`;
+    // what the dots mean, in words: only the kinds shown in this table
+    const shown = new Set(ps.flatMap((p) => [p.fit.extent, p.fit.time, p.fit.resolution, { label: p.fit.overall }].map((x) => x?.label || 'unknown')));
+    const dotKey = `<div class="dot-key">${Object.entries(DOT_KEY).filter(([k]) => shown.has(k)).map(([k, t]) => `<span><i class="fitdot ${k}"></i>${t}</span>`).join('')}</div>`;
     $('#matrix').innerHTML = `<table class="matrix"><thead><tr><th>Dataset</th><th>Area</th><th>Time</th><th>Detail</th><th title="Overall fit: the weakest of area, time and detail. A hollow dot: fits, needs a check (the metadata leave out something your study asks for)">Fit</th><th>Access</th></tr></thead><tbody>${
-      ps.map((p) => `<tr><td data-ref="${esc(p.ref)}" title="${esc(p.title)}">${esc(p.title)}</td>${cell(p.fit.extent)}${cell(p.fit.time)}${cell(p.fit.resolution)}${cell({ label: p.fit.overall, reason: p.fit.overall === 'likely' ? `${fitLabel.likely}. ${p.fit.overall_reason || ''}` : fitLabel[p.fit.overall] })}<td>${badge(p.fit.access?.label || 'unknown', { open: 'Open', yale: 'Yale', request: 'Reg.', paid: 'Paid' }[p.fit.access?.label] || '?', p.fit.access?.reason)}</td></tr>`).join('')}</tbody></table>`;
+      ps.map((p) => `<tr><td data-ref="${esc(p.ref)}" title="${esc(p.title)}">${esc(p.title)}</td>${cell(p.fit.extent)}${cell(p.fit.time)}${cell(p.fit.resolution)}${cell({ label: p.fit.overall, reason: p.fit.overall === 'likely' ? `${fitLabel.likely}. ${p.fit.overall_reason || ''}` : fitLabel[p.fit.overall] })}<td>${badge(p.fit.access?.label || 'unknown', { open: 'Open', yale: 'Yale', request: 'Reg.', paid: 'Paid' }[p.fit.access?.label] || '?', p.fit.access?.reason)}</td></tr>`).join('')}</tbody></table>${dotKey}`;
     $$('#matrix td[data-ref]').forEach((td) => { td.onclick = () => {
       const c = $$('.dcard').find((x) => x.dataset.ref === td.dataset.ref);
       if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.animate([{ boxShadow: '0 0 0 3px #286dc0' }, { boxShadow: 'none' }], { duration: 1400 }); }
@@ -1024,7 +1031,7 @@
   $$('.tabs button').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
   function autosize() { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; }
   $('#q').addEventListener('input', autosize);
-  if (innerWidth <= 720) $('#q').placeholder = 'Ask about data for your question'; // fits the one-line box on a phone
+  if (innerWidth <= 720) $('#q').placeholder = 'Ask a question'; // fits one line beside the Refine switch, on a narrow phone too
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($('#q').value); } });
   $('#ask').onsubmit = (e) => { e.preventDefault(); send($('#q').value); };
   // The map container changes size with the panel; keep the same place in view.
@@ -1222,7 +1229,6 @@
   }).catch(() => { state.sid = ''; store.set('yf_sid', ''); });
 
   const opening = new URLSearchParams(location.search);
-  if (!local.get('yf_tour_seen') && !lastConv && !state.sid && !wtok && !opening.has('p') && !opening.has('session') && !opening.has('demo') && !opening.has('watch') && !window.YF_TEST && !opening.has('test')) openTour();
   if (opening.has('demo') && !sharedProject) playDemo(opening.get('demo'));
   // A followed link to a dataset, catalog card, paper or cited page counts once per page load as source_opened.
   const onSource = (e) => {
