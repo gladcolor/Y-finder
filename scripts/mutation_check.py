@@ -47,6 +47,8 @@ MUTANTS += ['series_key_merges_products', 'versions_dropped', 'oldest_version_st
 MUTANTS += ['frequency_hint_ignored', 'vector_check_text_missing', 'accents_not_folded']
 # Licensed cards: at most two among open results, no request to a domain that forbids automated reading, no price figure.
 MUTANTS += ['local_language_hint_lost']
+# Facts from a title or a map service: a title never makes a poor fit, and a private address is never read.
+MUTANTS += ['title_year_makes_poor', 'service_facts_private_host']
 MUTANTS += ['licensed_cap_ignored', 'licensed_floor_ignored', 'blocked_domain_fetched', 'price_figure_passes']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
@@ -99,6 +101,7 @@ for names, files in [
     ('frequency_hint_ignored vector_check_text_missing', 'test_fit'),
     ('accents_not_folded', 'test_search_lists'),
     ('local_language_hint_lost', 'test_local_language'),
+    ('title_year_makes_poor service_facts_private_host', 'test_clues'),
     ('licensed_cap_ignored licensed_floor_ignored blocked_domain_fetched price_figure_passes', 'test_licensed'),
 ]:
     for name in names.split():

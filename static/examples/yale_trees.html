@@ -122,42 +122,42 @@ footer { font-size: 13px; color: var(--muted); margin-top: 30px; border-top: 1px
 <p class="muted">Fit compares each dataset with the scope above: its area, years and level of detail.</p>
 <h3>Core data</h3>
 <article class="ds"><h4>USGS Landsat 8 Level 2, Collection 2, Tier 1</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span></div>
 <p class="src"><span>Earth Engine</span> · <span>30 m</span> · <span>2013 to present</span></p>
-<p class="one likely">Check the detail: the data come in 30 m cells; confirm they are fine enough to sum by census block group.</p>
+<p class="one good">Fits your area, time and detail</p>
 <p>Compute summer daytime surface temperature for each year and block group.</p>
 <p><b>Limits:</b> <span>Thermal measurements are coarser than their 30 m output grid; clouds and observation dates limit comparisons.</span></p>
 <p class="link">Source: <a href="https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC08_C02_T1_L2" rel="noopener">developers.google.com</a></p>
 </article>
 <article class="ds"><h4>CT ECO (UConn): orthophotos, lidar, land cover</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span></div>
 <p class="src"><span>Curated</span> · <span>50 cm</span> · <span>1934 to present</span></p>
-<p class="one likely">Check the detail: the data come in 50 cm cells; confirm they are fine enough to sum by census block group.</p>
+<p class="one good">Fits your area, time and detail</p>
 <p>Use suitable dated canopy or high-resolution imagery to estimate gaps along streets.</p>
 <p><b>Limits:</b> <span>Check acquisition dates and canopy product availability; individual images are snapshots rather than annual data.</span></p>
 <p class="link">Source: <a href="https://cteco.uconn.edu" rel="noopener">cteco.uconn.edu</a></p>
 </article>
 <h3>Supporting data</h3>
 <article class="ds"><h4>New Haven street tree inventory (Yale Urban Resources Initiative)</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span><span class="badge request">Registration</span></div>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span><span class="badge request">Registration</span></div>
 <p class="src"><span>Curated</span> · <span>Ongoing inventory</span></p>
-<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does.</p>
+<p class="one good">Fits your area, time and detail</p>
 <p>Validate street tree locations and potential planting gaps with URI.</p>
 <p><b>Limits:</b> <span>Inventory dates and completeness are unknown; tree points alone do not measure canopy area or plantable sites.</span></p>
 <p class="link">Source: <a href="https://uri.yale.edu/maps/street-tree-inventory-map" rel="noopener">uri.yale.edu</a></p>
 </article>
 <article class="ds"><h4>TIGER/Line and cartographic boundary files</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
+<div class="badges"><span class="badge good"><span class="fitdot good"></span>Fits</span></div>
 <p class="src"><span>Curated</span> · <span>Annual</span></p>
-<p class="one likely">Check the detail: these are mapped features with no stated precision; they can be summed by census block group, but confirm how precisely they are placed.</p>
+<p class="one good">Fits your area, time and detail</p>
 <p>Use consistent 2020 block groups and street geography for aggregation.</p>
 <p><b>Limits:</b> <span>Neighborhood and block group boundaries do not necessarily coincide.</span></p>
 <p class="link">Source: <a href="https://www.census.gov/geographies/mapping-files.html" rel="noopener">www.census.gov</a></p>
 </article>
 <article class="ds"><h4>Population Change by Neighborhood</h4>
-<div class="badges"><span class="badge likely"><span class="fitdot likely"></span>Fits, needs a check</span></div>
+<div class="badges"><span class="badge partial"><span class="fitdot partial"></span>Partly fits</span></div>
 <p class="src"><span>ArcGIS Online</span></p>
-<p class="one likely">Check the dates: the metadata do not say which years it covers; the source page or a sample file usually does. Check the detail: these are mapped features with no stated precision; they can be summed by census block group, but confirm how precisely they are placed.</p>
+<p class="one partial">Only by town or place; too coarse for block group analysis (unit from its title)</p>
 <p>Identify the four neighborhood boundaries for selecting block groups.</p>
 <p><b>Limits:</b> <span>Check neighborhood names, boundary vintage, and polygon overlap before selection.</span></p>
 <p class="link">Source: <a href="https://www.arcgis.com/home/item.html?id=54b42253ab7f45bda61446bc022b8dc0" rel="noopener">www.arcgis.com</a></p>

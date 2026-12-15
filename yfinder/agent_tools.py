@@ -11,7 +11,7 @@ import math
 import re
 
 from . import catalog as catalog_mod
-from . import countries, downloads, fit, geolibre, handbooks, sources, websearch
+from . import clues, countries, downloads, facts, fit, geolibre, handbooks, sources, websearch
 from .geo import bbox_size_km, clamp_bbox, coverage_fraction, valid_bbox
 from .session import Session, save_layer
 from .verify import _check_web_links, _resolve, _start_link_checks
@@ -783,8 +783,10 @@ def _ui_picks(s: Session) -> list[dict]:
 def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
     node_ids = {n["id"] for n in (s.graph or {}).get("nodes", [])}
     new = []
-    for p in a.get("picks", [])[:14]:
-        meta, how = _resolve(s, p.get("ref"), p.get("title"))
+    resolved = [(p, *_resolve(s, p.get("ref"), p.get("title"))) for p in a.get("picks", [])[:14]]
+    resolved = [(p, dict(meta) if meta else None, how) for p, meta, how in resolved]
+    facts.fill([meta for _, meta, _ in resolved if meta], s.scope)  # dates, cell size and unit from the datasets' own services
+    for p, meta, how in resolved:
         model_meta = {"res_m": p.get("spatial_resolution_m"), "t0": p.get("time_start"), "t1": p.get("time_end"),
                       "region": p.get("coverage")}
         if meta is None:
@@ -793,7 +795,6 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
             filled = True
             from_model = [k for k, v in model_meta.items() if v]
         else:
-            meta = dict(meta)
             filled = False
             from_model = []
             for k, v in model_meta.items():  # fill gaps only; never overwrite catalog metadata
@@ -814,12 +815,13 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
             span = sources.socrata_span(meta["soda"], meta["date_field"])  # the years the table's own dates cover
             if span:
                 meta.update(t0=span[0], t1=span[1], time=f"{span[0]} to {span[1]} (dates in the table)")
+        meta = clues.fill(meta)
         f = fit.assess(meta, s.scope, _question(s))
         new.append({
             "ref": p.get("ref"), "title": meta.get("title") or p.get("title"), "url": meta.get("url") or "",
             "source": meta.get("source") or ("Web" if how == "web" else ""), "provider": meta.get("provider") or "",
             "access": meta.get("access") or "", "access_class": meta.get("access_class") or "",
-            "time": meta.get("time") or "", "resolution": catalog_mod.fmt_res(meta.get("res_m")), "unit": meta.get("unit") or "",
+            "time": meta.get("time") or clues.period(meta), "said": meta.get("said") or {}, "resolution": catalog_mod.fmt_res(meta.get("res_m")), "unit": meta.get("unit") or "",
             "factors": [x for x in p.get("factors", []) if x in node_ids], "role": p.get("role", "supporting"),
             "why": p.get("why", ""), "limitations": p.get("limitations", ""), "fit": f, "verified": how,
             "metadata_from_model": filled, "yale_note": meta.get("yale_note") or "",

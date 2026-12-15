@@ -11,6 +11,7 @@ os.environ.setdefault("YFINDER_WARM", "0")  # no index warm-up thread; tests cal
 os.environ.setdefault("YFINDER_PREVIEWS", "0")  # no background network calls; tests run previews.build directly
 os.environ.setdefault("YFINDER_BROWSER", "0")  # no headless browser in tests; they fake browser.find
 os.environ.setdefault("YFINDER_LINKCHECK", "0")  # recommend_data does not open web links in tests
+os.environ.setdefault("YFINDER_SERVICE_FACTS", "0")  # nor reads a dataset's map service for its dates and detail
 os.environ.setdefault("YFINDER_TABLE_SPANS", "0")  # nor asks open data portals for a table's years
 os.environ.setdefault("YFINDER_EXPLORE_MODEL", "0")  # exploration never calls the model in tests
 os.environ.setdefault("YFINDER_EXPLORE_NAMES", "0")  # nor the reverse geocoder
@@ -463,6 +464,14 @@ if MUTANT:
     elif MUTANT == 'local_language_hint_lost':
         from yfinder import agent_tools as _at
         _at.local_search_hint = lambda scope: None
+    elif MUTANT == 'title_year_makes_poor':
+        from yfinder import fit as _fit
+        _said = _fit._from_model
+        _fit._from_model = lambda meta, keys, what, out: dict(_said(meta, keys, what, out), label=out["label"])
+    elif MUTANT == 'service_facts_private_host':
+        import types
+        from yfinder import facts as _facts
+        _facts.services = types.SimpleNamespace(public_url=lambda *a, **k: True)
     elif MUTANT == 'licensed_floor_ignored':
         from yfinder import licensed as _lic
         _lic.MIN_ANY = 0.0

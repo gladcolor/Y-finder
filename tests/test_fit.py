@@ -122,9 +122,9 @@ def test_dimension_not_asked_does_not_block_good():
 
 def test_likely_names_every_open_dimension_and_unit_comparison():
     tracts = {"bbox": NEW_HAVEN, "time_start": "2020", "time_end": "2020", "unit_of_analysis": "census tract"}
-    f = fit.assess({"region": "Connecticut", "res_m": 30}, tracts)
+    f = fit.assess({"region": "Connecticut", "res_m": 1000}, tracts)
     assert f["overall"] == "likely"
-    assert f["overall_reason"] == (fit.CHECK_DATES + " Check the detail: the data come in 30 m cells; confirm they are "
+    assert f["overall_reason"] == (fit.CHECK_DATES + " Check the detail: the data come in 1 km cells; confirm they are "
                                    "fine enough to sum by census tract.")
     f = fit.assess({"region": "Connecticut"}, tracts)
     assert f["overall_reason"] == (fit.CHECK_DATES + " Check the detail: the metadata do not say how detailed it is; "
@@ -216,10 +216,10 @@ TRACTS = {"bbox": NEW_HAVEN, "time_start": "2020", "time_end": "2020", "unit_of_
 
 
 def test_each_unstated_dimension_gets_its_own_check():
-    f = fit.assess({"res_m": 30, "t0": 2020, "t1": 2020}, TRACTS)  # no area listed
+    f = fit.assess({"res_m": 1000, "t0": 2020, "t1": 2020}, TRACTS)  # no area listed
     assert f["overall"] == "likely" and f["overall_reason"] == (
         "Check the area: the metadata give no extent; confirm it covers your study area. Check the detail: the data come "
-        "in 30 m cells; confirm they are fine enough to sum by census tract.")
+        "in 1 km cells; confirm they are fine enough to sum by census tract.")
     f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, "type": "Raster / imagery"}, TRACTS)
     assert f["overall_reason"] == "Check the detail: the metadata do not give a cell size."
     f = fit.assess({"region": "Connecticut", "t0": 2020, "t1": 2020, "type": "Table"}, TRACTS)

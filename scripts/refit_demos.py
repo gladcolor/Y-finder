@@ -1,16 +1,20 @@
 """Recompute the overall fit label in the recorded demos (static/demos/*.json), offline.
 
-Only "overall" and "overall_reason" change: the stored area, time and detail labels stay as recorded, and the rule
-in yfinder/fit.py (overall()) decides the overall label from them and the demo's scope at that point of the
+The area, time and detail labels stay as recorded, except one recorded as "unknown" that the current rules settle from
+the dataset's own metadata, title or description (yfinder/clues.py); the rule in yfinder/fit.py (overall()) decides the overall label from them and the demo's scope at that point of the
 recording; for "Fits, needs a check" (overall "likely") its reason says what to check, worded from the dataset's own
 metadata (the pick's; for a refinement check's best source, the same dataset's pick in the recording or its curated
 card). One old time wording, "Covers 2022 of your 2022 window", is replaced with the dates behind it when the label
 stays the same. Every other byte of a recording stays the same (the files are one compact JSON line).
 
+A recording keeps only part of a harvested card; with YFINDER_CATALOG_INDEX set, the full card is read from that index
+(needed only to settle more labels, not for --check).
+
 Usage: python scripts/refit_demos.py [--check]
 --check only reports what would change and exits 1 if any recording is out of date.
 """
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -24,6 +28,7 @@ from yfinder.config import DATA_DIR  # noqa: E402
 from yfinder.geo import parse_resolution_m  # noqa: E402
 
 DEMOS = ROOT / "static" / "demos"
+KEEP = {"refine_student", "yale_streams", "yale_familyforest"}  # their answers say which details were unknown
 CURATED: dict = {}  # catalog id -> card (yfinder/data/catalog.json), read once by main()
 
 
@@ -48,7 +53,27 @@ def _meta(owner: dict, known: dict | None = None) -> dict:
     return title
 
 
-def refit(f: dict, scope, owner: dict, changes: Counter, known: dict | None = None) -> None:
+def _card(owner: dict, known: dict | None) -> dict:
+    """The card to judge with: ours, the harvested one from a local index, or what the recording kept of it."""
+    ref = str(owner.get("ref") or "")
+    if ref in CURATED:
+        return CURATED[ref]
+    index = os.environ.get("YFINDER_CATALOG_INDEX")
+    if index and Path(index).exists():
+        import sqlite3
+        item = re.search(r"arcgis\.com/home/item\.html\?id=([0-9a-f]{32})", ref)
+        with sqlite3.connect(index) as db:
+            for i in [ref] + ([f"hub:{item[1]}", f"agol:{item[1]}"] if item else []):
+                row = db.execute("select payload from cards where id = ?", (i,)).fetchone()
+                if row:
+                    return json.loads(row[0])
+    kept = {k: owner[k] for k in ("title", "time", "t0", "t1", "unit", "bbox", "url", "data_type") if owner.get(k)}
+    if owner.get("resolution"):
+        kept["res_m"] = parse_resolution_m(owner["resolution"])
+    return {**kept, **_meta(owner, known)}
+
+
+def refit(f: dict, scope, owner: dict, changes: Counter, known: dict | None = None, settle: bool = True) -> None:
     if not isinstance(f, dict) or not all(isinstance(f.get(k), dict) for k in fit.DIMS):
         return
     t = f["time"]
@@ -57,8 +82,20 @@ def refit(f: dict, scope, owner: dict, changes: Counter, known: dict | None = No
         if new["label"] == t.get("label") and new["reason"] != t["reason"]:
             t["reason"] = new["reason"]
             changes["dates spelled out"] += 1
+    meta = _meta(owner, known)
+    if settle and isinstance(scope, dict) and any(f[k].get("label") == "unknown" for k in fit.DIMS):
+        card = _card(owner, known)
+        if owner.get("data_type") == "table":
+            card = {"data_type": "table", **card}
+        now = fit.assess({**card, "title": card.get("title") or owner.get("title")}, scope)
+        for k in fit.DIMS:
+            if f[k].get("label") == "unknown" and now[k]["label"] != "unknown":
+                f[k] = {**{x: v for x, v in f[k].items() if x == "hint"}, **now[k]}
+                changes[f"{k} settled"] += 1
+            elif f[k].get("label") == "unknown" and now[k].get("check"):
+                f[k] = now[k]
     before = f.get("overall")
-    label, reason = fit.overall(f, scope if isinstance(scope, dict) else {}, _meta(owner, known))
+    label, reason = fit.overall(f, scope if isinstance(scope, dict) else {}, meta)
     if label != before:
         changes[f"{before} -> {label}"] += 1
     elif reason != f.get("overall_reason", ""):
@@ -70,14 +107,15 @@ def refit(f: dict, scope, owner: dict, changes: Counter, known: dict | None = No
         f.pop("overall_reason", None)
 
 
-def refit_needs(needs, scope, changes: Counter, known: dict) -> None:
+def refit_needs(needs, scope, changes: Counter, known: dict, settle: bool = True) -> None:
     for n in needs or []:
         best = (n or {}).get("best")
         if isinstance(best, dict):
-            refit(best.get("fit"), scope, best, changes, known)
+            refit(best.get("fit"), scope, best, changes, known, settle)
 
 
 def refit_demo(d: dict, changes: Counter) -> None:
+    settle = d.get("id") not in KEEP
     known = {p.get("ref"): p["meta"] for st in d.get("steps") or [] for e in st.get("events") or []
              if e.get("type") == "recommendations" for p in e.get("picks") or [] if isinstance(p.get("meta"), dict)}
     scope = None
@@ -88,15 +126,15 @@ def refit_demo(d: dict, changes: Counter) -> None:
                 scope = e.get("scope")
             elif kind == "recommendations":
                 for p in e.get("picks") or []:
-                    refit(p.get("fit"), scope, p, changes, known)
+                    refit(p.get("fit"), scope, p, changes, known, settle)
             elif kind == "refine_check":
-                refit_needs(e.get("needs"), e.get("scope"), changes, known)
+                refit_needs(e.get("needs"), e.get("scope"), changes, known, settle)
     final = d.get("final_state") or {}
     for p in final.get("picks") or []:
-        refit(p.get("fit"), final.get("scope"), p, changes, known)
+        refit(p.get("fit"), final.get("scope"), p, changes, known, settle)
     for r in (final.get("refines") or {}).values():
         for c in ((r or {}).get("checks") or {}).values():
-            refit_needs((c or {}).get("needs"), (c or {}).get("scope"), changes, known)
+            refit_needs((c or {}).get("needs"), (c or {}).get("scope"), changes, known, settle)
 
 
 def main(check: bool = False) -> int:

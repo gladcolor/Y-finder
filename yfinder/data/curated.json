@@ -52,7 +52,7 @@
    "time": "Annual",
    "t0": 2007,
    "t1": null,
-   "unit": "Polygon, line",
+   "unit": "Census block, block group, tract, town, county and state boundaries; roads",
    "res_m": null,
    "type": "Vector",
    "yale_note": ""

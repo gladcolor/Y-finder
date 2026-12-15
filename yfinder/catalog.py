@@ -284,6 +284,15 @@ def meaning_only(query: str) -> bool:
     return bool(re.search(r"[^\W\d_a-z]", fold(query)))
 
 
+
+def _fit_weight(f: dict) -> float:
+    """How much the fit moves a search result. Matching years or detail earn nothing while the area is unknown: a
+    table "by census tract" may be another state's."""
+    w = {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+    e = f["extent"]
+    return min(w, 0.95) if e["label"] == "unknown" and "check" not in e else w  # "check": at least the country is right
+
+
 class Catalog:
     def __init__(self, items: list[dict], meta: dict | None = None):
         self.items = items
@@ -366,7 +375,7 @@ class Catalog:
             it = self.items[i]
             f = fit.assess(it, scope) if scope and it.get("kind", "dataset") == "dataset" else None
             if f:
-                s *= {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+                s *= _fit_weight(f)
             out.append((s, it, f))
         # Re-score a bounded set of FTS candidates using the same query terms. Existing
         # catalog IDF keeps scores comparable and preserves established curated ranking.
@@ -398,7 +407,7 @@ class Catalog:
                 score *= 1.5 if title.startswith(phrase) else 1.2
             f = fit.assess(it, scope) if scope else None
             if f:
-                score *= {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
+                score *= _fit_weight(f)
             out.append((score, it, f))
         out.sort(key=lambda x: -x[0])
         # Paid, licensed and restricted cards (yfinder/licensed.py) show up among open results only as a short note:

@@ -16,7 +16,7 @@ import traceback
 from openai import OpenAI
 
 from . import catalog as catalog_mod
-from . import explore, fit, sources, websearch  # noqa: F401  (sources: tests and scripts patch agent.sources)
+from . import clues, explore, fit, sources, websearch  # noqa: F401  (sources: tests and scripts patch agent.sources)
 from .config import LOG_TURNS, MAX_OUTPUT_TOKENS, MAX_STEPS, MODELS, RUNTIME_DIR, openai_key, turn_cost, WEB_SEARCH_CALL_USD
 from .geo import valid_bbox
 from .geo import parse_resolution_m as geo_parse_res
@@ -212,6 +212,12 @@ def restore(s: Session, b: dict) -> None:
         if not it and p.get("verified") != "search":  # a web page's or the model's values, not catalog metadata
             meta["from_model"] = {k: "web" if p.get("verified") == "web" else "model"
                                   for k in ("t0", "t1", "res_m", "bbox") if meta.get(k)}
+        said = p.get("said") if isinstance(p.get("said"), dict) else {}
+        for k in ("t0", "t1", "res_m", "unit"):  # what the dataset's service, title or description added to the card
+            v = geo_parse_res(p.get("resolution")) if k == "res_m" else p.get(k)
+            if said.get(k) in clues.ORIGINS and v and not (it or {}).get(k):
+                meta[k] = v
+                meta["said"] = {**(meta.get("said") or {}), k: said[k]}
         # fit labels are recomputed by the rules, never taken from the browser
         p.update(fit=fit.assess(meta, s.scope, (s.graph or {}).get("question")), meta=meta, map=mappable(meta) if it else False,
                  verified=p.get("verified") if p.get("verified") in _VERIFIED else "unverified",

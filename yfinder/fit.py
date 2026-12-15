@@ -12,7 +12,7 @@ import datetime as dt
 import math
 import re
 
-from . import countries
+from . import clues, countries
 from .geo import coverage_fraction, region_bbox, valid_bbox
 
 ORDER = {"poor": 0, "partial": 1, "likely": 2, "good": 3}
@@ -112,7 +112,14 @@ def _fmt_res(m: float) -> str:
 
 
 def _from_model(meta: dict, keys: tuple[str, ...], what: str, out: dict) -> dict:
-    """Say so when the values behind a label came from the AI model or a web page, not catalog metadata."""
+    """Say so when the values behind a label came from the title, the description, the dataset's map service, the AI
+    model or a web page, not catalog metadata. A title can name a release or an edition and a description another
+    layer, and a date column may hold something else, so on their own they never make a dataset a poor fit."""
+    said = {(meta.get("said") or {}).get(k) for k in keys} - {None}
+    if said and out["label"] != "unknown":
+        where = next((o for o in clues.ORIGINS if o in said), "description")
+        label = "partial" if out["label"] == "poor" and where != "map service" else out["label"]
+        return {"label": label, "reason": f"{out['reason']} ({what} from its {where})"}
     src = meta.get("from_model")
     if out["label"] == "unknown" or not isinstance(src, dict):
         return out
@@ -130,13 +137,31 @@ def dataset_bbox(meta: dict) -> list[float] | None:
     return region_bbox(meta.get("region") or meta.get("coverage"))
 
 
+def _by_country(meta: dict, sb) -> dict:
+    """A card with a country but no extent (most HDX cards): the country is compared with the study area's."""
+    region = meta.get("region") or meta.get("coverage")
+    land = countries.region_countries(region)
+    if not land:
+        return {"label": "unknown", "reason": "Coverage not listed"}
+    verdict = countries.study_verdict(sb, land[1])
+    if verdict and verdict[0] == "poor":
+        return _from_model(meta, ("region",), "area", {"label": "poor", "reason": f"Covers {land[0]} only; your study area is in {verdict[1]}"})
+    title = clues.words(meta.get("title"))
+    rest = re.sub(re.escape(land[0]), " ", title, flags=re.I)
+    # "Kenya - Subnational Population Statistics" is national; "camps in Cox's Bazar" is one place in the country
+    if not verdict and rest != title and not re.search(r"\b(?:in|of|for|near|around) (?:the )?[A-Z]", rest):
+        return _from_model(meta, ("region",), "area", {"label": "good", "reason": f"A dataset for {land[0]}, where your study area is"})
+    return {"label": "unknown", "reason": f"Data from {land[0]}; its exact area is not listed",
+            "check": f"Check the area: the data are from {land[0]}, but the metadata do not say which part."}
+
+
 def check_extent(meta: dict, scope: dict) -> dict:
     sb = scope.get("bbox")
     if not sb or not valid_bbox(sb):
         return {"label": "unknown", "reason": "No study area set yet"}
     db = dataset_bbox(meta)
     if not db:
-        return {"label": "unknown", "reason": "Coverage not listed"}
+        return _by_country(meta, sb)
     f = coverage_fraction(db, sb)
     where = meta.get("region") or "its area"
     if f >= 0.97:
@@ -155,6 +180,9 @@ def check_extent(meta: dict, scope: dict) -> dict:
     return _from_model(meta, ("bbox", "region"), "area", out)
 
 
+_CURRENT = re.compile(r"(?:current|daily|monthly|ongoing|updated (?:yearly|daily|weekly|monthly|periodically|irregularly))\b", re.I)
+
+
 def check_time(meta: dict, scope: dict) -> dict:
     a, b = _period(scope.get("time_start")), _period(scope.get("time_end"))
     if a is None and b is None:
@@ -165,9 +193,15 @@ def check_time(meta: dict, scope: dict) -> dict:
     # Harvested cards may carry exact dates (date_start/date_end) next to their years (t0/t1); prefer them.
     p0 = _period(meta.get("date_start")) or _period(meta.get("t0"))
     p1 = _period(meta.get("date_end")) or _period(meta.get("t1"))
-    if p0 is None and p1 is None:
-        return {"label": "unknown", "reason": f"Dates not listed ({meta.get('time') or 'check the source'})"}
     today = dt.date.today().toordinal()
+    if p0 is None and p1 is None:
+        # Our own cards say "Current" or "Daily" for maps that are kept up to date and show one state: the latest.
+        if str(meta.get("id") or meta.get("ref") or "").startswith("cur:") and _CURRENT.match(str(meta.get("time") or "")):
+            if s1 >= today - 3 * 366:
+                return {"label": "good", "reason": "A current version, kept up to date"}
+            return {"label": "unknown", "reason": f"The current version only; your window is {_fmt_period(s0, s1)}",
+                    "check": f"Check the dates: this is the current version; confirm it still describes {_fmt_period(s0, s1)}, or ask for an older one."}
+        return {"label": "unknown", "reason": f"Dates not listed ({meta.get('time') or 'check the source'})"}
     ongoing = p1 is None
     d0 = p0[0] if p0 else 0
     # An ongoing record (no end date) keeps adding data, so it can serve a window in the near future.
@@ -210,13 +244,25 @@ def check_resolution(meta: dict, scope: dict) -> dict:
         diff = d_unit - s_unit
         if diff <= 0:
             finer = "" if diff == 0 else f", finer than your {UNIT_NAMES[s_unit]} unit"
-            return {"label": "good", "reason": f"Reported by {UNIT_NAMES[d_unit]}{finer}"}
-        if diff == 1:
-            return {"label": "partial", "reason": f"Reported by {UNIT_NAMES[d_unit]}, one level coarser than {UNIT_NAMES[s_unit]}"}
-        return {"label": "poor", "reason": f"Only by {UNIT_NAMES[d_unit]}; too coarse for {UNIT_NAMES[s_unit]} analysis"}
+            return _from_model(meta, ("unit",), "unit", {"label": "good", "reason": f"Reported by {UNIT_NAMES[d_unit]}{finer}"})
+        if clues.BOUNDARY.search(clues.words(meta.get("title"))) and (meta.get("said") or {}).get("unit"):
+            pass  # a boundary map lies over the finer units; it does not report by its own
+        elif diff == 1:
+            return _from_model(meta, ("unit",), "unit", {"label": "partial", "reason": f"Reported by {UNIT_NAMES[d_unit]}, one level coarser than {UNIT_NAMES[s_unit]}"})
+        else:
+            return _from_model(meta, ("unit",), "unit", {"label": "poor", "reason": f"Only by {UNIT_NAMES[d_unit]}; too coarse for {UNIT_NAMES[s_unit]} analysis"})
+    if not need and not have and (s_unit is None or d_unit is None) and (same := clues.same_unit(meta.get("unit"), scope.get("unit_of_analysis"))):
+        return {"label": "good", "reason": f"One record per {same}, as in your study"}
+    if not need and not have and (named := clues.names_unit(meta.get("title"), scope.get("unit_of_analysis"))):
+        return {"label": "good", "reason": f"Maps your unit, {named} (from its title)"}
     if need and d_unit is not None and d_unit == 0:
         return {"label": "unknown", "reason": "Point or site records: their spacing, not a cell size, sets the detail"}
     if have and not need:
+        size = clues.width(scope.get("unit_of_analysis"))
+        if size and float(have) <= size[1]:
+            return _from_model(meta, ("res_m",), "cell size", {"label": "good", "reason": f"{_fmt_res(float(have))} cells, finer than {size[0]}"})
+        if size and size[2] and float(have) >= size[2]:
+            return _from_model(meta, ("res_m",), "cell size", {"label": "partial", "reason": f"{_fmt_res(float(have))} cells are larger than most study units of your kind ({size[0]})"})
         return {"label": "unknown", "reason": f"{_fmt_res(have)} data; set a needed resolution to compare"}
     if meta.get("data_type") == "table":
         return {"label": "unknown", "reason": "A table without spatial detail; join it by its place column if it has one"}
@@ -339,7 +385,9 @@ def overall(parts: dict, scope: dict | None, meta: dict | None = None) -> tuple[
     if label != "good":
         return label, ""
     open_dims = [k for k in asked(scope) if (parts.get(k) or {}).get("label") == "unknown"]
-    return ("likely", likely_reason(open_dims, meta, scope)) if open_dims else ("good", "")
+    if not open_dims:
+        return "good", ""
+    return "likely", " ".join(parts[k].get("check") or likely_reason([k], meta, scope) for k in DIMS if k in open_dims)
 
 
 # ---------------------------------------------------------------- observation frequency: a hint, never a label
@@ -473,7 +521,7 @@ def frequency_hint(meta: dict, scope: dict | None, question: str | None = None) 
 
 def assess(meta: dict, scope: dict | None, question: str | None = None) -> dict:
     """Fit labels for one dataset; question (the research question, when known) only feeds the frequency hint."""
-    scope = scope or {}
+    scope, meta = scope or {}, clues.fill(meta)
     parts = {
         "extent": check_extent(meta, scope),
         "time": check_time(meta, scope),

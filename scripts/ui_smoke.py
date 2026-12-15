@@ -32,7 +32,8 @@ def serve():
     tmp = tempfile.mkdtemp(prefix="yf_smoke_")
     os.environ.update(YFINDER_RUNTIME_DIR=tmp, YFINDER_PREVIEWS="0", YFINDER_BROWSER="0", YFINDER_EXPLORE="0",
                       YFINDER_JANITOR="0", YFINDER_LINKCHECK="0", YFINDER_MODEL_CHECK='0', YFINDER_WARM='0',
-                      YFINDER_STUDIES_TERMS='0', YFINDER_EXPLORE_MODEL='0', YFINDER_REFINE_WEB='0', YFINDER_TABLE_SPANS='0')
+                      YFINDER_STUDIES_TERMS='0', YFINDER_EXPLORE_MODEL='0', YFINDER_REFINE_WEB='0', YFINDER_TABLE_SPANS='0',
+                      YFINDER_SERVICE_FACTS='0')
     sys.path.insert(0, str(ROOT))
     import logging
 
