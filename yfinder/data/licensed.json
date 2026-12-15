@@ -8,9 +8,9 @@
    "distributor": "Dewey Data",
    "description": "US residential property records from county assessors, recorded sales and mortgages, automated valuations, school and neighborhood boundaries and building permits (permits refreshed monthly). Parcel-level.",
    "keywords": "attom property parcel assessor tax deeds sales mortgage foreclosure valuation avm housing building permits school attendance boundaries neighborhood real estate us",
-   "access": "Dewey subscription: Yale subscribes (register with a Yale email); others need a paid Dewey account",
-   "access_class": "yale",
-   "url": "https://www.deweydata.io/data-partners/attom",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/395j-s146",
    "region": "US",
    "time": "About ten years of sales and mortgage history; permits refreshed monthly",
    "t0": null,
@@ -22,11 +22,12 @@
    "license_url": null,
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
-   "yale_note": "Register at Dewey with a Yale email (Yale Library guide to Dewey); approval can take up to 48 hours. Dewey's page says this product is in its institutional license; check Dewey to confirm it is in Yale's subscription, since some datasets need a separate purchase.",
-   "checked_on": "2026-12-14",
+   "yale_note": null,
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-395j-s146",
      "https://www.deweydata.io/data-partners/attom",
      "https://www.deweydata.io/pricing"
     ]
@@ -106,7 +107,7 @@
    "keywords": "brightquery wages occupation industry metro area labor market earnings employment us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/brightquery",
+   "url": "https://doi.org/10.82551/jb1b-yz60",
    "region": "US",
    "time": null,
    "t0": null,
@@ -119,10 +120,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-jb1b-yz60",
      "https://www.deweydata.io/data-partners/brightquery",
      "https://www.deweydata.io/pricing"
     ]
@@ -138,7 +140,7 @@
    "keywords": "brightquery company financials employment naics industry benchmark state cbsa metro revenue business us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/brightquery",
+   "url": "https://doi.org/10.82551/ve3d-bn49",
    "region": "National, state and CBSA",
    "time": "From 2010",
    "t0": "2010-01-01",
@@ -151,10 +153,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-ve3d-bn49",
      "https://www.deweydata.io/data-partners/brightquery",
      "https://www.deweydata.io/pricing"
     ]
@@ -170,7 +173,7 @@
    "keywords": "brightquery new business formation startups entrepreneurship sba loans small business state monthly us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/brightquery",
+   "url": "https://doi.org/10.82551/c7pg-dy18",
    "region": "US",
    "time": "Monthly counts",
    "t0": null,
@@ -183,10 +186,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-c7pg-dy18",
      "https://www.deweydata.io/data-partners/brightquery",
      "https://www.deweydata.io/pricing"
     ]
@@ -202,7 +206,7 @@
    "keywords": "climatecheck climate risk heat storm drought fire precipitation 2050 zip code hazard exposure adaptation us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/climatecheck",
+   "url": "https://doi.org/10.82551/8tst-zt67",
    "region": "US",
    "time": "Forward-looking to 2050",
    "t0": null,
@@ -215,10 +219,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-8tst-zt67",
      "https://www.deweydata.io/data-partners/climatecheck",
      "https://www.deweydata.io/pricing"
     ]
@@ -266,7 +271,7 @@
    "keywords": "consumer edge card transactions credit debit spending retail consumer behavior brand naics income age geography panel us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/consumer-edge",
+   "url": "https://doi.org/10.82551/0bk4-t789",
    "region": "US",
    "time": "From January 2014",
    "t0": "2014-01-01",
@@ -279,10 +284,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-0bk4-t789",
      "https://www.deweydata.io/data-partners/consumer-edge",
      "https://www.deweydata.io/pricing"
     ]
@@ -298,7 +304,7 @@
    "keywords": "customweather weather temperature precipitation humidity wind station observations hourly daily madis climate us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/customweather",
+   "url": "https://doi.org/10.82551/vbwq-aq20",
    "region": "US",
    "time": "Hourly and daily",
    "t0": null,
@@ -311,10 +317,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-vbwq-aq20",
      "https://www.deweydata.io/data-partners/customweather",
      "https://www.deweydata.io/pricing"
     ]
@@ -394,7 +401,7 @@
    "keywords": "dwellsy rental listings rent housing market apartments zip code metro property management affordability us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/dwellsy",
+   "url": "https://doi.org/10.82551/3ztn-v497",
    "region": "US",
    "time": "Since 2020, regular refreshes",
    "t0": "2020-01-01",
@@ -407,10 +414,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-3ztn-v497",
      "https://www.deweydata.io/data-partners/dwellsy",
      "https://www.deweydata.io/pricing"
     ]
@@ -426,7 +434,7 @@
    "keywords": "dwellsy rent index median rent trends affordability housing zip city metro bedroom monthly us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/dwellsy",
+   "url": "https://doi.org/10.82551/aen5-8k84",
    "region": "US",
    "time": "Monthly",
    "t0": null,
@@ -439,10 +447,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-aen5-8k84",
      "https://www.deweydata.io/data-partners/dwellsy",
      "https://www.deweydata.io/pricing"
     ]
@@ -522,7 +531,7 @@
    "keywords": "govfiles business entities secretary of state corporations llc nonprofit registrations addresses filings firm formation state us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/govfiles",
+   "url": "https://doi.org/10.82551/kknt-rw30",
    "region": "US",
    "time": "Records back to the 19th century; state coverage varies",
    "t0": null,
@@ -535,10 +544,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-kknt-rw30",
      "https://www.deweydata.io/data-partners/govfiles",
      "https://www.deweydata.io/pricing"
     ]
@@ -554,7 +564,7 @@
    "keywords": "ipinfo ip address geolocation internet city country coordinates timezone vpn proxy tor asn carrier network",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/ipinfo",
+   "url": "https://doi.org/10.82551/sas4-0b58",
    "region": "Global",
    "time": "Refreshed every 24 hours",
    "t0": null,
@@ -567,10 +577,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-sas4-0b58",
      "https://www.deweydata.io/data-partners/ipinfo",
      "https://www.deweydata.io/pricing"
     ]
@@ -618,7 +629,7 @@
    "keywords": "linkup job postings labor demand hiring vacancies salary wages occupation employer location labor market us",
    "access": "Paid Dewey subscription (Yale users: register with a Yale email, then check Dewey for whether Yale's subscription covers this product; some need a separate purchase)",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/linkup",
+   "url": "https://doi.org/10.82551/v091-hn53",
    "region": "US",
    "time": "Back to 2007",
    "t0": "2007-01-01",
@@ -631,10 +642,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-v091-hn53",
      "https://www.deweydata.io/data-partners/linkup",
      "https://www.deweydata.io/pricing"
     ]
@@ -650,7 +662,7 @@
    "keywords": "marketcheck car vehicle inventory dealer listings used cars new cars prices mileage days on market automotive zip code auto market retail united states canada dewey",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/marketcheck",
+   "url": "https://doi.org/10.82551/cazn-6s36",
    "region": "US and Canada",
    "time": "Daily, back to 2017",
    "t0": "2017-01-01",
@@ -663,10 +675,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-cazn-6s36",
      "https://www.deweydata.io/data-partners/marketcheck"
     ]
    }
@@ -681,7 +694,7 @@
    "keywords": "marketcheck car sales vehicle sales dealer automotive prices inferred sales market consumer demand dewey",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/marketcheck",
+   "url": "https://doi.org/10.82551/kb9h-8c46",
    "region": "North America",
    "time": null,
    "t0": null,
@@ -694,10 +707,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-kb9h-8c46",
      "https://www.deweydata.io/data-partners/marketcheck"
     ]
    }
@@ -712,7 +726,7 @@
    "keywords": "shopee e-commerce online shopping receipts orders delivery location indonesia philippines malaysia taiwan thailand singapore vietnam brazil consumer panel measurable ai dewey",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/measurable-ai",
+   "url": "https://doi.org/10.82551/6wkx-8r65",
    "region": "Indonesia, Philippines, Malaysia, Taiwan, Thailand, Singapore, Vietnam, Brazil",
    "time": "January 2025 to July 2026, weekly refresh (back to 2019 on request)",
    "t0": "2025-01-01",
@@ -725,10 +739,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-6wkx-8r65",
      "https://www.deweydata.io/data-partners/measurable-ai"
     ]
    }
@@ -743,7 +758,7 @@
    "keywords": "naturescore naturequant nature exposure greenness green space tree canopy parks urban environment health wellbeing built environment noise light pollution air pollution united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/naturequant",
+   "url": "https://doi.org/10.82551/rjgm-8654",
    "region": "US",
    "time": "Not stated",
    "t0": null,
@@ -756,10 +771,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-rjgm-8654",
      "https://www.deweydata.io/data-partners/naturequant"
     ]
    }
@@ -774,7 +790,7 @@
    "keywords": "urban heat island heat risk air temperature capa strategies naturequant naturescore cities climate heat exposure united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/naturequant",
+   "url": "https://doi.org/10.82551/zjwk-2g94",
    "region": "US cities",
    "time": "Not stated",
    "t0": null,
@@ -787,10 +803,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-zjwk-2g94",
      "https://www.deweydata.io/data-partners/naturequant"
     ]
    }
@@ -805,7 +822,7 @@
    "keywords": "passby foot traffic visits retail points of interest poi mobility location brands stores visitor demographics placekey united states mobile location data",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/pass-by",
+   "url": "https://doi.org/10.82551/4kvs-kj63",
    "region": "US",
    "time": "2019 to present, daily",
    "t0": "2019-01-01",
@@ -818,10 +835,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-4kvs-kj63",
      "https://www.deweydata.io/data-partners/pass-by"
     ]
    }
@@ -836,7 +854,7 @@
    "keywords": "pdi skupos convenience store point of sale pos transactions sku retail sales consumer behavior purchases tobacco food stores united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/pdi-technologies",
+   "url": "https://doi.org/10.82551/2ezq-rr86",
    "region": "US",
    "time": "Not stated",
    "t0": null,
@@ -849,10 +867,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-2ezq-rr86",
      "https://www.deweydata.io/data-partners/pdi-technologies"
     ]
    }
@@ -867,7 +886,7 @@
    "keywords": "people data labs pdl companies firms workforce headcount employment resumes work history skills labor market metro areas location history jobs worldwide",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/people-data-labs",
+   "url": "https://doi.org/10.82551/zsjv-z052",
    "region": "Global",
    "time": "Companies from 2010; work histories over 40 years",
    "t0": "2010-01-01",
@@ -880,10 +899,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-zsjv-z052",
      "https://www.deweydata.io/data-partners/people-data-labs"
     ]
    }
@@ -898,7 +918,7 @@
    "keywords": "renthub rent rental listings apartments housing asking rent zip code housing market affordability bedrooms amenities united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/renthub",
+   "url": "https://doi.org/10.82551/5mmv-7m10",
    "region": "US",
    "time": "2014 to present",
    "t0": "2014-01-01",
@@ -911,10 +931,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-5mmv-7m10",
      "https://www.deweydata.io/data-partners/renthub"
     ]
    }
@@ -929,7 +950,7 @@
    "keywords": "resimplifi commercial real estate listings industrial office retail land zoning floodplain opportunity zone cap rate brokers suites property united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/resimplifi",
+   "url": "https://doi.org/10.82551/evwf-w455",
    "region": "US",
    "time": "Back to 2021, quarterly refresh",
    "t0": "2021-01-01",
@@ -942,10 +963,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-evwf-w455",
      "https://www.deweydata.io/data-partners/resimplifi"
     ]
    }
@@ -960,7 +982,7 @@
    "keywords": "revelio labs workforce headcount hiring job postings salaries labor market employment skills linkedin indeed firms united states workforce dynamics",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/revelio-labs",
+   "url": "https://doi.org/10.82551/6g2x-es45",
    "region": "US",
    "time": "Back to 2008 (workforce), 2016 (postings), monthly",
    "t0": "2008-01-01",
@@ -973,10 +995,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-6g2x-es45",
      "https://www.deweydata.io/data-partners/revelio-labs"
     ]
    }
@@ -991,7 +1014,7 @@
    "keywords": "revelio layoffs warn act notices mass layoff plant closing job loss employment establishments united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/revelio-labs",
+   "url": "https://doi.org/10.82551/m7gm-4533",
    "region": "US",
    "time": "Since 1989",
    "t0": "1989-01-01",
@@ -1004,10 +1027,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-m7gm-4533",
      "https://www.deweydata.io/data-partners/revelio-labs"
     ]
    }
@@ -1022,7 +1046,7 @@
    "keywords": "safegraph places points of interest poi geocodes brands industry naics placekey open close global business locations dewey",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/safegraph",
+   "url": "https://doi.org/10.82551/smxb-1k04",
    "region": "Global",
    "time": "Monthly refresh since 2019",
    "t0": "2019-01-01",
@@ -1035,10 +1059,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-smxb-1k04",
      "https://www.deweydata.io/data-partners/safegraph"
     ]
    }
@@ -1053,7 +1078,7 @@
    "keywords": "safegraph spend patterns card spending transactions consumer spending points of interest income home city placekey monthly united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/safegraph",
+   "url": "https://doi.org/10.82551/nsf5-r186",
    "region": "US",
    "time": "January 2019 onward, monthly",
    "t0": "2019-01-01",
@@ -1066,10 +1091,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-nsf5-r186",
      "https://www.deweydata.io/data-partners/safegraph"
     ]
    }
@@ -1115,7 +1141,7 @@
    "keywords": "tender alpha government contracts procurement awards public spending subcontracting federal contracts terminated suppliers countries fiscal",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/tenderalpha",
+   "url": "https://doi.org/10.82551/ddtq-x074",
    "region": "Global (65+ countries); US federal",
    "time": "Since 2010",
    "t0": "2010-01-01",
@@ -1128,10 +1154,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-ddtq-x074",
      "https://www.deweydata.io/data-partners/tenderalpha"
     ]
    }
@@ -1146,7 +1173,7 @@
    "keywords": "veraset mobility movement gps device location visits home work census block group points of interest human mobility smartphone location data united states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/veraset",
+   "url": "https://doi.org/10.82551/tp7e-va02",
    "region": "US",
    "time": "Not stated",
    "t0": null,
@@ -1159,10 +1186,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-tp7e-va02",
      "https://www.deweydata.io/data-partners/veraset"
     ]
    }
@@ -1177,7 +1205,7 @@
    "keywords": "veridion companies firms firmographics industry naics locations esg global business registry products services company data",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/veridion",
+   "url": "https://doi.org/10.82551/rtsb-1k62",
    "region": "Global",
    "time": "Not stated",
    "t0": null,
@@ -1190,10 +1218,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-rtsb-1k62",
      "https://www.deweydata.io/data-partners/veridion"
     ]
    }
@@ -1208,7 +1237,7 @@
    "keywords": "vizion ocean ports container shipping supply chain dwell time vessel wait teu port congestion trade logistics imports exports global ports",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/vizion",
+   "url": "https://doi.org/10.82551/9rtw-d190",
    "region": "Global",
    "time": "Daily from Aug 2022; monthly from Jan 2022",
    "t0": "2022-01-01",
@@ -1221,10 +1250,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-9rtw-d190",
      "https://www.deweydata.io/data-partners/vizion"
     ]
    }
@@ -1239,7 +1269,7 @@
    "keywords": "warn database layoffs mass layoff notices plant closings employment state plant closing job loss united states states",
    "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
    "access_class": "paid",
-   "url": "https://www.deweydata.io/data-partners/warn-database",
+   "url": "https://doi.org/10.82551/ad08-s205",
    "region": "US states",
    "time": "January 1998 to recent month",
    "t0": "1998-01-01",
@@ -1252,10 +1282,11 @@
    "pricing_url": "https://www.deweydata.io/pricing",
    "sample_url": null,
    "yale_note": null,
-   "checked_on": "2026-12-14",
+   "checked_on": "2026-12-15",
    "provenance": {
     "method": "public page read",
     "from": [
+     "https://www.deweydata.io/doi/10-82551-ad08-s205",
      "https://www.deweydata.io/data-partners/warn-database"
     ]
    }
@@ -4249,6 +4280,454 @@
     "from": [
      "https://www.statcan.gc.ca/en/microdata/data-centres",
      "https://www.statcan.gc.ca/en/microdata/data-centres/about"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_school_zones",
+   "kind": "dataset",
+   "title": "ATTOM school attendance boundaries, US public schools",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Map layer of the area each regular US public school serves, nationwide, so a home or neighborhood can be matched to its assigned school.",
+   "keywords": "school attendance boundaries zones catchment public schools assigned education housing polygons nationwide attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/9xwc-bw95",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "School attendance area",
+   "res_m": null,
+   "type": "Vector",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-9xwc-bw95",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_neighborhoods",
+   "kind": "dataset",
+   "title": "ATTOM neighborhood and residential subdivision boundaries",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Named US neighborhood outlines at four nested levels, from large sections of a city down to residential subdivisions, using names local residents know.",
+   "keywords": "neighborhood boundaries subdivision polygons named neighborhoods community city macro residential outlines attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/2ccq-we03",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Neighborhood or subdivision",
+   "res_m": null,
+   "type": "Vector",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-2ccq-we03",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_avm",
+   "kind": "dataset",
+   "title": "ATTOM automated home value estimates by parcel",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Modeled value of each US parcel with low and high estimates, a confidence score and the forecast standard deviation.",
+   "keywords": "home value estimate automated valuation model avm property parcel house price housing market appraisal confidence attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/wct8-et94",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Property (parcel)",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-wct8-et94",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_foreclosure",
+   "kind": "dataset",
+   "title": "ATTOM foreclosure and pre-foreclosure records",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Nationwide US foreclosure records at every stage: default notices, auction notices and bank-owned properties.",
+   "keywords": "foreclosure pre-foreclosure default notice auction bank owned reo mortgage distress housing property records attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/5h8r-ab29",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Property (foreclosure filing)",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-5h8r-ab29",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_permits",
+   "kind": "dataset",
+   "title": "ATTOM building permit records",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Records of US city and county building permits for improvements to properties.",
+   "keywords": "building permits construction renovation remodel property improvements city county housing development attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/32tw-yh31",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Permit",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-32tw-yh31",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:attom_community",
+   "kind": "dataset",
+   "title": "ATTOM community profiles by neighborhood",
+   "provider": "ATTOM",
+   "distributor": "Dewey Data",
+   "description": "Demographics, climate, crime and natural disaster risk summarized for the US neighborhoods in ATTOM's boundary file.",
+   "keywords": "neighborhood profile demographics crime climate natural disaster risk households population community attom us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/dc3t-x983",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Neighborhood",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-dc3t-x983",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:infutor_address_history",
+   "kind": "dataset",
+   "title": "InfutorData consumer address history, residential moves",
+   "provider": "InfutorData",
+   "distributor": "Dewey Data",
+   "description": "Up to 10 previous home addresses in order for US adults, for following residential moves over time. Records are about individual people.",
+   "keywords": "residential mobility migration moves address history relocation displacement gentrification households housing consumer infutor us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/n1z4-aq09",
+   "region": "US",
+   "time": "Up to 10 previous addresses per person",
+   "t0": null,
+   "t1": null,
+   "unit": "Person and address",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-n1z4-aq09",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:infutor_property",
+   "kind": "dataset",
+   "title": "InfutorData residential property characteristics",
+   "provider": "InfutorData",
+   "distributor": "Dewey Data",
+   "description": "Location, ownership, year built, size, materials, condition and assessed and market value for over 85 million US properties.",
+   "keywords": "property housing year built building size materials condition ownership assessed value market value parcel address infutor us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/73xx-nv95",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Property",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-73xx-nv95",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:infutor_autos",
+   "kind": "dataset",
+   "title": "InfutorData household vehicle ownership",
+   "provider": "InfutorData",
+   "distributor": "Dewey Data",
+   "description": "Vehicles owned by US households: make, model, year, class, fuel type and mileage, with owner and household traits. Covers over 150 million adults and households.",
+   "keywords": "vehicle ownership car household auto hybrid fuel type make model transportation travel emissions infutor us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/5358-6s46",
+   "region": "US",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Household vehicle",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-5358-6s46",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:advan_monthly",
+   "kind": "dataset",
+   "title": "Advan Monthly Patterns (monthly foot traffic by place, through Dewey)",
+   "provider": "Advan Research",
+   "distributor": "Dewey Data",
+   "description": "Monthly visits to US points of interest from a mobile device panel: how often people come, how long they stay and where they come from. Includes SafeGraph place and footprint files.",
+   "keywords": "foot traffic monthly visits points of interest mobility smartphone dwell time visitor home origin stores parks advan safegraph us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/beb1-2831",
+   "region": "US",
+   "time": "Monthly",
+   "t0": null,
+   "t1": null,
+   "unit": "Point of interest (monthly visits)",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-beb1-2831",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:advan_canada",
+   "kind": "dataset",
+   "title": "Advan Neighborhood Patterns for Canada (foot traffic, through Dewey)",
+   "provider": "Advan Research",
+   "distributor": "Dewey Data",
+   "description": "Monthly foot traffic summed by small census area in Canada, with movement between areas and the busiest times of day and week.",
+   "keywords": "foot traffic canada neighborhood mobility visits smartphone census area time of day movement flows advan",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/xr9e-dm48",
+   "region": "Canada",
+   "time": "Monthly",
+   "t0": null,
+   "t1": null,
+   "unit": "Small census area (monthly)",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-xr9e-dm48",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:wagescape_jobs",
+   "kind": "dataset",
+   "title": "WageScape job postings with salary, worldwide",
+   "provider": "WageScape",
+   "distributor": "Dewey Data",
+   "description": "Over 350 million job records with salary, role, company, industry and location. The most recent 365 days are not included.",
+   "keywords": "job postings salary wages pay compensation labor market employment occupation industry location wagescape global",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/tsag-nz08",
+   "region": "Global",
+   "time": "Historical; excludes the last 365 days",
+   "t0": null,
+   "t1": null,
+   "unit": "Job posting",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-tsag-nz08",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:warntracker_layoffs",
+   "kind": "dataset",
+   "title": "WARN Tracker historical layoffs, US companies",
+   "provider": "WARN Tracker",
+   "distributor": "Dewey Data",
+   "description": "US company layoffs since 1988 with company name, state, notice date, effective date and whether the layoff is temporary.",
+   "keywords": "layoffs warn act notices job loss unemployment plant closing companies state labor market warn tracker us",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/n129-2k62",
+   "region": "US",
+   "time": "1988 to present",
+   "t0": "1988-01-01",
+   "t1": null,
+   "unit": "Layoff notice (by state)",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-n129-2k62",
+     "https://www.deweydata.io/pricing"
+    ]
+   }
+  },
+  {
+   "id": "lic:rhetorik_offices",
+   "kind": "dataset",
+   "title": "Rhetorik company office locations, worldwide",
+   "provider": "Rhetorik",
+   "distributor": "Dewey Data",
+   "description": "Offices of more than 200 million companies worldwide, with the type of office space and number of contacts at each.",
+   "keywords": "office locations companies business establishments workplace firm headquarters branches commercial rhetorik global",
+   "access": "Dewey subscription or paid Dewey account. Yale members can register with a Yale email, but Yale does not subscribe to every Dewey product; check Yale's Dewey guide and Dewey before relying on it.",
+   "access_class": "paid",
+   "url": "https://doi.org/10.82551/jpbe-0658",
+   "region": "Global",
+   "time": null,
+   "t0": null,
+   "t1": null,
+   "unit": "Company office",
+   "res_m": null,
+   "type": "Table",
+   "license": "proprietary",
+   "license_url": null,
+   "pricing_url": "https://www.deweydata.io/pricing",
+   "sample_url": null,
+   "yale_note": null,
+   "checked_on": "2026-12-15",
+   "provenance": {
+    "method": "public page read",
+    "from": [
+     "https://www.deweydata.io/doi/10-82551-jpbe-0658",
+     "https://www.deweydata.io/pricing"
     ]
    }
   }

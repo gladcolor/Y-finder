@@ -59,4 +59,13 @@ stores the data, and a card never shows a price.
 134 cards, collected by AI agents from public pages and reviewed by sample, not one by one. 96 come from pages that were
 read; 38 come from search results and third-party pages, because the vendor's site does not allow automated
 reading or did not answer (`provenance.method` says which). Which of the Dewey products Yale's subscription covers could
-not be confirmed, so all but ATTOM are marked paid. Not collected: Datarade, AWS Marketplace and Snowflake listings.
+not be confirmed, so all of them are marked paid. Not collected: Datarade, AWS Marketplace and Snowflake listings.
+
+## Dewey's product list (December 15, 2026)
+
+Dewey publishes one page per product, listed in https://www.deweydata.io/sitemap.xml under `/doi/` (239 pages: 199 current
+products, 35 withdrawn, 4 replaced, 1 empty; each page says so). To refresh, read those pages slowly, skip products with a
+"no longer" notice, and compare. Cards link to the product's DOI where the product has one; Cotality, Data Axle, GapMaps
+and Lightcast have none, and neither do Construction Monitor's permits and the Serif Health card, which covers four
+products. Added then: 14 products with a place (148 cards in all). Left out: products without one (bond prices, analyst
+estimates, web traffic, IP registries) and the many breakouts of one panel.
