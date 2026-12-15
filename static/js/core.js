@@ -78,6 +78,14 @@
   const FIT_MEANS = '"Fits, needs a check" means what the metadata state fits, but they leave out something your study asks for (dates, area or detail); the note under the dataset says what to check and how.';
   // the reason behind a dimension's label, and the frequency hint the time check may add
   const dimText = (x) => [x?.reason, x?.hint].filter(Boolean).join(' ');
+  // Small links of a paid, licensed or restricted card: its pricing, terms and sample pages and the day it was checked.
+  // Cards never carry a price, only these links.
+  const licLinks = (c) => {
+    const one = (k, label) => { const u = safeUrl(c[k]); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
+    const links = [one('pricing_url', 'Pricing'), one('license_url', 'Terms'), one('sample_url', 'Sample')].filter(Boolean);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(c.checked_on || '') ? `checked ${esc(c.checked_on)}` : '';
+    return links.length || day ? `<div class="lic-links small muted">${[...links, day].filter(Boolean).join(' &middot; ')}</div>` : '';
+  };
   const srcName = (s) => (s === 'YCGS curated' ? 'Curated' : s); // the old name, still in recorded demos
   const accessLabel = { open: 'Open', yale: 'Yale access', request: 'Registration', paid: 'Paid', unknown: 'Check access' };
   function badge(kind, label, title) { return `<span class="badge ${esc(kind)}" title="${esc(title || '')}">${esc(label)}</span>`; }
@@ -90,5 +98,5 @@
 
   const msgs = $('#msgs');
   Object.assign(ns, { $, $$, EXAMPLES, FIT_MEANS, NO_COUNT, PALETTE, accessLabel, badge, countStep, dimText, esc, fitBadges,
-    fitLabel, fitShort, fmtCost, getJSON, headers, local, md, msgs, safeUrl, srcName, state, store, toast, turnCost });
+    fitLabel, fitShort, fmtCost, getJSON, headers, licLinks, local, md, msgs, safeUrl, srcName, state, store, toast, turnCost });
 })();

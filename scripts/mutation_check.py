@@ -45,6 +45,8 @@ MUTANTS += ['series_key_merges_products', 'versions_dropped', 'oldest_version_st
 # "Fits, needs a check" says what to check (mapped features get their own words), the observation-frequency hint, and
 # accents folded wherever words are compared.
 MUTANTS += ['frequency_hint_ignored', 'vector_check_text_missing', 'accents_not_folded']
+# Licensed cards: at most two among open results, no request to a domain that forbids automated reading, no price figure.
+MUTANTS += ['licensed_cap_ignored', 'licensed_floor_ignored', 'blocked_domain_fetched', 'price_figure_passes']
 
 # Try each guard's owning tests first. A survivor still runs the complete suite.
 # The clean baseline always runs the complete suite too.
@@ -95,6 +97,7 @@ for names, files in [
      'test_search_lists test_harvest test_vectors'),
     ('frequency_hint_ignored vector_check_text_missing', 'test_fit'),
     ('accents_not_folded', 'test_search_lists'),
+    ('licensed_cap_ignored licensed_floor_ignored blocked_domain_fetched price_figure_passes', 'test_licensed'),
 ]:
     for name in names.split():
         FOCUS[name] = ['tests/' + f + '.py' for f in files.split()]

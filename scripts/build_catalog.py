@@ -29,7 +29,7 @@ import requests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from yfinder import geolibre  # noqa: E402
+from yfinder import geolibre, licensed  # noqa: E402
 from yfinder.geo import parse_resolution_m, region_bbox  # noqa: E402
 
 DATA = os.path.join(ROOT, "yfinder", "data")
@@ -386,9 +386,14 @@ def load_curated() -> list[dict]:
     return out
 
 
+def load_licensed() -> list[dict]:
+    """Paid, licensed and restricted dataset cards (yfinder/data/licensed.json), made like the curated datasets."""
+    return licensed.load_cards()
+
+
 def check_urls(items):
     def head(c):
-        if not c.get("url"):
+        if not c.get("url") or licensed.blocked(c["url"]):  # vendor sites that forbid automated reading: not requested
             return c["id"], None
         try:
             r = requests.get(c["url"], headers={"User-Agent": "Mozilla/5.0"}, timeout=20, allow_redirects=True, stream=True)
@@ -408,6 +413,9 @@ def main():
     t = time.time()
     items = load_curated()
     print("curated", len(items), flush=True)
+    lic = load_licensed()
+    items += lic
+    print("licensed", len(lic), flush=True)
     pc = harvest_pc()
     print("planetary computer", len(pc), flush=True)
     gee = [] if a.skip_gee else harvest_gee()
@@ -427,6 +435,7 @@ def main():
         print("curated URLs not 200 (often bot blocks, check by hand):", bad)
     meta = {"built": dt.date.today().isoformat(), "counts": {
         "curated": sum(i["source"] == "Curated" for i in items),
+        **({"licensed": len(lic)} if lic else {}),
         "planetary_computer": len(pc), "earth_engine": len(gee), "geolibre_gallery": len(gl),
         "geolibre_services": len(gls), "gee_community": len(geec), "world_bank": len(wb), "total": len(items)},
         "with_resolution": sum(1 for i in items if i.get("res_m"))}

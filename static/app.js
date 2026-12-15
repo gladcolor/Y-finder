@@ -8,7 +8,7 @@
     convStart, convTurn, copyProjectLink, countStep, destroyGraph, dimText, earthNote, esc, fit, fitBadges, fitLabel, fitShort, fmtCost,
     getJSON, graphLib, headers, histLoad, importProject, layoutLib, loadDemos, loadProjectLink, local, map, md, msgs,
     openConv, openTour, playDemo, projectNotices, projectSnapshot, pvLine, removeLayer, renderGraph, renderHist,
-    renderInsights, renderScope, safeUrl, setHist, setMode, showLayers, srcName, state, store, thumbSVG, toast,
+    licLinks, renderInsights, renderScope, safeUrl, setHist, setMode, showLayers, srcName, state, store, thumbSVG, toast,
     toggleLayer, turnCost, watchPreviews, xMarkers, xStale } = ns;
   // what the other scripts call; function declarations are hoisted, so these are ready before the start-up runs
   Object.assign(ns, { autosize, botMsg, clearView, directionChips, fitTopBar, guideMarkdown, guideShort, handle, handleRefine, handleStudies,
@@ -454,6 +454,7 @@
         html += `<div class="dcard ${p.fit.overall === 'poor' ? 'poorfit' : ''}" data-ref="${esc(p.ref)}">
           <div class="t"><span class="fitdot ${esc(p.fit.overall)}" title="${esc(fitLabel[p.fit.overall] || '')}"></span><span class="tt" title="${esc(p.title)}">${esc(p.title)}</span>${p.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table (statistics, survey, records). It is joined to a map when it has place codes.">Table</span>' : ''}${acc !== 'open' && acc !== 'unknown' ? badge(acc, accessLabel[acc], p.fit.access?.reason) : ''}${p.verified === 'unverified' ? badge('poor', 'Not verified', verifiedText.unverified) : ''}<span class="chev">›</span></div>
           <div class="src">${esc([srcName(p.source), p.resolution, p.time].filter(Boolean).join(' · '))}</div>
+          ${licLinks(p)}
           <div class="one ${esc(worst ? worst.label : likely ? 'likely' : unknown.length ? 'unknown' : p.fit.overall)}">${esc(one)}</div>
           ${p.fit.time?.hint ? `<div class="fhint" title="How often the data have a value, against your study window">${esc(p.fit.time.hint)}</div>` : ''}
           <div class="pv" data-pv="${esc(p.ref)}">${pvLine(p.ref)}</div>
@@ -721,6 +722,8 @@
         if (p.why) L.push(`- Why: ${p.why}`);
         if (p.limitations) L.push(`- Limits: ${p.limitations}`);
         if (p.yale_note) L.push(`- At Yale: ${p.yale_note}`);
+        if (safeUrl(p.pricing_url)) L.push(`- Pricing: <${safeUrl(p.pricing_url)}>${/^\d{4}-\d{2}-\d{2}$/.test(p.checked_on || '') ? ` (checked ${p.checked_on})` : ''}`);
+        if (safeUrl(p.license_url)) L.push(`- Terms: <${safeUrl(p.license_url)}>`);
         const pv = (state.previews || {})[p.ref]; if (pv && pv.note) L.push(`- Preview: ${pv.note}`);
         L.push('');
       });
@@ -979,7 +982,7 @@
       if (foot) { if (catSeen) catSeen.unobserve(foot); foot.remove(); }
       $('#catRes').insertAdjacentHTML('beforeend', fresh.map((c) => `<div class="ccard" data-id="${esc(c.id)}"><div class="t">${safeUrl(c.url) ? `<a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}${c.data_type === 'table' ? '<span class="tbl-badge" title="Non-spatial data: a table">Table</span>' : ''}</div>
         <div class="src">${esc([c.kind !== 'dataset' ? c.kind : '', srcName(c.source), c.provider, c.resolution, c.time].filter(Boolean).join(' · '))}</div>
-        <div class="d">${esc(c.description || '')}</div>${catVersions(c)}
+        <div class="d">${esc(c.description || '')}</div>${licLinks(c)}${catVersions(c)}
         <div class="row">${c.fit ? fitBadges(c.fit) : badge(c.access_class || 'unknown', accessLabel[c.access_class] || c.access || '', c.access)}${c.map ? '<button class="btn primary" data-act="map" title="Draw its layers on the map">Map</button>' : ''}${safeUrl(c.viewer) ? `<a class="btn" href="${esc(safeUrl(c.viewer))}" target="_blank" rel="noopener" title="The original, styled map in GeoLibre">GeoLibre</a>` : ''}<button class="btn" data-act="ask">Ask Y-finder</button><button class="btn" data-act="hb">How to access</button></div></div>`).join(''));
       $$('#catRes .ccard:not([data-bound])').forEach((el) => {
         const c = cat.byId.get(el.dataset.id); el.dataset.bound = '1'; if (!c) return;

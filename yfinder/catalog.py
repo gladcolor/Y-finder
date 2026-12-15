@@ -13,7 +13,7 @@ from . import fit
 from .geo import fold
 from .config import DATA_DIR
 from .catalog_index import LOCAL_MAX_DEG, Index, dedup_keys
-from . import vectors
+from . import licensed, vectors
 
 # Harvested cards (yfinder/catalog_index.py: STAC, ArcGIS, NASA, HDX, university and AWS catalogs) are scored with the
 # catalog's own BM25 and weighted down, so curated and long-standing cards stay first when they match well. Harvested
@@ -401,6 +401,12 @@ class Catalog:
                 score *= {"good": 1.15, "likely": 1.08, "partial": 1.0, "poor": 0.55}.get(f["overall"], 0.95)
             out.append((score, it, f))
         out.sort(key=lambda x: -x[0])
+        # Paid, licensed and restricted cards (yfinder/licensed.py) show up among open results only as a short note:
+        # at most two, each below the best open card. A search that asks for paid, yale or request cards, or for the
+        # Licensed source itself, ranks them like any other card.
+        capped = access == "any" and "licensed" not in source.lower()
+        if capped:
+            out = licensed.cap_any(out)
         result, seen_urls, seen_titles = [], set(), set()
         # Prefer an existing card's metadata when two catalogs describe the same dataset.
         base_urls, base_titles = set(), set()
@@ -419,7 +425,7 @@ class Catalog:
         if source == "any":  # the newest version of a product takes its place when it scores nearly as well
             slot, best = {}, {}
             for i, (score, it, f) in enumerate(out):
-                if it.get("source") == "Curated":
+                if it.get("source") == "Curated" or licensed.is_licensed(it):
                     continue
                 k = series_key(it)
                 j = slot.setdefault(k, i)
@@ -440,7 +446,7 @@ class Catalog:
                 continue
             if (u and u in seen_urls) or t in seen_titles:
                 continue
-            k = series_key(it) if it.get("source") != "Curated" and source == "any" else None
+            k = series_key(it) if it.get("source") != "Curated" and not licensed.is_licensed(it) and source == "any" else None
             g = None
             if k is not None:
                 g = groups.get(k)
@@ -494,7 +500,7 @@ class Catalog:
         for c in result:  # the versions key only where there are some
             if not c["versions"]:
                 del c["versions"]
-        return result
+        return licensed.settle_any(result) if capped else result
 
     def get(self, cid: str) -> dict | None:
         return self.by_id.get(cid) or Index().get(cid)
@@ -544,7 +550,7 @@ def card(it: dict, f: dict | None = None) -> dict:
         "provider": it.get("provider"), "description": (it.get("description") or "")[:240],
         "access": it.get("access"), "access_class": it.get("access_class"), "url": it.get("url"),
     }
-    for key in ('access_evidence', 'access_checked_at'):
+    for key in ('access_evidence', 'access_checked_at', 'pricing_url', 'license_url', 'sample_url', 'checked_on'):
         if it.get(key):
             c[key] = it[key]
     if c["kind"] == "dataset":

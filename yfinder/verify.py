@@ -8,7 +8,7 @@ import re
 import threading
 
 from . import catalog as catalog_mod
-from . import sources
+from . import licensed, sources
 from .session import Session
 
 
@@ -72,6 +72,8 @@ def _link_dead(url: str) -> bool:
     import requests
     from urllib.parse import urlparse
     _link_evidence.positive = False
+    if licensed.blocked(url):  # a vendor site that does not allow automated reading: never requested, never "dead"
+        return False
     try:
         host = urlparse(url).hostname
     except ValueError:

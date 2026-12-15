@@ -457,5 +457,17 @@ if MUTANT:
     elif MUTANT == 'events_count_robots':
         from yfinder import app as _app
         _app._not_counted = lambda: False
+    elif MUTANT == 'licensed_cap_ignored':
+        from yfinder import licensed as _lic
+        _lic.MAX_ANY = 10 ** 6
+    elif MUTANT == 'licensed_floor_ignored':
+        from yfinder import licensed as _lic
+        _lic.MIN_ANY = 0.0
+    elif MUTANT == 'blocked_domain_fetched':
+        from yfinder import licensed as _lic
+        _lic.blocked = lambda url: False
+    elif MUTANT == 'price_figure_passes':
+        from yfinder import licensed as _lic
+        _lic.PRICE = re.compile(r"(?!x)x")
     else:
         raise SystemExit(f"unknown mutant {MUTANT}")

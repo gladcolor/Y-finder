@@ -23,7 +23,7 @@ import threading
 import time
 from urllib.parse import urlparse
 
-from . import sources
+from . import licensed, sources
 
 log = logging.getLogger("yfinder.browser")
 
@@ -173,7 +173,7 @@ def allowed(url: str) -> bool:
         u = urlparse(url)
     except ValueError:
         return False
-    return u.scheme in ("https", "http") and bool(u.hostname) and _public(u.hostname)
+    return u.scheme in ("https", "http") and bool(u.hostname) and not licensed.blocked(url) and _public(u.hostname)
 
 
 # ---------------------------------------------------------------------------- the worker thread that owns the browser

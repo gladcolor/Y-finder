@@ -22,7 +22,7 @@ from openai import OpenAI
 import requests
 import urllib3
 
-from . import models, sources
+from . import licensed, models, sources
 from .config import ROOT, USER_AGENT, openai_key, token_cost, WEB_SEARCH_CALL_USD
 
 SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
@@ -323,6 +323,8 @@ def _page_get(url: str, timeout: float):
     Automatic redirects and proxies are deliberately excluded from this transport.
     """
     started = time.monotonic()
+    if licensed.blocked(url):
+        raise WebError("That site does not allow automated reading")
     prepared = requests.Request("GET", url).prepare()
     u = urlsplit(prepared.url)
     port = u.port or (443 if u.scheme == "https" else 80)
@@ -363,6 +365,8 @@ def _read_page(url: str) -> dict:
         for _ in range(6):
             if not public_page_url(url):
                 raise WebError("Only public http(s) pages can be read")
+            if licensed.blocked(url):
+                raise WebError("That site does not allow automated reading; give the user its link instead")
             remaining = PAGE_TIMEOUT - (time.monotonic() - started)
             if remaining <= 0:
                 raise WebError("That page took too long to read")

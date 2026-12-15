@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 import requests
 
-from . import sources, vector
+from . import licensed, sources, vector
 from .geo import geojson_bbox, valid_bbox
 
 KINDS = {'wms', 'wmts', 'xyz', 'arcgis_feature', 'arcgis_image', 'wfs', 'oapif', 'file', 'arcgis_vector', 'tilejson', 'ogc_vector', 'pmtiles'}
@@ -21,7 +21,7 @@ MAX_BYTES = 12 * 1024 * 1024
 def public_url(url, resolve=True):
     """An https URL without credentials on a public host. resolve=False checks the address only (no DNS lookup):
     enough to show a Map button or to hand a tile template to the browser; the server's own fetches resolve."""
-    if not isinstance(url, str) or not url.startswith('https://') or len(url) > 4096:
+    if not isinstance(url, str) or not url.startswith('https://') or len(url) > 4096 or licensed.blocked(url):
         return False
     try:
         u = urlsplit(url)

@@ -73,7 +73,7 @@ TOOLS = [
         "query": {"type": "string", "description": "one factor and specific locality, e.g. 'tree canopy New Haven'; try local-language terms when useful"},
         "kind": {"type": "string", "enum": ["any", "dataset", "tool", "method"]},
         "access": {"type": "string", "enum": ["any", "open", "yale", "request", "paid", "unknown"]},
-        "source": {"type": "string", "description": "any, Curated, STAC, ArcGIS Online, ArcGIS Hub, NASA Earthdata, HDX, OpenGeoMetadata, AWS Open Data, or an existing catalog source"},
+        "source": {"type": "string", "description": "any, Curated, Licensed, STAC, ArcGIS Online, ArcGIS Hub, NASA Earthdata, HDX, OpenGeoMetadata, AWS Open Data, or an existing catalog source"},
         "limit": {"type": "integer", "description": "1 to 12"}}),
     _tool("search_stac_items", "Search a harvested stac: catalog card or Planetary Computer collection for scenes over the study area. Draws footprints on the map. Common collections: sentinel-2-l2a, landsat-c2-l2, naip, sentinel-1-rtc, 3dep-lidar-dsm, esa-worldcover.", {
         "collection": S,
@@ -801,7 +801,8 @@ def h_recommend_data(s: Session, a: dict, *, keep_open: bool = False):
             "time": meta.get("time") or "", "resolution": catalog_mod.fmt_res(meta.get("res_m")), "unit": meta.get("unit") or "",
             "factors": [x for x in p.get("factors", []) if x in node_ids], "role": p.get("role", "supporting"),
             "why": p.get("why", ""), "limitations": p.get("limitations", ""), "fit": f, "verified": how,
-            "metadata_from_model": filled, "yale_note": meta.get("yale_note") or "", "thumbnail": meta.get("thumbnail") or "",
+            "metadata_from_model": filled, "yale_note": meta.get("yale_note") or "",
+            **{k: meta[k] for k in ("pricing_url", "license_url", "sample_url", "checked_on") if meta.get(k)}, "thumbnail": meta.get("thumbnail") or "",
             "stac_collection": (meta.get("stac") or {}).get("collection") or "", "map": mappable(meta),
             "data_type": "table" if (meta.get("data_type") == "table" or p.get("data_type") == "table") else "spatial",
             "t0": meta.get("t0"), "t1": meta.get("t1"), "bbox": fit.dataset_bbox(meta), "meta": meta})

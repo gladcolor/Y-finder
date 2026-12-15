@@ -599,7 +599,7 @@ def create_app() -> Flask:
         kind = request.args.get("kind", "any")
         access = request.args.get("access", "any")
         source = request.args.get("source", "any")
-        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated", "STAC", "ArcGIS Online", "ArcGIS Hub", "NASA Earthdata", "HDX", "OpenGeoMetadata", "AWS Open Data", "World Bank", "Harvard Dataverse") else "any"
+        source = source if source in ("any", "GeoLibre", "GEE community", "Planetary Computer", "Earth Engine", "Curated", "Licensed", "STAC", "ArcGIS Online", "ArcGIS Hub", "NASA Earthdata", "HDX", "OpenGeoMetadata", "AWS Open Data", "World Bank", "Harvard Dataverse") else "any"
         kind = kind if kind in ("any", "dataset", "tool", "method") else "any"
         access = access if access in ("any", "open", "yale", "request", "paid", "unknown") else "any"
         s = session.peek(request.args.get("sid", "")) if request.args.get("sid") else None

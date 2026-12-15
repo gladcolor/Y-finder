@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 import requests
 
 from . import harvest as h
+from . import licensed
 from .config import RUNTIME_DIR
 
 DIRECTORY = RUNTIME_DIR / 'harvest'
@@ -25,7 +26,7 @@ _lock = threading.RLock()
 def link_ok(url):
     """A positive public HTTP response, with public-host checks on every redirect; no body download."""
     for _ in range(6):
-        if not h.url(url):
+        if not h.url(url) or licensed.blocked(url):  # blocked vendor sites are never requested (not "ok" either)
             return False
         try:
             with requests.get(url, headers={'User-Agent': 'Y-finder metadata link check'}, timeout=(4, 6),

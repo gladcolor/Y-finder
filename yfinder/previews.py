@@ -28,7 +28,7 @@ import requests
 
 from . import browser
 from . import catalog as catalog_mod
-from . import downloads, geolibre, session, sources, tables, vector
+from . import downloads, geolibre, licensed, session, sources, tables, vector
 from .geo import bbox_size_km, coverage_fraction, geojson_bbox
 from .session import save_layer
 
@@ -824,7 +824,7 @@ def _landing(s, pick, meta):
     acc = (meta.get("access_class") or "").lower()
     if not url.startswith("https://") or acc in ("yale", "paid", "request") or pick["ref"].startswith(("gee:", "geec:")):
         return None
-    if not sources.safe_url(url):
+    if not sources.safe_url(url) or licensed.blocked(url):
         return None
     try:
         r = requests.get(url, headers=UA, timeout=(6, 20))  # some sites drop connections from data centres
