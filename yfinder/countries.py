@@ -172,3 +172,53 @@ def study_verdict(bbox, codes) -> tuple[str, str] | None:
     if len(box) != 4:
         return None
     return _verdict(box, tuple(sorted(codes)))
+
+
+# --------------------------------------------------------------------------- languages of official data
+# The languages a country's own agencies publish data in, where that is not mainly English: name and web code, the most
+# used first. Countries left out publish mainly in English (Kenya, India, Pakistan) or are too mixed for a useful hint.
+LANGUAGES = {
+    "Spanish": ("es", "ARG BOL CHL COL CRI CUB DOM ECU ESP GNQ GTM HND MEX NIC PAN PER PRI PRY SLV URY VEN"),
+    "Portuguese": ("pt", "AGO BRA GNB MOZ PRT TLS"),
+    "French": ("fr", "BEN BFA BDI CAF CIV COD COG DJI FRA GAB GIN HTI LUX MDG MLI NCL NER SEN TCD TGO BEL CHE CMR DZA "
+                     "MAR MRT TUN"),
+    "Arabic": ("ar", "ARE DZA EGY IRQ JOR KWT LBN LBY MAR MRT OMN PSE QAT SAU SDN SYR TUN YEM"),
+    "German": ("de", "AUT CHE DEU"), "Italian": ("it", "ITA"), "Dutch": ("nl", "BEL NLD SUR"), "Danish": ("da", "DNK GRL"),
+    "Norwegian": ("no", "NOR"), "Swedish": ("sv", "SWE"), "Finnish": ("fi", "FIN"), "Icelandic": ("is", "ISL"),
+    "Polish": ("pl", "POL"), "Czech": ("cs", "CZE"), "Slovak": ("sk", "SVK"), "Hungarian": ("hu", "HUN"),
+    "Romanian": ("ro", "ROU MDA"), "Bulgarian": ("bg", "BGR"), "Greek": ("el", "GRC CYP"), "Croatian": ("hr", "HRV"),
+    "Serbian": ("sr", "SRB MNE"), "Slovenian": ("sl", "SVN"), "Bosnian": ("bs", "BIH"), "Macedonian": ("mk", "MKD"),
+    "Albanian": ("sq", "ALB KOS"), "Estonian": ("et", "EST"), "Latvian": ("lv", "LVA"), "Lithuanian": ("lt", "LTU"),
+    "Ukrainian": ("uk", "UKR"), "Russian": ("ru", "RUS BLR KAZ KGZ"), "Turkish": ("tr", "TUR CYN"),
+    "Chinese": ("zh", "CHN TWN"), "Japanese": ("ja", "JPN"), "Korean": ("ko", "KOR PRK"), "Vietnamese": ("vi", "VNM"),
+    "Thai": ("th", "THA"), "Indonesian": ("id", "IDN"), "Khmer": ("km", "KHM"), "Lao": ("lo", "LAO"),
+    "Persian": ("fa", "IRN"), "Hebrew": ("he", "ISR"), "Mongolian": ("mn", "MNG"), "Georgian": ("ka", "GEO"),
+    "Armenian": ("hy", "ARM"), "Azerbaijani": ("az", "AZE"), "Uzbek": ("uz", "UZB"),
+}
+
+
+def languages_of(code: str | None) -> list[tuple[str, str]]:
+    """[(language, web code)] of a country's official data, at most two; empty where that is mainly English."""
+    return [(name, web) for name, (web, isos) in LANGUAGES.items() if code in isos.split()][:2]
+
+
+def study_country(bbox, name: str | None = None) -> str | None:
+    """The one country a study is in, or None (several countries, the sea, the world). The place name decides when the
+    box touches the country it names ("Dakar, Senegal"); otherwise most of the box's land must be in one country."""
+    if not bbox or len(bbox) != 4:
+        return None
+    w, s, e, n = bbox
+    found = Counter(filter(None, (country_at(w + (e - w) * (i + .5) / 7, s + (n - s) * (j + .5) / 7)
+                                  for i in range(7) for j in range(7))))
+    for part in reversed([p.strip() for p in re.split(r"[,;()]", name or "") if p.strip()]):
+        _, codes = region_countries(part) or (None, ())
+        if len(codes) == 1 and (codes[0] in found or km_to((w + e) / 2, (s + n) / 2, codes) <= NEAR_KM):
+            return codes[0]
+    if found:
+        code, k = found.most_common(1)[0]
+        return code if k >= 0.6 * sum(found.values()) else None
+    if e - w > 2 or n - s > 2:
+        return None
+    # a small coastal box: the coarse shapes leave many harbours and islands just offshore
+    near = min((km_to((w + e) / 2, (s + n) / 2, (f["iso"],)), f["iso"]) for f in load()["features"])
+    return near[1] if near[0] <= NEAR_KM else None

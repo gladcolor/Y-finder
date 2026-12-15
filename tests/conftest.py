@@ -460,6 +460,9 @@ if MUTANT:
     elif MUTANT == 'licensed_cap_ignored':
         from yfinder import licensed as _lic
         _lic.MAX_ANY = 10 ** 6
+    elif MUTANT == 'local_language_hint_lost':
+        from yfinder import agent_tools as _at
+        _at.local_search_hint = lambda scope: None
     elif MUTANT == 'licensed_floor_ignored':
         from yfinder import licensed as _lic
         _lic.MIN_ANY = 0.0

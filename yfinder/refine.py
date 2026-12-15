@@ -430,7 +430,9 @@ def web_prompt(versions):
                     needs=[dict(need=j, **n) for j, n in enumerate(v['needs'])]) for i, v in enumerate(versions)]
     return ("Search the web for DATA for these research versions. Return at most two leads per need, 12 total. "
             "Find official statistics, open data portals, repositories, APIs, downloadable data files or map services "
-            "that contain the requested measure for the place, or a wider area containing it. Link the dataset's "
+            "that contain the requested measure for the place, or a wider area containing it. Where the place's "
+            "agencies publish in another language, search in that language too and look first for the national "
+            "statistics office, the mapping agency and the city or regional open data portal. Link the dataset's "
             "landing page or working API, not a search results page. Never return news, papers, reports, blogs or "
             "PDF findings that merely discuss the measure. A page must offer actual data access. Omit a need when "
             "no data page was found; never invent a URL. Reuse a source across versions when appropriate. "

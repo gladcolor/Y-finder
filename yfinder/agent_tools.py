@@ -11,7 +11,7 @@ import math
 import re
 
 from . import catalog as catalog_mod
-from . import downloads, fit, geolibre, handbooks, sources, websearch
+from . import countries, downloads, fit, geolibre, handbooks, sources, websearch
 from .geo import bbox_size_km, clamp_bbox, coverage_fraction, valid_bbox
 from .session import Session, save_layer
 from .verify import _check_web_links, _resolve, _start_link_checks
@@ -240,6 +240,23 @@ def h_geocode(s: Session, a: dict):
              "size_km": [round(wkm, 1), round(hkm, 1)]}, ev, g["name"].split(",")[0])
 
 
+def local_search_hint(scope: dict) -> dict | None:
+    """For a study in a country whose agencies do not publish mainly in English: which language to search in, and whose
+    data to look for. None elsewhere, so most studies carry no extra text."""
+    code = countries.study_country(scope.get("bbox"), scope.get("extent_name"))
+    langs = countries.languages_of(code)
+    if not langs:
+        return None
+    names = " or ".join(n for n, _ in langs)
+    web = " or ".join("lang:" + c for _, c in langs)
+    which = " (whichever is used in this place)" if len(langs) > 1 else ""
+    return {"country": countries.name_of(code), "languages": [n for n, _ in langs], "web_codes": [c for _, c in langs],
+            "note": f"Official local data here are mostly described in {names}{which}. For each core factor search in English and "
+                    f"once more with the {names} term and the local place name (search_catalog, search_arcgis_online, "
+                    f"web_search with {web}). On the web look first for the national statistics office, the "
+                    "mapping or environment agency and the city or regional open data portal."}
+
+
 def h_set_scope(s: Session, a: dict):
     b = a.get("bbox") or []
     if len(b) != 4 or not valid_bbox(b):
@@ -268,7 +285,11 @@ def h_set_scope(s: Session, a: dict):
     if s.graph:
         ev.append({"type": "graph", "graph": s.graph})
     wkm, hkm = bbox_size_km(b)
-    return {"ok": True, "scope": scope, "size_km": [round(wkm, 1), round(hkm, 1)]}, ev, scope.get("extent_name") or "Scope set"
+    out = {"ok": True, "scope": scope, "size_km": [round(wkm, 1), round(hkm, 1)]}
+    hint = local_search_hint(scope)
+    if hint:
+        out["local_search"] = hint
+    return out, ev, scope.get("extent_name") or "Scope set"
 
 
 def h_search_catalog(s: Session, a: dict):

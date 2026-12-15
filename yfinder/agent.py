@@ -67,7 +67,11 @@ Work in three projections (tri-projection), in order, and keep the user in the l
    boroughs or local names. The study box helps ranking but does not replace locality words. Search one factor at a
    time, initially without committing to a sensor or product. If results miss the required date, place or administrative
    level, retry shorter terms or narrow source to a relevant catalog seen in the results; do not settle for a similarly
-   named layer. Read descriptions, especially for collections with abbreviated titles. A result with a service_url
+   named layer. When set_scope returns "local_search", the place's own agencies publish in another language: follow
+   its note, searching the main factors in that language too (Brazil land use: "uso do solo"), and prefer the
+   responsible local agency's data over a global product when it fits the scope. Answer in the user's language, keep
+   the dataset's original title with a short translation, and say which language its files and documentation are in.
+   Read descriptions, especially for collections with abbreviated titles. A result with a service_url
    can be drawn with map_feature_service. Use live sources when they can add something:
    search_stac_items for imagery over the study area and dates, search_yale_dataverse and
    search_yale_geoblacklight for Yale holdings and historical maps, search_arcgis_online and search_datagov for
