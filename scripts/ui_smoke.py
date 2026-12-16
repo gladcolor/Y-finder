@@ -980,7 +980,7 @@ def get_data_check(page, take):
           and body.locator(".get-data > .get-list li").evaluate_all("els => els.map(e => e.dataset.ref)") == ["t:open", "t:yale"], "open data comes first; alternatives and poor fits wait below")
     check(body.locator("details li").count() == 2 and body.locator("details summary").inner_text() == "1 alternative and 1 poor fit", "the rest is folded, not dropped")
     check(body.locator("li[data-ref='t:open'] a").count() == 0 and "No link listed" in body.inner_text() and body.locator("li b b").count() == 0, "an unsafe link is not offered and titles are plain text")
-    check(body.locator("[data-g=hb]").count() == 1 and "Before you use it: check the dates." in body.inner_text(), "an access guide only where there is one; a check is named")
+    check(body.locator("[data-g=hb]").count() == 1 and "Check the dates." in body.inner_text(), "an access guide only where there is one; a check is named")
     page.evaluate("() => { const s = YF.state; [s.picks, s.config] = s._keep; delete s._keep; }")
     page.click("#dlgClose")
 

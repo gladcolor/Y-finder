@@ -43,7 +43,7 @@
     const fit = p.fit || {};
     const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
     const worst = ['resolution', 'extent', 'time'].map((k) => fit[k]).find((x) => x && x.label === fit.overall);
-    const check = fit.overall === 'likely' && fit.overall_reason ? `Before you use it: ${lc(fit.overall_reason)}`
+    const check = fit.overall === 'likely' && fit.overall_reason ? fit.overall_reason
       : fit.overall === 'partial' && worst ? `Partly fits: ${lc(worst.reason)}`
         : fit.overall === 'poor' && worst ? `Poor fit: ${lc(worst.reason)}` : '';
     return `<li data-ref="${esc(p.ref)}"><div class="get-t"><b>${esc(p.title)}</b><span class="get-how">${esc(how)}</span>${
