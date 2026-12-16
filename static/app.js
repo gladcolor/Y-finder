@@ -6,7 +6,7 @@
   const ns = window.YFApp;
   const { $, $$, EXAMPLES, FIT_MEANS, NO_COUNT, accessLabel, addLayer, badge, bindPreviewButtons, convRecord, convSave,
     convStart, convTurn, copyProjectLink, countStep, destroyGraph, dimText, earthNote, esc, fit, fitBadges, fitLabel, fitShort, fmtCost,
-    getJSON, graphLib, headers, histLoad, importProject, layoutLib, loadDemos, loadProjectLink, local, map, md, msgs,
+    getData, getJSON, graphLib, headers, histLoad, importProject, layoutLib, loadDemos, loadProjectLink, local, map, md, msgs,
     openConv, openTour, playDemo, projectNotices, projectSnapshot, pvLine, removeLayer, renderGraph, renderHist,
     licLinks, renderInsights, renderScope, safeUrl, setHist, setMode, showLayers, srcName, state, store, thumbSVG, toast,
     toggleLayer, turnCost, watchPreviews, xMarkers, xStale } = ns;
@@ -354,7 +354,7 @@
           const box = m.seg('choices');
           m.choices.options.forEach((o) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { box.classList.add('used'); send(o); }; box.appendChild(b); });
         }
-        if (!m.failed && m.el && (state.picks || []).length) takeawayRow(m);
+        if (!m.failed && m.el && ((state.picks || []).length || m.graphQuestion)) takeawayRow(m);
         if (!m.failed && m.el) {
           if (m.mode === 'paid' && state.graph) {
             (state.paidSearched ||= new Set()).add(state.graph.question); renderData();
@@ -363,7 +363,7 @@
         if (m.scopeSet && !m.failed && m.el) earthNote(m);
         if (m.graphQuestion && !m.failed && m.el) {
           $$('.refine-row', msgs).forEach((r) => r.classList.add('used'));
-          const row = directionChips(m.graphQuestion, false); row.classList.add('refine-row'); m.tail.appendChild(row);
+          const row = directionChips(m.graphQuestion, false); row.classList.add('refine-row'); refineFold(m, row);
         }
         m.model = String(ev.model || '').replace(/^recorded\s*·\s*/, '') || undefined; // the model that answered, for the feedback row
         if (!m.fb && state.conv && !m.failed) feedbackRow(m); // a failed turn is not an answer to rate
@@ -372,15 +372,23 @@
     }
   }
 
-  // The main takeaway: under the latest complete answer with datasets, the research guide (full or short) and Share.
-  // Both reuse the guide and the consent-based share below; nothing here calls the model.
+  // What to do with an answer: get the data first (js/getdata.js), then the research guide, Share and Refine.
+  // All reuse what the answer already holds; nothing here calls the model until a refinement is chosen.
   function takeawayRow(m) {
     $$('.takeaway', msgs).forEach((r) => r.remove());
     const row = m.seg('takeaway');
-    row.innerHTML = `<button type="button" class="btn primary" data-t="guide" title="${esc(GUIDE_TIP)}">Save research guide</button><button type="button" class="btn ghost" data-t="short" title="${esc(SHORT_TIP)}">Short version</button><button type="button" class="btn ghost" data-t="share" title="Copy a link to a copy of this conversation (you are asked first)">Share</button>`;
+    if (!(state.picks || []).length) return; // an answer with a graph and no datasets: Refine only
+    row.innerHTML = `<button type="button" class="btn primary" data-t="get" title="Where to get each dataset, with your study area and dates for the download pages">Get these data</button><button type="button" class="btn ghost" data-t="guide" title="${esc(GUIDE_TIP)}">Save research guide</button><button type="button" class="btn ghost" data-t="share" title="Copy a link to a copy of this conversation (you are asked first)">Share</button>`;
+    $('[data-t=get]', row).onclick = getData;
     $('[data-t=guide]', row).onclick = () => guideOpen(false);
-    $('[data-t=short]', row).onclick = () => guideOpen(true);
     $('[data-t=share]', row).onclick = shareNow;
+  }
+  // the eight ways to refine stay folded under one button until asked for
+  function refineFold(m, row) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.dataset.t = 'refine';
+    b.textContent = 'Refine the question'; b.title = 'Eight ways to rewrite your question, checked against the data'; b.setAttribute('aria-expanded', 'false');
+    b.onclick = () => { row.hidden = !row.hidden; b.setAttribute('aria-expanded', String(!row.hidden)); if (!row.hidden) row.scrollIntoView({ block: 'nearest' }); };
+    const bar = $('.takeaway', m.el); bar.appendChild(b); row.hidden = true; bar.after(row);
   }
   function shareNow() {
     if (!state.conv?.turns.length || state.busy || state.restoring) { toast('Wait for the current answer to finish.'); return; }
@@ -503,8 +511,9 @@
     const ms = state.methods || [];
     $('#methods').innerHTML = (ms.length ? '<div class="group-h">Methods</div><ul class="mlist">' + ms.map((x) => `<li title="${esc(x.why)}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.tools)}</span></li>`).join('') + '</ul>' : '') +
       ((state.nextSteps || []).length ? '<div class="group-h">Next steps</div><ol class="mlist small">' + state.nextSteps.slice(0, 3).map((s) => `<li>${esc(s)}</li>`).join('') + '</ol>' : '') +
-      (ps.length ? `<div class="data-foot"><button class="btn primary" id="btnGuide" title="${esc(GUIDE_TIP)}">Save research guide</button><button class="btn" id="btnGuideShort" title="${esc(SHORT_TIP)}">Short version</button><button class="btn" id="btnWatch" title="Search again on a schedule and post updates to a private link">Keep looking for me</button>
+      (ps.length ? `<div class="data-foot"><button class="btn primary" id="btnGet" title="Where to get each dataset, with your study area and dates for the download pages">Get these data</button><button class="btn" id="btnGuide" title="${esc(GUIDE_TIP)}">Save research guide</button><button class="btn" id="btnGuideShort" title="${esc(SHORT_TIP)}">Short version</button><button class="btn" id="btnWatch" title="Search again on a schedule and post updates to a private link">Keep looking for me</button>
         <button class="btn" id="btnConsult" title="One-page summary to take to a data consultant">Summary for a consultant</button></div>` : '');
+    const bd = $('#btnGet'); if (bd) bd.onclick = getData;
     const bg = $('#btnGuide'); if (bg) bg.onclick = () => guideOpen(false);
     const bs = $('#btnGuideShort'); if (bs) bs.onclick = () => guideOpen(true);
     const bw = $('#btnWatch'); if (bw) bw.onclick = watchDialog;
@@ -1190,6 +1199,8 @@
 
 **What a consult costs.** Under each answer: the time, the tokens and an estimated cost at the model's list prices. A typical turn reads about 50,000 tokens and writes 2,000, which is about 6 cents on GPT-6.1 Terra before caching.
 
+**Get the data.** *Get these data*, under each finished answer and on the Data tab, lists the recommended datasets by how you can reach them (open, registration, Yale sign-in, paid), with a link to each data page and your study area and dates to paste into download forms.
+
 **Your guide and your feedback.** *Save research guide*, under each finished answer and on the Data tab, makes one document with the scope, every dataset and its fit, methods, next steps and what the previews showed; print it, save it as a PDF or copy it as Markdown. *Short version* keeps one page: the best sources, the gaps and the next steps. The *Yes* or *No* under each answer is stored with the question's first 300 characters only, never the conversation, to build the evaluation set from real use.
 
 **Privacy.** Do not paste protected or confidential data. Questions are sent to an OpenAI model to generate answers, and web searches go to ${state.config && state.config.web_search === 'deepseek' ? "DeepSeek's search service" : "OpenAI's web search"}. Your conversations are saved in this browser only; delete them from the conversation list. Data files you or Y-finder download are kept on the server only for your session (about 6 hours after your last action) and then deleted, along with their map layers. Y-finder counts a few steps per day, such as visits and guides saved, as totals only: no text, links, addresses or identifiers. Browsers that send Do Not Track or Global Privacy Control are not counted.`);
@@ -1233,7 +1244,7 @@
   // A followed link to a dataset, catalog card, paper or cited page counts once per page load as source_opened.
   const onSource = (e) => {
     const a = e.target.closest && e.target.closest('a[href]');
-    if (a && /^https?:/.test(a.href) && a.origin !== location.origin && a.closest('#tab-data, #tab-catalog, #tab-studies, #msgs') && !a.closest('.demo-head')) countStep('source_opened');
+    if (a && /^https?:/.test(a.href) && a.origin !== location.origin && a.closest('#tab-data, #tab-catalog, #tab-studies, #msgs, .get-data') && !a.closest('.demo-head')) countStep('source_opened');
   };
   document.addEventListener('click', onSource); document.addEventListener('auxclick', onSource);
   // Daily visit counts. The only thing kept in this browser for them is the date of the last visit.

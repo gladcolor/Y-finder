@@ -416,13 +416,16 @@ def refine_checks(browser, base, errors):
         card.locator('[data-r=search]').first.click(); page.wait_for_function('!YF.state.busy')
         check(chat_requests[-1].get('refine', {}).get('i') == 0 and set(chat_requests[-1]['refine']) == {'id','i'}, 'reloaded search sends only ID and index')
         check(page.locator('.refined-tag').count() > 0, 'refined user bubble shows direction tag')
+        check(not page.locator('.refine-row').last.is_visible(), 'the eight refinements start folded')
+        page.locator('.takeaway [data-t=refine]').click()
+        check(page.locator('.refine-row').last.locator('.refine-chip').count() == 8 and page.locator('.refine-row').last.is_visible(), 'one click shows the eight refinements')
         page.locator('.refine-row').last.scroll_into_view_if_needed(); page.screenshot(path=str(shots / f'{label}-row.png'))
-        page.click('#refineToggle'); check(not page.locator('.refine-row').last.is_visible(), 'off hides answer row')
+        page.click('#refineToggle'); check(not page.locator('.refine-row').last.is_visible() and not page.locator('.takeaway [data-t=refine]').is_visible(), 'off hides the answer row and its button')
         page.click('#refineToggle')
         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{label}: no horizontal overflow')
         page.evaluate("YF.send('No graph please')"); page.wait_for_function('!YF.state.busy')
         check(page.locator('.refine-row').count() == 1, 'turn without graph adds no row')
-        page.reload(); page.wait_for_selector('.refine-row.used')
+        page.reload(); page.wait_for_selector('.refine-row.used', state='attached')
         check(page.locator('.refine-row:not(.used)').count() == 0, 'reload preserves used rows after non-graph turn')
         page.evaluate("YF.send('Failed turn please')"); page.wait_for_function('!YF.state.busy')
         check(page.locator('.refine-row').count() == 1, 'failed graph turn adds no row')
@@ -954,6 +957,34 @@ def studies_checks(browser, base, errors):
     ctx.close()
 
 
+def get_data_check(page, take):
+    """"Get these data": every recommended dataset once, by how it is reached, with the study area and dates to copy."""
+    take.locator("[data-t=get]").click()
+    page.wait_for_selector("#dlg[open] .get-data")
+    body = page.locator("#dlgBody")
+    refs = page.evaluate("YF.state.picks.map(p => p.ref)")
+    shown = body.locator("li").evaluate_all("els => els.map(e => e.dataset.ref)")
+    check(page.locator("#dlgTitle").inner_text() == "Get these data" and sorted(shown) == sorted(refs), f"Get these data lists each of the {len(refs)} datasets once")
+    box = body.locator(".get-box").inner_text()
+    check(bool(re.search(r"Area: west -?[\d.]+, south -?[\d.]+, east -?[\d.]+, north -?[\d.]+", box)) and "Dates: " in box, "it gives the study area and dates that download pages ask for")
+    links = body.locator("a.btn.primary").evaluate_all("els => els.map(a => [a.href, a.target, a.rel])")
+    check(len(links) > 0 and all(h.startswith("http") and t == "_blank" and r == "noopener" for h, t, r in links), f"{len(links)} links open the data pages in a new tab")
+    check(not re.search(r"undefined|\[object|NaN", body.inner_text()), "no undefined values in the list")
+    page.evaluate("""() => { const s = YF.state; s._keep = [s.picks, s.config]; const f = (overall, label, more) => ({ overall, access: { label, reason: label + ' route' }, ...more });
+      s.config = { ...s.config, handbook_refs: ['t:open'] };
+      s.picks = [{ ref: 't:alt', title: 'Other', role: 'alternative', url: 'https://example.org/a', fit: f('good', 'open') },
+        { ref: 't:yale', title: 'Library', role: 'core', url: 'https://example.org/y', fit: f('likely', 'yale', { overall_reason: 'Check the dates.' }) },
+        { ref: 't:open', title: 'Open <b>one</b>', role: 'supporting', url: 'javascript:alert(1)', fit: f('good', 'open') },
+        { ref: 't:poor', title: 'Wrong place', role: 'core', url: 'https://example.org/p', fit: f('poor', 'open') }]; window.YFApp.getData(); }""")
+    check(body.locator(".get-data > h3").all_inner_texts() == ["Open data", "Sign in with Yale"]
+          and body.locator(".get-data > .get-list li").evaluate_all("els => els.map(e => e.dataset.ref)") == ["t:open", "t:yale"], "open data comes first; alternatives and poor fits wait below")
+    check(body.locator("details li").count() == 2 and body.locator("details summary").inner_text() == "1 alternative and 1 poor fit", "the rest is folded, not dropped")
+    check(body.locator("li[data-ref='t:open'] a").count() == 0 and "No link listed" in body.inner_text() and body.locator("li b b").count() == 0, "an unsafe link is not offered and titles are plain text")
+    check(body.locator("[data-g=hb]").count() == 1 and "Before you use it: check the dates." in body.inner_text(), "an access guide only where there is one; a check is named")
+    page.evaluate("() => { const s = YF.state; [s.picks, s.config] = s._keep; delete s._keep; }")
+    page.click("#dlgClose")
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):   # the cost line has a cent sign; Windows consoles are not always UTF-8
         if hasattr(stream, "reconfigure"):
@@ -1024,8 +1055,11 @@ def main():
         check(bool(re.search(r"\d+k? tokens · (about (\d+¢|\$\d)|under 1¢) · recorded", cnt)), f"cost line reads '{cnt.strip()}'")
         take = page.locator(".msg.bot .takeaway")
         check(take.count() == 1 and page.locator(".msg.bot").last.locator(".takeaway").count() == 1
-              and take.locator("button").all_inner_texts() == ["Save research guide", "Short version", "Share"],
-              "the last complete answer offers Save research guide, Short version and Share side by side")
+              and take.locator("button").all_inner_texts() == ["Get these data", "Save research guide", "Share"]
+              + ["Refine the question"] * page.locator(".msg.bot").last.locator(".refine-row").count()
+              and not any(r.is_visible() for r in page.locator(".msg.bot .refine-row").all()),
+              "the last complete answer offers Get these data first, then the guide, Share and one Refine button")
+        get_data_check(page, take)
 
         if tmp:  # votes: local runs only
             page.locator(".msg.bot .fb button[data-v=up]").first.click()

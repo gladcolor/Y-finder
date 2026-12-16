@@ -139,10 +139,12 @@ def test_welcome_offers_one_finished_example_and_a_mixed_demo_grid():
 
 
 def test_takeaway_row_under_a_complete_answer():
-    assert "if (!m.failed && m.el && (state.picks || []).length) takeawayRow(m);" in JS
+    assert "if (!m.failed && m.el && ((state.picks || []).length || m.graphQuestion)) takeawayRow(m);" in JS
     row = JS[JS.index("function takeawayRow("):JS.index("function shareNow(")]
-    assert ">Save research guide</button>" in row and ">Short version</button>" in row and ">Share</button>" in row
-    assert "guideOpen(false)" in row and "guideOpen(true)" in row and "shareNow" in row
+    assert row.index(">Get these data</button>") < row.index(">Save research guide</button>") < row.index(">Share</button>")
+    assert row.count("btn primary") == 1 and 'class="btn primary" data-t="get"' in row
+    assert "= getData;" in row and "guideOpen(false)" in row and "shareNow" in row
+    assert "'Refine the question'" in row and "row.hidden = true" in row and "'aria-expanded'" in row
     assert '>Save research guide</button><button class="btn" id="btnGuideShort"' in JS
     short = JS[JS.index("function guideShort("):JS.index("function guideMarkdown(")]
     assert all(h in short for h in ("'## Best sources'", "'## Gaps'", "'## Next steps'"))

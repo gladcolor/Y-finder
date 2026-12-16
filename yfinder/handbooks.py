@@ -79,6 +79,12 @@ def count() -> int:
     return len(list(HB_DIR.glob("*/SKILL.md"))) if HB_DIR.exists() else 0
 
 
+def refs() -> list[str]:
+    """The datasets that have an access guide, so the page offers the button only where there is one."""
+    found = (_parse(p.read_text(encoding="utf-8"))["meta"].get("ref") for p in sorted(HB_DIR.glob("*/SKILL.md")))
+    return [r for r in found if r and _path(r).exists()]
+
+
 def can_generate() -> bool:
     return os.environ.get("YFINDER_HANDBOOK_ONDEMAND", "0") == "1" and bool(openai_key())
 

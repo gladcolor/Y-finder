@@ -153,6 +153,14 @@ def test_toml_export_escapes_apostrophes():
     assert d["data_source_name"] == "World's Rivers"
 
 
+def test_page_knows_which_datasets_have_an_access_guide(client):
+    """The "Access guide" button shows only where a guide exists, so each listed one must open."""
+    from yfinder import handbooks
+    refs = client.get("/api/config").get_json()["handbook_refs"]
+    assert len(refs) == handbooks.count() > 0 and len(set(refs)) == len(refs)
+    assert all(client.get("/api/handbook", query_string={"ref": r}).status_code == 200 for r in refs)
+
+
 def test_upload_blocked_while_turn_runs(client):
     s = session.get(None)
     s.lock.acquire()

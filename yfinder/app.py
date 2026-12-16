@@ -432,7 +432,7 @@ def create_app() -> Flask:
         cat = catalog.load()
         model = models.current()  # not offered as a choice; only priced, for the cost line of restored answers
         return jsonify(catalog=cat.metadata(),
-                       access_code=bool(ACCESS_CODE), handbooks=handbooks.count(),
+                       access_code=bool(ACCESS_CODE), handbooks=handbooks.count(), handbook_refs=handbooks.refs(),
                        handbook_ondemand=handbooks.can_generate(), watch_email=watch.smtp_ready(),
                        watch_consent=watch.CONSENT_TEXT, web_search=websearch.provider(),
                        share_days=shares.SHARE_DAYS,
