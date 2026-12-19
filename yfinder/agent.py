@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import time
 import traceback
@@ -137,6 +138,37 @@ def client() -> OpenAI:
             raise RuntimeError("No OpenAI API key. Set OPENAI_API_KEY or put OpenAI_key.txt in the project root.")
         _client = OpenAI(api_key=key, timeout=120, max_retries=2)
     return _client
+
+
+# A local model behind an OpenAI-compatible server (e.g. llama.cpp, vLLM, Seppia) can run the conversation:
+# YFINDER_LOCAL_MODEL names it, YFINDER_LOCAL_BASE_URL is the server (http://127.0.0.1:8003/v1). Such servers keep no
+# response chain (no previous_response_id), so the agent keeps the conversation in the session and sends it in full.
+# Web search, embeddings and the other model calls stay on OpenAI.
+LOCAL_MODEL = os.environ.get("YFINDER_LOCAL_MODEL", "").strip()
+LOCAL_BASE_URL = os.environ.get("YFINDER_LOCAL_BASE_URL", "").strip()
+_local_client = None
+
+
+def is_local(model: str | None) -> bool:
+    return bool(LOCAL_MODEL and LOCAL_BASE_URL and model == LOCAL_MODEL)
+
+
+def client_for(model: str | None) -> OpenAI:
+    """The client that serves this conversation model."""
+    global _local_client
+    if not is_local(model):
+        return client()
+    if _local_client is None:
+        _local_client = OpenAI(base_url=LOCAL_BASE_URL, api_key=os.environ.get("YFINDER_LOCAL_API_KEY", "local"),
+                               timeout=600, max_retries=1)
+    return _local_client
+
+
+def _step_as_input(text: str, calls: list) -> list[dict]:
+    """One model step as input items for the next request: its text and its function calls (reasoning is dropped)."""
+    items = [{"role": "assistant", "content": text}] if text else []
+    return items + [{"type": "function_call", "call_id": c.call_id, "name": c.name, "arguments": c.arguments or "{}"}
+                    for c in calls]
 
 
 def _state_note(s: Session) -> str:
@@ -342,7 +374,9 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
     inputs: list = [{"role": "user", "content": content}]
     usage = {"input": 0, "output": 0, "cached": 0, "steps": 0, "tools": 0}
     tool_log = []
-    prev = s.prev_response_id
+    local = is_local(model)
+    prev = None if local else s.prev_response_id
+    history = list(getattr(s, "local_history", None) or []) if local else None  # the conversation so far (local model)
     instructions = SYSTEM.format(today=dt.date.today().isoformat()) + paid_instructions(mode)
     emitted_text = False
     answer_parts: list[str] = []
@@ -352,16 +386,19 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
     try:
         for step in range(MAX_STEPS):
             last = step == MAX_STEPS - 1
-            kwargs = dict(model=model, instructions=instructions, input=inputs, tools=tools_with_web() if web else TOOLS,
+            tools = tools_with_web() if web else TOOLS
+            if local:  # built-in tools (OpenAI web search) exist only on OpenAI
+                tools = [t for t in tools if t.get("type") == "function"]
+            kwargs = dict(model=model, instructions=instructions, input=history + inputs if local else inputs, tools=tools,
                           reasoning={"effort": cfg.get("effort", "low")}, max_output_tokens=MAX_OUTPUT_TOKENS, stream=True)
-            if web and websearch.provider() == "openai":
+            if web and websearch.provider() == "openai" and not local:
                 kwargs["include"] = ["web_search_call.action.sources"]
             if prev:
                 kwargs["previous_response_id"] = prev
             if last:
                 kwargs["tool_choice"] = "none"
             try:
-                stream = client().responses.create(**kwargs)
+                stream = client_for(model).responses.create(**kwargs)
             except Exception as e:  # stale previous_response_id: start fresh with a state note
                 if prev and "previous_response" in str(e):
                     kwargs.pop("previous_response_id")
@@ -369,11 +406,12 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                     if getattr(s, "recap", None) and step == 0:  # restored conversation whose chain has expired
                         inputs[0] = {"role": "user", "content": s.recap + "\n\n" + inputs[0]["content"]}
                         s.recap = None
-                    stream = client().responses.create(**kwargs)
+                    stream = client_for(model).responses.create(**kwargs)
                 else:
                     raise
             calls, resp = [], None
             step_text = False
+            first_part = len(answer_parts)
             for ev in stream:
                 et = getattr(ev, "type", "")
                 if et == "response.output_text.delta":
@@ -419,6 +457,8 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                 elif et in ("response.failed", "error"):
                     msg = getattr(getattr(ev, "response", None), "error", None) or getattr(ev, "message", "model error")
                     raise RuntimeError(str(msg))
+            if local:
+                history = history + inputs + _step_as_input("".join(answer_parts[first_part:]), calls)
             if resp is not None:
                 prev = resp.id
                 u = getattr(resp, "usage", None)
@@ -461,7 +501,9 @@ def run_turn(s: Session, text: str, model: str | None = None, web: bool = True, 
                     tool_log.append({"name": name, "ok": False, "error": result["error"]})
                 inputs.append({"type": "function_call_output", "call_id": c.call_id,
                                "output": json.dumps(result, ensure_ascii=False, default=str)[:24000]})
-        s.prev_response_id = prev
+        s.prev_response_id = None if local else prev
+        if local:
+            s.local_history = history  # kept only after a complete turn, so it never ends on unanswered tool calls
         s.recap = None  # the response chain carries the context from here on
         if web and websearch.provider() != "openai":  # OpenAI's tool annotates citations itself
             cites = text_citations(s, "".join(answer_parts))

@@ -73,6 +73,12 @@ python -m yfinder.app            # http://127.0.0.1:8770
 Model: the newest GPT Terra model the key can use, looked up once a day and adopted only after a test call works
 (`yfinder/models.py`; `YFINDER_MODEL` pins one). There is no model picker. The recorded demo cases replay without a key.
 
+Local model: set `YFINDER_LOCAL_MODEL` (the model name) and `YFINDER_LOCAL_BASE_URL` (an OpenAI-compatible server with
+the Responses API, e.g. `http://127.0.0.1:8003/v1`) and the conversation runs on that model. Such servers keep no
+response chain, so the agent keeps the conversation in the session and sends it in full. Web search, embeddings and the
+other model calls still use OpenAI. With Qwen4-35B-A3B on one RTX 3090 the ten personas passed 61-63 of 64 checks
+(gpt-6.1-terra: 61 of 64 on the same day).
+
 On a server: `deploy/deploy.sh` installs the systemd units; [docs/operations.md](docs/operations.md) covers the one-line
 health check, phone alerts, swap, daily caps and the weekly off-server backup with its restore steps.
 
