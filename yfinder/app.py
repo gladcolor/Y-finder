@@ -448,7 +448,8 @@ def create_app() -> Flask:
             return jsonify(error="Empty message"), 400
         if len(text) > 6000:
             return jsonify(error="Message is too long (6,000 characters max). Attach long text as a file."), 400
-        model = models.current()  # the newest Terra model; a "model" sent by the browser is ignored
+        model = agent.LOCAL_MODEL if agent.is_local(agent.LOCAL_MODEL) else models.current()  # the newest Terra model,
+        # or the local model when YFINDER_LOCAL_MODEL and YFINDER_LOCAL_BASE_URL are set; a "model" sent by the browser is ignored
         limit = _allow_turn()
         if limit:
             return jsonify(error=limit), 429
